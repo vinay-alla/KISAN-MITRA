@@ -38,7 +38,7 @@ def call_claude(cfg, *, system, messages, max_tokens=500, temperature=0.3):
         raise ApiError(502, 'ai_unavailable', 'The AI service is unavailable right now.')
     except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError):
         raise ApiError(502, 'ai_unavailable', 'The AI service could not be reached.')
-    except ValueError:
+    except (ValueError, RecursionError):
         raise ApiError(502, 'ai_unavailable', 'The AI service returned an unreadable answer.')
     parts = [b.get('text', '') for b in data.get('content', []) if isinstance(b, dict) and b.get('type') == 'text']
     out = ''.join(parts).strip()
@@ -111,7 +111,7 @@ def parse_grading(text):
         raise ApiError(502, 'ai_unreadable', 'The AI could not grade this photo. Try a clearer one.')
     try:
         raw = json.loads(text[start:end + 1])
-    except ValueError:
+    except (ValueError, RecursionError):
         raise ApiError(502, 'ai_unreadable', 'The AI could not grade this photo. Try a clearer one.')
     if raw.get('is_produce') is False:
         raise ApiError(422, 'not_produce', 'This does not look like a photo of farm produce. Please upload a clear photo of your crop.')

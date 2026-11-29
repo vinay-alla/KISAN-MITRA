@@ -37,7 +37,7 @@ class Ctx:
             import json
             try:
                 self._json = json.loads(self.raw_body)
-            except ValueError:
+            except (ValueError, RecursionError):   # deep nesting raises RecursionError, not ValueError
                 raise bad('Request body is not valid JSON.', 'invalid_json')
         if not isinstance(self._json, dict):
             raise bad('Request body must be a JSON object.')

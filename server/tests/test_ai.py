@@ -3,7 +3,9 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+from server.ai import parse_grading
 from server.tests.helpers import ApiTestCase
+from server.util import ApiError
 
 GOOD_GRADE = {
     'is_produce': True, 'crop_detected': 'Tomato',
@@ -141,6 +143,14 @@ class AiEnabled(ApiTestCase):
         self.assertEqual(s, 429)
         self.assertEqual(d['error']['code'], 'ai_quota')
         self.assertIn('Retry-After', h)
+
+
+class GradingParser(unittest.TestCase):
+    def test_deeply_nested_model_output_is_rejected_cleanly(self):
+        reply = '{"a":' * 100_000 + '1' + '}' * 100_000
+        with self.assertRaises(ApiError) as caught:
+            parse_grading(reply)
+        self.assertEqual(caught.exception.code, 'ai_unreadable')
 
 
 class AiDisabled(ApiTestCase):

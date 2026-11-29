@@ -25,6 +25,14 @@ class HealthAndStatic(ApiTestCase):
             self.assertEqual(self.call('GET', path)[0], 404, path)
         self.assertEqual(self.call('GET', '/js/app.js')[0], 200)
 
+    def test_deeply_nested_json_is_a_client_error_not_a_crash(self):
+        # json.loads raises RecursionError (not ValueError) on deep nesting; the depth it takes differs by
+        # Python version (about 1,000 on 3.10), so use one that overflows everywhere.
+        for body in (b'[' * 200_000 + b']' * 200_000, b'{"a":' * 100_000 + b'1' + b'}' * 100_000):
+            s, data, _ = self.call('POST', '/api/auth/login', raw=body)
+            self.assertEqual(s, 400, data)
+            self.assertEqual(data['error']['code'], 'invalid_json')
+
     def test_rejects_bad_bodies(self):
         self.assertEqual(self.call('POST', '/api/auth/login', raw=b'{not json')[0], 400)
         self.assertEqual(self.call('POST', '/api/auth/login', raw=b'[1,2]')[0], 400)
@@ -128,8 +136,8 @@ class Lots(ApiTestCase):
 
     def test_client_supplied_id_and_collisions(self):
         token, _, _ = self.register('farmer')
-        body = {'id': 'LOT-7771', 'crop': 'Wheat', 'quantity': 5, 'grade': 'Grade B'}
-        self.assertEqual(self.ok('POST', '/api/lots', body, token, status=201)['lot']['id'], 'LOT-7771')
+        body = {'id': 'LOT-77771', 'crop': 'Wheat', 'quantity': 5, 'grade': 'Grade B'}
+        self.assertEqual(self.ok('POST', '/api/lots', body, token, status=201)['lot']['id'], 'LOT-77771')
         self.err('POST', '/api/lots', body, token, status=409, code='id_taken')
         self.err('POST', '/api/lots', {**body, 'id': "x'; DROP TABLE lots;--"}, token)
 
@@ -151,6 +159,8 @@ class Lots(ApiTestCase):
         self.assertNotIn(lot['id'], [l['id'] for l in self.ok('GET', '/api/market/lots', token=a)['lots']])
 
 
+# Hardcoded ids in these tests use 5 digits: the server mints 4-digit ones at random, and tests in
+# a class share a database, so a 4-digit literal would collide now and then.
 class Trading(ApiTestCase):
     def setUp(self):
         self.farmer, self.fuser, _ = self.register('farmer')
@@ -201,13 +211,13 @@ class Trading(ApiTestCase):
         winner = self.bid(price=1700, qty=25)
         rival_tok, _, _ = self.register('buyer', company='Rival Co')
         rival = self.bid(price=1600, qty=5, token=rival_tok)
-        res = self.ok('POST', f"/api/lots/{self.lot['id']}/accept", {'optionId': winner['id'], 'offerId': winner['id'], 'orderId': 'ORD-5551'}, self.farmer, status=201)
+        res = self.ok('POST', f"/api/lots/{self.lot['id']}/accept", {'optionId': winner['id'], 'offerId': winner['id'], 'orderId': 'ORD-55551'}, self.farmer, status=201)
         o = res['order']
-        self.assertEqual((o['id'], o['buyer'], o['rate'], o['quantity'], o['amount'], o['stage']), ('ORD-5551', 'Test Traders', 1700, 25, 42500, 0))
+        self.assertEqual((o['id'], o['buyer'], o['rate'], o['quantity'], o['amount'], o['stage']), ('ORD-55551', 'Test Traders', 1700, 25, 42500, 0))
         self.assertEqual(res['lot']['status'], 'Offer Accepted')
         offers = {x['id']: x['status'] for x in self.ok('GET', '/api/offers', token=rival_tok)['offers']}
         self.assertEqual(offers[rival['id']], 'Declined')
-        self.assertEqual(self.ok('GET', '/api/orders', token=self.buyer)['orders'][0]['id'], 'ORD-5551')   # buyer sees it too
+        self.assertEqual(self.ok('GET', '/api/orders', token=self.buyer)['orders'][0]['id'], 'ORD-55551')   # buyer sees it too
         self.err('POST', f"/api/lots/{self.lot['id']}/accept", {'optionId': 'x', 'buyer': 'Other', 'rate': 1}, self.farmer, status=409, code='lot_closed')
         self.err('POST', '/api/offers', {'lotId': self.lot['id'], 'farmerLotId': self.lot['id'], 'price': 5, 'quantity': 1}, rival_tok, status=409)
 
@@ -233,8 +243,8 @@ class Trading(ApiTestCase):
 
     def test_cancel_refused_after_window_or_pickup(self):
         o = self.bid()
-        self.ok('POST', f"/api/lots/{self.lot['id']}/accept", {'optionId': o['id'], 'offerId': o['id'], 'orderId': 'ORD-6001'}, self.farmer, status=201)
-        self.ok('POST', '/api/orders/ORD-6001/stage', {'stage': 1}, self.farmer)
+        self.ok('POST', f"/api/lots/{self.lot['id']}/accept", {'optionId': o['id'], 'offerId': o['id'], 'orderId': 'ORD-60001'}, self.farmer, status=201)
+        self.ok('POST', '/api/orders/ORD-60001/stage', {'stage': 1}, self.farmer)
         self.err('POST', f"/api/lots/{self.lot['id']}/cancel-accept", {}, self.farmer, status=409, code='pickup_started')
         lot2 = self.ok('POST', '/api/lots', {'crop': 'Onion', 'quantity': 5, 'grade': 'Grade A'}, self.farmer, status=201)['lot']
         self.ok('POST', f"/api/lots/{lot2['id']}/accept", {'optionId': 'o', 'buyer': 'B', 'rate': 100}, self.farmer, status=201)
@@ -243,18 +253,18 @@ class Trading(ApiTestCase):
 
     def test_order_stages_advance_one_at_a_time_by_parties_only(self):
         o = self.bid()
-        order = self.ok('POST', f"/api/lots/{self.lot['id']}/accept", {'optionId': o['id'], 'offerId': o['id'], 'orderId': 'ORD-6002'}, self.farmer, status=201)['order']
+        order = self.ok('POST', f"/api/lots/{self.lot['id']}/accept", {'optionId': o['id'], 'offerId': o['id'], 'orderId': 'ORD-60002'}, self.farmer, status=201)['order']
         stranger, _, _ = self.register('farmer')
-        self.err('POST', '/api/orders/ORD-6002/stage', {'stage': 1}, stranger, status=404)
-        self.err('POST', '/api/orders/ORD-6002/stage', {'stage': 3}, self.farmer, status=409, code='invalid_stage')
-        self.err('POST', '/api/orders/ORD-6002/stage', {'stage': 0}, self.farmer)
+        self.err('POST', '/api/orders/ORD-60002/stage', {'stage': 1}, stranger, status=404)
+        self.err('POST', '/api/orders/ORD-60002/stage', {'stage': 3}, self.farmer, status=409, code='invalid_stage')
+        self.err('POST', '/api/orders/ORD-60002/stage', {'stage': 0}, self.farmer)
         for s in (1, 2, 3):
-            self.ok('POST', '/api/orders/ORD-6002/stage', {'stage': s}, self.farmer if s % 2 else self.buyer)
-        self.ok('POST', '/api/orders/ORD-6002/stage', {'stage': 4}, self.buyer)
+            self.ok('POST', '/api/orders/ORD-60002/stage', {'stage': s}, self.farmer if s % 2 else self.buyer)
+        self.ok('POST', '/api/orders/ORD-60002/stage', {'stage': 4}, self.buyer)
         self.assertEqual(self.ok('GET', '/api/lots/' + self.lot['id'], token=self.farmer)['lot']['status'], 'Payment Received')
-        detail = self.ok('GET', '/api/orders/ORD-6002', token=self.farmer)
+        detail = self.ok('GET', '/api/orders/ORD-60002', token=self.farmer)
         self.assertEqual([e['stage'] for e in detail['events']], ['Offer Accepted', 'Picked Up', 'In Transit', 'Delivered', 'Payment Received'])
-        self.err('POST', '/api/orders/ORD-6002/stage', {'stage': 5}, self.farmer)
+        self.err('POST', '/api/orders/ORD-60002/stage', {'stage': 5}, self.farmer)
 
     def test_sync_snapshot_is_role_scoped(self):
         o = self.bid()

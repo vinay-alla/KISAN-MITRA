@@ -32,5 +32,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      # Standard library only — no pip install.
+      # Standard library only â€” no pip install.
       - run: python -m unittest discover -s server/tests -t .
