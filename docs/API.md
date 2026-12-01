@@ -31,6 +31,7 @@ python -m unittest discover -s server/tests -t .     # 40 API tests
 | GET | `/health` | `{status, demoMode, liveMandi}` — the front end uses this to detect a backend |
 | GET | `/catalog` | commodities, transport providers, storage facilities, buyers, order stages |
 | GET | `/mandi?commodity=&state=` | proxy for live mandi prices (503 unless `DATA_GOV_IN_API_KEY` is set), cached 5 min |
+| GET | `/forecast?crop=&mandi=` | precomputed 1–14 day price forecasts with an 80% band (see below) |
 
 ### Accounts
 | | | |
@@ -73,6 +74,24 @@ python -m unittest discover -s server/tests -t .     # 40 API tests
 ### Admin (`X-Admin-Key`, enabled by `KM_ADMIN_KEY`)
 `GET /admin/stats` · `GET /admin/users` · `GET /admin/grievances` · `POST /admin/grievances/{id}/advance`
 
+## Price forecasts
+
+`GET /forecast` reads the file written by [`ml/train_forecast.py`](../ml/README.md); both filters are optional.
+
+```json
+{"available": true, "stale": false, "ageDays": 1, "dataThrough": "YYYY-MM-DD", "source": "…", "horizonDays": 14,
+ "series": [{"crop": "…", "mandi": "…", "market": "…", "method": "model | naive | seasonal | ma7",
+             "lastDate": "YYYY-MM-DD", "lastPrice": 0, "bandLevel": 0.8,
+             "backtest": {"n": 0, "mape": 0, "mae": 0, "naiveMape": 0, "bandCoverage": 0},
+             "points": [{"date": "YYYY-MM-DD", "price": 0, "low": 0, "high": 0}]}]}
+```
+
+With nothing to show it answers `200` with `available: false` and a `reason`: `no_forecast` (file missing or
+invalid), `synthetic` (made from test data, never served) or `no_match`. `stale: true` means the newest price
+is older than `KM_FORECAST_MAX_AGE_DAYS`; clients should not act on it. `method` says what produced the
+numbers: `model`, or the baseline that did at least as well on validation data. `/health` includes
+`forecast: true` only when a current, real forecast is available.
+
 ## Configuration
 
 | Variable | Default | Purpose |
@@ -83,7 +102,10 @@ python -m unittest discover -s server/tests -t .     # 40 API tests
 | `KM_DEMO_MODE` | `1` | seeds demo accounts (password `demo123`) and enables grievance advancing. **Set `0` for any real deployment** |
 | `KM_ADMIN_KEY` | unset | enables `/admin/*` |
 | `KM_CORS_ORIGIN` | unset | allow a browser app on another origin (e.g. GitHub Pages); set the front end's backend with `localStorage['kisanmitra:apiBase']` |
-| `DATA_GOV_IN_API_KEY` | unset | live mandi prices |
+| `DATA_GOV_IN_API_KEY` | unset | live mandi prices (also used by `ml/fetch_data.py`) |
+| `KM_FORECAST_PATH` | `server/forecasts.json` | forecast file to serve |
+| `KM_FORECAST_MAX_AGE_DAYS` | `7` | older forecasts are reported as stale |
+| `KM_ALLOW_SYNTHETIC_FORECAST` | `0` | development only: serve forecasts made from synthetic data |
 
 ## Security notes
 

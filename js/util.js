@@ -52,6 +52,15 @@ export function stateFromLocation(loc) {
   return parts.length ? parts[parts.length - 1] : 'Maharashtra';
 }
 
+// A record id such as "LOT-48213977". Ids are shared by every user of a backend, so the space has
+// to be large: 8 random digits give 90 million per kind.
+export function newId(prefix) {
+  const buf = new Uint32Array(1);
+  const limit = Math.floor(0x100000000 / 90_000_000) * 90_000_000;   // reject the biased tail
+  do { globalThis.crypto.getRandomValues(buf); } while (buf[0] >= limit);
+  return `${prefix}-${10_000_000 + (buf[0] % 90_000_000)}`;
+}
+
 export function clamp(n, lo, hi) {
   return Math.min(hi, Math.max(lo, n));
 }

@@ -43,7 +43,9 @@ def display_date(ms: int) -> str:
 ID_RE = re.compile(r'^[A-Za-z0-9-]{3,24}$')
 
 
-def new_id(prefix: str, digits: int = 4) -> str:
+def new_id(prefix: str, digits: int = 8) -> str:
+    # 8 digits (90 million per kind): ids are shared by every user and the browser mints them too, so a
+    # small space would make clashes (409 id_taken) routine as data grows.
     return f'{prefix}-{secrets.randbelow(9 * 10 ** (digits - 1)) + 10 ** (digits - 1)}'
 
 

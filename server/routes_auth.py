@@ -3,6 +3,7 @@ import json
 import secrets
 from datetime import date
 
+from . import forecasts
 from .core import audit, lot_dict, offer_dict, order_dict, grievance_dict, route, user_public, require_role
 from .db import loads
 from .security import hash_password, verify_password
@@ -29,7 +30,7 @@ def _user_by_id(ctx, uid):
 @route('GET', '/api/health', auth='none')
 def health(ctx):
     return {'status': 'ok', 'time': iso(now_ms()), 'demoMode': ctx.cfg.demo_mode, 'liveMandi': bool(ctx.cfg.mandi_api_key),
-            'ai': bool(ctx.cfg.ai_key), 'realtime': True, 'online': sum(ctx.app.hub.online().values())}
+            'ai': bool(ctx.cfg.ai_key), 'forecast': forecasts.is_live(ctx.cfg), 'realtime': True, 'online': sum(ctx.app.hub.online().values())}
 
 
 @route('POST', '/api/stream/ticket')

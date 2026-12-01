@@ -16,7 +16,7 @@ export class ApiError extends Error {
   }
 }
 
-const mode = { online: false, demoMode: false, liveMandi: false, ai: false };
+const mode = { online: false, demoMode: false, liveMandi: false, ai: false, forecast: false };
 let onUnauthorized = null;
 
 function safeGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -31,6 +31,7 @@ export const api = {
   get demoMode() { return mode.demoMode; },
   get liveMandi() { return mode.liveMandi; },
   get ai() { return mode.ai; },
+  get forecast() { return mode.forecast; },
   get token() { return safeGet(TOKEN_KEY); },
   setToken(token) { safeSet(TOKEN_KEY, token || null); },
   onUnauthorized(fn) { onUnauthorized = fn; },
@@ -47,6 +48,7 @@ export const api = {
       mode.demoMode = !!body?.demoMode;
       mode.liveMandi = !!body?.liveMandi;
       mode.ai = !!body?.ai;
+      mode.forecast = !!body?.forecast;
     } catch {
       mode.online = false;
     } finally {

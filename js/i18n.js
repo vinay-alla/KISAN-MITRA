@@ -49,6 +49,26 @@ export const DICT = {
   'Please pick a rating from 1 to 5.': { hi: 'कृपया 1 से 5 के बीच रेटिंग चुनें।', mr: 'कृपया 1 ते 5 दरम्यान रेटिंग निवडा.' },
   'Please write at least a few words.': { hi: 'कृपया कम से कम कुछ शब्द लिखें।', mr: 'कृपया किमान काही शब्द लिहा.' },
 
+  // price forecast
+  'Forecast for {mandi}: about ₹{price} per quintal in {days} days ({change}% from the latest ₹{last}).': { hi: '{mandi} का पूर्वानुमान: {days} दिन में लगभग ₹{price} प्रति क्विंटल (ताज़ा ₹{last} से {change}%)।', mr: '{mandi} चा अंदाज: {days} दिवसांत सुमारे ₹{price} प्रति क्विंटल (ताज्या ₹{last} पेक्षा {change}%).' },
+  'Likely range on that day: ₹{low} to ₹{high}.': { hi: 'उस दिन का संभावित दायरा: ₹{low} से ₹{high}।', mr: 'त्या दिवशीची संभाव्य श्रेणी: ₹{low} ते ₹{high}.' },
+  'After typical storage losses, no day in the forecast beats selling now by more than {margin}%.': { hi: 'सामान्य भंडारण नुकसान के बाद, पूर्वानुमान का कोई भी दिन अभी बेचने से {margin}% से अधिक बेहतर नहीं है।', mr: 'सामान्य साठवण नुकसानानंतर, अंदाजातील कोणताही दिवस आता विकण्यापेक्षा {margin}% पेक्षा जास्त फायद्याचा नाही.' },
+  'After typical storage losses of {loss}%, the expected gain from waiting is {net}%.': { hi: '{loss}% सामान्य भंडारण नुकसान के बाद, रुकने से अपेक्षित लाभ {net}% है।', mr: '{loss}% सामान्य साठवण नुकसानानंतर, थांबल्याने अपेक्षित फायदा {net}% आहे.' },
+  'The low end of the range is below today’s price, so this gain is not certain.': { hi: 'दायरे का निचला सिरा आज की कीमत से कम है, इसलिए यह लाभ पक्का नहीं है।', mr: 'श्रेणीचे खालचे टोक आजच्या किमतीपेक्षा कमी आहे, त्यामुळे हा फायदा निश्चित नाही.' },
+  'In past tests this forecast was off by {mape}% on average (guessing “same as today”: {naive}%).': { hi: 'पिछले परीक्षणों में यह पूर्वानुमान औसतन {mape}% गलत रहा (“आज जैसा ही” अनुमान: {naive}%)।', mr: 'मागील चाचण्यांत हा अंदाज सरासरी {mape}% चुकला (“आजसारखेच” अंदाज: {naive}%).' },
+  'Based on your lot of {qty} quintals — reassess if quantity or grade changes.': { hi: 'आपके {qty} क्विंटल के लॉट के आधार पर — मात्रा या ग्रेड बदले तो फिर जाँचें।', mr: 'तुमच्या {qty} क्विंटलच्या लॉटवर आधारित — प्रमाण किंवा ग्रेड बदलल्यास पुन्हा तपासा.' },
+  'Model forecast': { hi: 'मॉडल पूर्वानुमान', mr: 'मॉडेल अंदाज' },
+  'Rule of thumb': { hi: 'सामान्य नियम', mr: 'सर्वसाधारण नियम' },
+  'Price forecast': { hi: 'कीमत पूर्वानुमान', mr: 'किंमत अंदाज' },
+  'Sample outlook (not from a model)': { hi: 'नमूना अनुमान (किसी मॉडल से नहीं)', mr: 'नमुना अंदाज (कोणत्याही मॉडेलमधून नाही)' },
+  'Shaded area: 80% likely range': { hi: 'छायांकित क्षेत्र: 80% संभावित दायरा', mr: 'छायांकित भाग: 80% संभाव्य श्रेणी' },
+  '{mandi} · prices up to {date}': { hi: '{mandi} · {date} तक की कीमतें', mr: '{mandi} · {date} पर्यंतच्या किंमती' },
+  'No model beat the simple estimate for this market in testing, so the simple estimate is shown.': { hi: 'परीक्षण में इस मंडी के लिए कोई मॉडल सरल अनुमान से बेहतर नहीं रहा, इसलिए सरल अनुमान दिखाया गया है।', mr: 'चाचणीत या मंडीसाठी कोणतेही मॉडेल साध्या अंदाजापेक्षा चांगले ठरले नाही, म्हणून साधा अंदाज दाखवला आहे.' },
+  'Prices from': { hi: 'कीमतों का स्रोत', mr: 'किंमतींचा स्रोत' },
+
+  'Forecast for {mandi}: about ₹{price} per quintal tomorrow ({change}% from the latest ₹{last}).': { hi: '{mandi} का पूर्वानुमान: कल लगभग ₹{price} प्रति क्विंटल (ताज़ा ₹{last} से {change}%)।', mr: '{mandi} चा अंदाज: उद्या सुमारे ₹{price} प्रति क्विंटल (ताज्या ₹{last} पेक्षा {change}%).' },
+  'Sample 7-day prices (illustrative)': { hi: 'नमूना 7-दिन की कीमतें (उदाहरण के लिए)', mr: 'नमुना 7 दिवसांच्या किंमती (उदाहरणादाखल)' },
+
   // grievances
   'Grievances': { hi: 'शिकायतें', mr: 'तक्रारी' },
   'Raise an issue with an order, payment or buyer and track it to resolution': { hi: 'ऑर्डर, भुगतान या खरीदार की समस्या दर्ज करें और समाधान तक ट्रैक करें', mr: 'ऑर्डर, पेमेंट किंवा खरेदीदाराची समस्या नोंदवा आणि निराकरणापर्यंत मागोवा घ्या' },
@@ -291,6 +311,11 @@ export function t(str) {
   if (code === 'en' || !str) return str;
   const entry = DICT[str];
   return (entry && entry[code]) || str;
+}
+
+// t() for sentences with {placeholders}. Values are inserted as-is: escape the RESULT before using it in HTML.
+export function tf(key, params = {}) {
+  return t(key).replace(/\{(\w+)\}/g, (m, name) => (name in params ? String(params[name]) : m));
 }
 
 const GREETING = { en: 'Namaste', hi: 'नमस्ते', mr: 'नमस्कार' };

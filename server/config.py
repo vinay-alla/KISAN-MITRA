@@ -36,4 +36,8 @@ class Config:
         self.ai_base_url = (overrides.get('ai_base_url') or env('KM_AI_BASE_URL') or 'https://api.anthropic.com').rstrip('/')
         self.ai_per_hour = int(overrides.get('ai_per_hour') or env('KM_AI_PER_HOUR') or 30)
         self.ai_timeout_s = int(overrides.get('ai_timeout_s') or env('KM_AI_TIMEOUT') or 25)
+        # Precomputed price forecasts (written by ml/train_forecast.py); older data than this is "stale".
+        self.forecast_path = Path(overrides.get('forecast_path') or env('KM_FORECAST_PATH') or ROOT / 'server' / 'forecasts.json')
+        self.forecast_max_age_days = int(overrides.get('forecast_max_age_days') or env('KM_FORECAST_MAX_AGE_DAYS') or 7)
+        self.allow_synthetic_forecast = overrides.get('allow_synthetic_forecast', _flag('KM_ALLOW_SYNTHETIC_FORECAST', False))   # development only
         self.quiet = overrides.get('quiet', False)

@@ -24,3 +24,10 @@ data/
 *.db
 *.db-wal
 *.db-shm
+
+# ML pipeline: environment, downloaded data and training outputs (results.json / results.md ARE committed)
+ml/.venv/
+ml/data/raw/
+ml/data/prices.csv
+ml/data/coverage.json
+ml/artifacts/

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { esc, inr, money, initials, distanceKm, fmtKm, stateFromLocation, clamp, toNumber, phoneKey, isValidIndianMobile } from '../js/util.js';
+import { esc, inr, money, initials, distanceKm, fmtKm, stateFromLocation, clamp, toNumber, phoneKey, isValidIndianMobile, newId } from '../js/util.js';
 
 test('esc neutralises every HTML-significant character', () => {
   assert.equal(esc('<img src=x onerror="alert(1)">'), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');
@@ -86,4 +86,10 @@ test('phoneKey normalises every common way of writing the same mobile number', (
 test('isValidIndianMobile accepts real mobiles and rejects the rest', () => {
   for (const ok of ['9876543210', '+91 98765 43210', '6000000000', '7123456789', '8999999999']) assert.equal(isValidIndianMobile(ok), true, ok);
   for (const bad of ['1234567890', '5876543210', '98765', '98765432101234', 'abcdefghij', '', null, '00000 00000']) assert.equal(isValidIndianMobile(bad), false, String(bad));
+});
+
+test('newId: 8-digit ids with the right prefix, effectively never repeating', () => {
+  const ids = Array.from({ length: 5000 }, () => newId('ORD'));
+  for (const id of ids) assert.match(id, /^ORD-[1-9]\d{7}$/);
+  assert.ok(new Set(ids).size >= 4998, 'collisions should be vanishingly rare');
 });

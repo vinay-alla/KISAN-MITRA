@@ -11,3 +11,5 @@ __pycache__
 *.db-shm
 .env
 .claude
+# training code, data and virtualenv: the image only needs server/forecasts.json
+ml

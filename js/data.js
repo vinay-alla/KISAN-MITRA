@@ -300,7 +300,7 @@ export const COMMODITIES = [
     trend: [1400, 1420, 1460, 1500, 1580, 1610, 1650],
     days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today'],
     forecast: 'rising',
-    forecastNote: 'AI model predicts prices rising 4-6% over the next 3 days on festival demand and lower arrivals.',
+    forecastNote: 'Prices rising on festival demand and lower arrivals (illustrative sample).',
     bestWindow: 'Best window to sell: within 2 days, before arrivals increase and prices likely soften.',
     mandis: [
       { name: 'Nashik APMC', price: 1580, arrivals: '420 qtl', distance: '12 km', trend: 'up' },

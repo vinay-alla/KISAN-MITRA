@@ -10,6 +10,7 @@ import { t, currentLangCode } from './i18n.js';
 import { esc } from './util.js';
 import { api } from './api.js';
 import { canAccess } from './logic.js';
+import { loadForecasts } from './forecast.js';
 import { initRemote, isRemote, isLive, fetchNotifications, markNotificationsRead } from './remote.js';
 
 const headerEl = document.getElementById('app-header');
@@ -371,4 +372,8 @@ window.addEventListener('km:synced', () => {
 
 if (!location.hash) location.hash = '#/';
 // Find out whether a backend is available (and sync if we're signed in to it) before the first paint.
-initRemote().catch((e) => console.error('remote init failed', e)).finally(render);
+initRemote().catch((e) => console.error('remote init failed', e)).finally(() => {
+  render();
+  // Forecasts arrive after the first paint; refresh only the screens that show them.
+  loadForecasts().then((loaded) => { if (loaded && /^\/(market|lots\/)/.test(currentPath())) render(); });
+});

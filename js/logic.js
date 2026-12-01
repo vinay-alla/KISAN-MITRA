@@ -77,7 +77,59 @@ function pctChange(from, to) {
 }
 
 // Combines price momentum, forecast direction and crop perishability.
-export function sellOrHoldAnalysis(commodity, lot) {
+// Holding is only worth recommending if the expected gain after storage losses clears this margin.
+const MIN_NET_GAIN_PCT = 1;
+const dayNumber = (iso) => Math.round(Date.parse(`${iso}T00:00:00Z`) / DAY_MS);
+const signed = (n) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(1)}`;
+const rupees = (n) => Math.round(n).toLocaleString('en-IN');
+
+// Sell-or-hold from a model forecast. Returns null (use the rules instead) unless the series is a model
+// forecast with at least one day still in the future. Reasons are {key, params} so they can be translated.
+export function forecastVerdict(commodityName, forecast, today = new Date().toISOString().slice(0, 10)) {
+  if (!forecast || forecast.method !== 'model' || !(forecast.lastPrice > 0)) return null;
+  const now = dayNumber(today);
+  const spoil = spoilagePctPerDay(commodityName, null);          // % per day, stored at the farm
+  const last = forecast.lastPrice;
+  const options = (forecast.points || [])
+    .map((p) => ({ ...p, days: dayNumber(p.date) - now }))
+    .filter((p) => p.days > 0)
+    .map((p) => {
+      const loss = Math.min(100, spoil * p.days);
+      const keep = 1 - loss / 100;
+      return { ...p, loss, net: ((p.price * keep) / last - 1) * 100, netLow: ((p.low * keep) / last - 1) * 100 };
+    });
+  if (!options.length) return null;
+  const best = options.reduce((a, b) => (b.net > a.net ? b : a));
+  const perishable = PERISHABLE_CROPS.includes(commodityName);
+  const verdict = best.net <= MIN_NET_GAIN_PCT ? 'SELL NOW' : perishable ? 'SELL SOON' : 'HOLD';
+  // The day to describe: the best day to wait for; when selling now, about a week out (not the best of a bad lot).
+  const shown = verdict === 'SELL NOW' ? options.find((o) => o.days >= 7) || options[options.length - 1] : best;
+  const when = { mandi: forecast.mandi, price: rupees(shown.price), days: shown.days, change: signed((shown.price / last - 1) * 100), last: rupees(last) };
+  const reasons = [
+    { key: shown.days === 1
+      ? 'Forecast for {mandi}: about ₹{price} per quintal tomorrow ({change}% from the latest ₹{last}).'
+      : 'Forecast for {mandi}: about ₹{price} per quintal in {days} days ({change}% from the latest ₹{last}).', params: when },
+    { key: 'Likely range on that day: ₹{low} to ₹{high}.', params: { low: rupees(shown.low), high: rupees(shown.high) } },
+  ];
+  if (verdict === 'SELL NOW') {
+    reasons.push({ key: 'After typical storage losses, no day in the forecast beats selling now by more than {margin}%.', params: { margin: MIN_NET_GAIN_PCT } });
+  } else {
+    reasons.push({ key: 'After typical storage losses of {loss}%, the expected gain from waiting is {net}%.', params: { loss: best.loss.toFixed(1), net: signed(best.net) } });
+    if (best.netLow < 0) reasons.push({ key: 'The low end of the range is below today’s price, so this gain is not certain.', params: {} });
+  }
+  const bt = forecast.backtest;
+  if (bt && Number.isFinite(bt.mape) && Number.isFinite(bt.naiveMape)) {
+    reasons.push({ key: 'In past tests this forecast was off by {mape}% on average (guessing “same as today”: {naive}%).', params: { mape: bt.mape, naive: bt.naiveMape } });
+  }
+  return { source: 'forecast', verdict, confidence: null, reasons, best, mandi: forecast.mandi, dataThrough: forecast.dataThrough };
+}
+
+export function sellOrHoldAnalysis(commodity, lot, forecast = null, today = undefined) {
+  const modelled = forecastVerdict(commodity.name, forecast, today);
+  if (modelled) {
+    if (lot && lot.quantity) modelled.reasons.push({ key: 'Based on your lot of {qty} quintals — reassess if quantity or grade changes.', params: { qty: lot.quantity } });
+    return modelled;
+  }
   const trend = Array.isArray(commodity.trend) ? commodity.trend : [];
   const last = trend.length - 1;
   const change3d = last >= 3 ? pctChange(trend[last - 2], trend[last]) : 0;
@@ -116,7 +168,7 @@ export function sellOrHoldAnalysis(commodity, lot) {
   }
 
   if (lot && lot.quantity) reasons.push(`Based on your lot of ${lot.quantity} ${lot.unit || 'Quintals'} — reassess if quantity or grade changes.`);
-  return { verdict, confidence, change3d, change7d, reasons };
+  return { source: 'rules', verdict, confidence, change3d, change7d, reasons };
 }
 
 /* ---------------- storage economics (store vs sell now) ---------------- */

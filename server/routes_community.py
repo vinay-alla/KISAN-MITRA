@@ -29,7 +29,7 @@ def create_grievance(ctx):
         raise bad('type must be one of: ' + ', '.join(GRIEVANCE_TYPES))
     description = text(b.get('description'), 'Description', min_len=10, max_len=1000, collapse=False)
     ref = text(b.get('ref'), 'Reference', max_len=24, required=False)
-    if ref and not re.fullmatch(r'ORD-\d{3,6}', ref):
+    if ref and not re.fullmatch(r'ORD-\d{3,12}', ref):
         raise bad('ref must be an order id like ORD-1234.')
     wanted = client_id(b.get('id'), 'GR')
     now = now_ms()
@@ -38,7 +38,7 @@ def create_grievance(ctx):
         if gid and c.execute('SELECT 1 FROM grievances WHERE id = ?', (gid,)).fetchone():
             raise conflict(f'{gid} already exists.', 'id_taken')
         while not gid:
-            cand = new_id('GR', 6)
+            cand = new_id('GR')
             gid = cand if not c.execute('SELECT 1 FROM grievances WHERE id = ?', (cand,)).fetchone() else None
         c.execute('INSERT INTO grievances(id, user_id, type, description, ref, created_at) VALUES (?,?,?,?,?,?)',
                   (gid, ctx.user['id'], b['type'], description, ref, now))

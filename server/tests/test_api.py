@@ -1,7 +1,9 @@
+import re
 import time
 import unittest
 
 from server.tests.helpers import ApiTestCase
+from server.util import client_id, new_id
 
 
 class HealthAndStatic(ApiTestCase):
@@ -41,6 +43,14 @@ class HealthAndStatic(ApiTestCase):
             self.assertEqual(s, 413)
         except OSError:
             pass   # the server may drop the connection before the client finishes sending; both are a refusal
+
+
+class Ids(unittest.TestCase):
+    def test_server_ids_have_a_large_space(self):
+        ids = [new_id('ORD') for _ in range(5000)]
+        self.assertTrue(all(re.fullmatch(r'ORD-[1-9]\d{7}', i) for i in ids))
+        self.assertGreaterEqual(len(set(ids)), 4998)
+        self.assertEqual(client_id(ids[0], 'ORD'), ids[0])
 
 
 class Auth(ApiTestCase):
@@ -284,7 +294,7 @@ class Community(ApiTestCase):
         for bad in [{'type': 'Nonsense', 'description': 'long enough description'}, {'type': 'Other', 'description': 'short'}, {'type': 'Other', 'description': 'x' * 1001},
                     {'type': 'Other', 'description': 'long enough description', 'ref': 'DROP TABLE'}]:
             self.err('POST', '/api/grievances', bad, a)
-        g = self.ok('POST', '/api/grievances', {'id': 'GR-ABC123', 'type': 'Payment delay', 'description': 'Buyer has not paid after 5 days.', 'ref': 'ORD-1234'}, a, status=201)['grievance']
+        g = self.ok('POST', '/api/grievances', {'id': 'GR-ABC123', 'type': 'Payment delay', 'description': 'Buyer has not paid after 5 days.', 'ref': 'ORD-48213977'}, a, status=201)['grievance']
         self.assertEqual((g['id'], g['status']), ('GR-ABC123', 'Submitted'))
         self.err('GET', '/api/grievances/GR-ABC123', token=b, status=404)
         self.assertEqual(self.ok('GET', '/api/grievances', token=b)['grievances'], [])

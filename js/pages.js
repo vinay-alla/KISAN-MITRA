@@ -2,8 +2,9 @@ import { icon, kisanMitraMark } from './icons.js';
 import * as D from './data.js';
 import { store } from './store.js';
 import { toast, openModal, closeModal } from './ui.js';
-import { t, greet, currentLangCode } from './i18n.js';
-import { esc, inr, money, initials, distanceKm, fmtKm, stateFromLocation, toNumber, clamp, isValidIndianMobile, phoneKey } from './util.js';
+import { t, tf, greet, currentLangCode } from './i18n.js';
+import { forecastFor } from './forecast.js';
+import { esc, inr, money, initials, distanceKm, fmtKm, stateFromLocation, toNumber, clamp, isValidIndianMobile, phoneKey, newId } from './util.js';
 import { hashPassword, verifyPassword } from './crypto.js';
 import { api } from './api.js';
 import { pull as pullNow, allLots, allOrders, marketLots, livePools, liveTrips, isRemote, remoteLogin, remoteRegister, endSession } from './remote.js';
@@ -588,9 +589,53 @@ function liveBadgeHtml(state) {
   return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-muted text-muted-foreground">${icon('clipboard', 'w-3 h-3')}Recent mandi data</span>`;
 }
 
+/* ---------------- PRICE FORECAST ---------------- */
+// Line = forecast, shaded area = the 80% likely range, dot = latest reported price.
+function forecastChartSvg(f) {
+  const points = [{ date: f.lastDate, price: f.lastPrice, low: f.lastPrice, high: f.lastPrice }, ...f.points];
+  const W = 320;
+  const H = 110;
+  const min = Math.min(...points.map((p) => p.low));
+  const max = Math.max(...points.map((p) => p.high));
+  const x = (i) => 6 + (i * (W - 12)) / (points.length - 1);
+  const y = (v) => H - 8 - ((v - min) / (max - min || 1)) * (H - 16);
+  const at = (i, v) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+  const band = [...points.map((p, i) => at(i, p.high)), ...points.map((p, i) => at(i, p.low)).reverse()].join(' ');
+  const end = points[points.length - 1];
+  return `
+    <svg viewBox="0 0 ${W} ${H}" class="block w-full max-w-lg mx-auto h-auto text-primary" role="img" aria-label="${esc(`${f.mandi}: ${inr(f.lastPrice)} → ${inr(end.price)} (${inr(end.low)}–${inr(end.high)})`)}">
+      <polygon points="${band}" fill="currentColor" opacity="0.15"></polygon>
+      <polyline points="${points.map((p, i) => at(i, p.price)).join(' ')}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></polyline>
+      <circle cx="${x(0).toFixed(1)}" cy="${y(f.lastPrice).toFixed(1)}" r="3.5" fill="currentColor"></circle>
+    </svg>
+    <div class="flex justify-between text-[10px] text-muted-foreground"><span>${esc(f.lastDate)} · ${inr(f.lastPrice)}</span><span>${esc(end.date)} · ${inr(end.price)}</span></div>`;
+}
+
+function forecastPanelHtml(commodity) {
+  const f = forecastFor(commodity.name);
+  if (!f) {
+    return `
+      <div class="bg-muted rounded-xl p-3 mt-5">
+        <div class="flex items-center gap-1.5 text-xs font-bold text-muted-foreground mb-1">${icon('info', 'w-3.5 h-3.5')}${t('Sample outlook (not from a model)')}</div>
+        <p class="text-xs text-foreground/80">${commodity.forecastNote}</p>
+      </div>`;
+  }
+  return `
+    <div class="bg-primary-light rounded-xl p-3 mt-5">
+      <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
+        <div class="flex items-center gap-1.5 text-xs font-bold text-primary">${icon('zap', 'w-3.5 h-3.5')}${t('Price forecast')}</div>
+        <span class="text-[10px] font-semibold text-muted-foreground">${esc(tf('{mandi} · prices up to {date}', { mandi: f.mandi, date: f.dataThrough }))}</span>
+      </div>
+      ${forecastChartSvg(f)}
+      <p class="text-[10px] text-muted-foreground mt-1">${t('Shaded area: 80% likely range')} · ${t('Prices from')}: ${esc(f.source || '')}</p>
+      ${f.method === 'model' ? '' : `<p class="text-[11px] font-semibold mt-1">${t('No model beat the simple estimate for this market in testing, so the simple estimate is shown.')}</p>`}
+    </div>`;
+}
+
 /* ---------------- AI SELL-OR-HOLD ADVISOR ---------------- */
 function sellHoldCardHtml(commodity, lot) {
-  const a = sellOrHoldAnalysis(commodity, lot);
+  const a = sellOrHoldAnalysis(commodity, lot, forecastFor(commodity.name));
+  const modelled = a.source === 'forecast';
   const selling = a.verdict !== 'HOLD';
   const tone = selling
     ? { chip: 'bg-primary text-primary-foreground', text: 'text-primary', ring: 'border-primary/40', iconBg: 'bg-primary/10' }
@@ -603,13 +648,12 @@ function sellHoldCardHtml(commodity, lot) {
           <div class="text-[10px] font-bold text-muted-foreground uppercase tracking-wide">${t('AI Sell-or-Hold Suggestion')}</div>
           <div class="flex items-center gap-2 flex-wrap">
             <span class="font-extrabold text-xl ${tone.text}">${t(a.verdict)}</span>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${tone.chip}">${a.confidence}% confidence</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${modelled ? tone.chip : 'bg-muted text-muted-foreground'}">${modelled ? t('Model forecast') : t('Rule of thumb')}</span>
           </div>
         </div>
       </div>
-      ${scoreBar(a.confidence)}
       <ul class="mt-3 space-y-1.5 text-xs text-muted-foreground">
-        ${a.reasons.map((r) => `<li class="flex gap-1.5">${icon('check', 'w-3.5 h-3.5 text-primary shrink-0 mt-0.5')}${r}</li>`).join('')}
+        ${a.reasons.map((r) => `<li class="flex gap-1.5">${icon('check', 'w-3.5 h-3.5 text-primary shrink-0 mt-0.5')}<span>${typeof r === 'string' ? r : esc(tf(r.key, r.params))}</span></li>`).join('')}
       </ul>
     </div>`;
 }
@@ -626,13 +670,11 @@ function renderMarket(initialId) {
           <div class="font-extrabold text-lg">${esc(commodity.name)}</div>
           <div class="text-xs text-muted-foreground">Best price today: <b class="text-foreground" id="today-price">${inr(todayPrice)}</b>/${commodity.unit}</div>
         </div>
-        <div class="ml-auto">${trendBadge(commodity.forecast)}</div>
+        <div class="ml-auto">${forecastFor(commodity.name) ? '' : trendBadge(commodity.forecast)}</div>
       </div>
       ${sparkline(commodity.trend, commodity.days)}
-      <div class="bg-primary-light rounded-xl p-3 mt-5">
-        <div class="flex items-center gap-1.5 text-xs font-bold text-primary mb-1">${icon('zap', 'w-3.5 h-3.5')}AI Price Forecast</div>
-        <p class="text-xs text-foreground/80">${commodity.forecastNote}</p>
-      </div>
+      <p class="text-[10px] text-muted-foreground mt-1">${t('Sample 7-day prices (illustrative)')}</p>
+      ${forecastPanelHtml(commodity)}
       <div class="mt-3">${sellHoldCardHtml(commodity)}</div>
       <div class="flex items-center justify-between mt-6 mb-3">
         <h3 class="font-extrabold">Mandi-wise Prices &amp; Arrivals</h3>
@@ -803,7 +845,7 @@ function renderLots() {
             const location = m.querySelector('#nl-location').value.trim().slice(0, 80) || currentFarmer().location;
             if (!(qty > 0) || qty > 100000) { m.querySelector('[data-form-error]').textContent = 'Enter a quantity between 1 and 100,000 quintals.'; m.querySelector('#nl-qty').focus(); return; }
             let id;
-            do { id = 'LOT-' + Math.floor(1000 + Math.random() * 9000); } while (findLot(id));
+            do { id = newId('LOT'); } while (findLot(id));
             const newLot = {
               id, crop, quantity: qty, unit: 'Quintals', grade, location,
               harvestDate: date ? new Date(date).toDateString().slice(4) : 'Not set',
@@ -964,7 +1006,7 @@ function renderLotDetail(id) {
           liveBids.forEach((o) => { if (o.id !== bid.id) store.updateOfferStatus(o.id, 'Declined'); });
           if (bid.live) store.updateOfferStatus(bid.id, 'Accepted');
           store.addOrder({
-            id: 'ORD-' + Math.floor(1000 + Math.random() * 9000),
+            id: newId('ORD'),
             lotId: lot.id, crop: lot.crop, quantity: lot.quantity, unit: lot.unit,
             buyer: bid.buyer, rate: bid.price, amount: bid.price * lot.quantity,
             stage: 0, date: new Date().toDateString().slice(4),
@@ -990,7 +1032,7 @@ function renderLotDetail(id) {
           store.acceptOption(lot.id, opt.id);
           store.setLotStatus(lot.id, 'Offer Accepted');
           store.addOrder({
-            id: 'ORD-' + Math.floor(1000 + Math.random() * 9000),
+            id: newId('ORD'),
             lotId: lot.id, crop: lot.crop, quantity: lot.quantity, unit: lot.unit,
             buyer: opt.buyer, rate: opt.net, amount: opt.net * lot.quantity,
             stage: 0, date: new Date().toDateString().slice(4),
@@ -2396,7 +2438,7 @@ function renderBrowseLots() {
             if (!(price > 0)) { errEl.textContent = 'Enter a price above zero.'; m.querySelector('#offer-price').focus(); return; }
             if (!(qty > 0) || qty > lot.quantity) { errEl.textContent = `Enter a quantity between 1 and ${lot.quantity} ${lot.unit}.`; m.querySelector('#offer-qty').focus(); return; }
             store.addOffer({
-              id: 'OFR-' + Math.floor(1000 + Math.random() * 9000),
+              id: newId('OFR'),
               lotId: lot.id, farmerLotId: lot.farmerLotId || null, crop: lot.crop, farmer: lot.farmer, quantity: qty, unit: lot.unit,
               price, amount: price * qty, status: 'Pending', date: new Date().toDateString().slice(4),
               buyer: currentBuyer().company, buyerId: D.BUYERS.find((b) => b.name === currentBuyer().company)?.id || null,
@@ -3449,7 +3491,7 @@ function openGrievanceModal({ orderId = '', onSaved } = {}) {
         if (problem) { m.querySelector('#gr-error').textContent = problem; desc.focus(); return; }
         const now = new Date().toISOString();
         const g = {
-          id: `GR-${Date.now().toString(36).toUpperCase().slice(-6)}`,
+          id: newId('GR'),
           ownerPhone: grievanceOwner(),
           type,
           description,
