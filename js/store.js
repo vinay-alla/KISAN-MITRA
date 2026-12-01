@@ -1,3 +1,4 @@
+// @ts-check
 // Tiny localStorage-backed store for persistence across page loads.
 import { phoneKey } from './util.js';
 

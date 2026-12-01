@@ -1,0 +1,112 @@
+// @ts-check
+// The buyer browse page.
+import * as D from '../data.js';
+import { t } from '../i18n.js';
+import { icon } from '../icons.js';
+import { marketLots } from '../remote.js';
+import { store } from '../store.js';
+import { closeModal, openModal, toast } from '../ui.js';
+import { esc, inr, newId, toNumber } from '../util.js';
+import { cropBadge, currentBuyer, navigateTo, pageWrap, sectionHead } from './shared.js';
+
+/* ---------------- BUYER: BROWSE LOTS ---------------- */
+
+export function renderBrowseLots() {
+  const crops = ['All', ...new Set(marketLots().map((l) => l.crop))];
+  const filterFarmer = sessionStorage.getItem('km:browse-farmer');
+  sessionStorage.removeItem('km:browse-farmer');
+
+  const html = pageWrap(`
+    ${sectionHead('Browse Lots', 'Produce lots available from verified farmers &amp; FPOs')}
+    <div class="px-4 md:px-6 flex gap-2 flex-wrap mb-4">
+      ${crops.map((c, i) => `<button data-crop="${c}" class="crop-btn text-xs font-bold px-3 py-1.5 rounded-full border ${i === 0 ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground'}">${c}</button>`).join('')}
+    </div>
+    ${filterFarmer ? `<div class="px-4 md:px-6 mb-3"><span class="text-xs font-bold px-3 py-1.5 rounded-full bg-primary-light text-primary">Filtered by: ${filterFarmer} <button id="clear-farmer-filter" class="ml-1 font-bold">&times;</button></span></div>` : ''}
+    <div class="px-4 md:px-6 space-y-3" id="lots-browse-list"></div>
+  `);
+
+  function lotHtml(l) {
+    return `
+      <div class="card p-4">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-3">
+            ${cropBadge(l.crop)}
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold">${l.crop}</span>
+                ${l.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}Verified</span>` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">Unverified</span>`}
+              </div>
+              <div class="text-xs text-muted-foreground">${esc(l.farmer)}${l.fpo ? ` · ${esc(l.fpo)}` : ''}</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-extrabold text-primary">${inr(l.askingPrice)}</div>
+            <div class="text-[10px] text-muted-foreground">per quintal</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mt-3 text-center text-xs">
+          <div class="bg-muted rounded-lg p-2"><div class="text-[9px] text-muted-foreground">Quantity</div><div class="font-bold">${l.quantity} ${l.unit}</div></div>
+          <div class="bg-muted rounded-lg p-2"><div class="text-[9px] text-muted-foreground">Grade</div><div class="font-bold">${l.grade}</div></div>
+          <div class="bg-muted rounded-lg p-2"><div class="text-[9px] text-muted-foreground">Distance</div><div class="font-bold">${l.distance}</div></div>
+        </div>
+        <div class="text-xs text-muted-foreground mt-2">${esc(l.location)} · Harvest ${esc(l.harvestDate)}</div>
+        ${l.farmerLotId ? `<div class="text-[10px] font-semibold text-sky mt-1.5">${icon('trending', 'w-3 h-3 inline mr-0.5')}${t('Open for bidding — other buyers may be competing')}</div>` : ''}
+        <button data-offer="${l.id}" class="w-full mt-3 bg-primary text-primary-foreground text-sm font-bold py-2.5 rounded-xl hover:opacity-90 transition">${l.farmerLotId ? t('Place Bid') : t('Make Offer')}</button>
+      </div>`;
+  }
+
+  function mount(root) {
+    let crop = 'All';
+    let farmerFilter = filterFarmer;
+    const list = root.querySelector('#lots-browse-list');
+    function render() {
+      const items = marketLots().filter((l) => (crop === 'All' || l.crop === crop) && (!farmerFilter || l.farmer === farmerFilter || l.fpo === farmerFilter));
+      list.innerHTML = items.map(lotHtml).join('') || `<p class="text-center text-muted-foreground py-8">No lots match your filters.</p>`;
+      list.querySelectorAll('[data-offer]').forEach((btn) => btn.addEventListener('click', () => {
+        const lot = marketLots().find((x) => x.id === btn.dataset.offer);
+        const bidding = !!lot.farmerLotId;
+        openModal(`
+          <div class="p-5">
+            <h3 class="font-extrabold text-lg mb-1">${bidding ? 'Place a Bid' : 'Make an Offer'}</h3>
+            <p class="text-sm text-muted-foreground mb-4">${lot.crop} · ${lot.quantity} ${lot.unit} from ${esc(lot.farmer)}${bidding ? ' — visible to the farmer alongside other buyers’ bids' : ''}</p>
+            <label class="text-xs font-bold text-muted-foreground">${bidding ? 'Your Bid Price (per quintal)' : 'Your Offer Price (per quintal)'}</label>
+            <input id="offer-price" type="number" min="1" value="${esc(lot.askingPrice)}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />
+            <label class="text-xs font-bold text-muted-foreground">Quantity Required (${lot.unit})</label>
+            <input id="offer-qty" type="number" min="1" value="${esc(lot.quantity)}" max="${esc(lot.quantity)}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-2" />
+            <p class="text-xs text-destructive font-semibold min-h-[1rem] mb-2" data-form-error role="alert"></p>
+            <div class="flex gap-2">
+              <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">Cancel</button>
+              <button id="send-offer" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${bidding ? 'Submit Bid' : 'Send Offer'}</button>
+            </div>
+          </div>`, {
+          onMount: (m) => m.querySelector('#send-offer').addEventListener('click', () => {
+            const price = toNumber(m.querySelector('#offer-price').value, 0);
+            const qty = toNumber(m.querySelector('#offer-qty').value, 0);
+            const errEl = m.querySelector('[data-form-error]');
+            if (!(price > 0)) { errEl.textContent = 'Enter a price above zero.'; m.querySelector('#offer-price').focus(); return; }
+            if (!(qty > 0) || qty > lot.quantity) { errEl.textContent = `Enter a quantity between 1 and ${lot.quantity} ${lot.unit}.`; m.querySelector('#offer-qty').focus(); return; }
+            store.addOffer({
+              id: newId('OFR'),
+              lotId: lot.id, farmerLotId: lot.farmerLotId || null, crop: lot.crop, farmer: lot.farmer, quantity: qty, unit: lot.unit,
+              price, amount: price * qty, status: 'Pending', date: new Date().toDateString().slice(4),
+              buyer: currentBuyer().company, buyerId: D.BUYERS.find((b) => b.name === currentBuyer().company)?.id || null,
+            });
+            closeModal();
+            toast(bidding ? `Bid submitted on ${lot.farmer}'s lot` : `Offer sent to ${lot.farmer}`, { tone: 'success', icon: 'checkCircle' });
+            navigateTo('#/offers', true);
+          }),
+        });
+      }));
+    }
+    root.querySelectorAll('.crop-btn').forEach((b) => b.addEventListener('click', () => {
+      crop = b.dataset.crop;
+      root.querySelectorAll('.crop-btn').forEach((x) => x.className = `crop-btn text-xs font-bold px-3 py-1.5 rounded-full border ${x === b ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground'}`);
+      render();
+    }));
+    const clearBtn = root.querySelector('#clear-farmer-filter');
+    if (clearBtn) clearBtn.addEventListener('click', () => { farmerFilter = null; navigateTo('#/browse', true); });
+    render();
+  }
+
+  return { html, mount };
+}

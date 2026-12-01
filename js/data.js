@@ -1,3 +1,4 @@
+// @ts-check
 // Mock data for Kisan Mitra — market linkages & price discovery platform
 // Modeled on the SIH 2026 problem statement 26132 submission ("The 6 Innovators")
 

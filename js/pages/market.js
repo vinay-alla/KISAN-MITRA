@@ -1,0 +1,170 @@
+// @ts-check
+// The market page.
+import * as D from '../data.js';
+import { forecastFor, outdatedForecastFor } from '../forecast.js';
+import { t, tf } from '../i18n.js';
+import { icon } from '../icons.js';
+import { esc, inr, stateFromLocation } from '../util.js';
+import { cropBadge, cropThumb, currentFarmer, fetchLiveMandiPrices, pageWrap, sellHoldCardHtml, sparkline, trendBadge } from './shared.js';
+
+/* ---------------- MARKET INTELLIGENCE ---------------- */
+
+function mandiRowHtml(m, i) {
+  return `
+    <div class="card p-3 flex items-center justify-between ${i === 0 ? 'border-primary/40' : ''}">
+      <div>
+        <div class="font-bold text-sm flex items-center gap-2">${esc(m.name)} ${i === 0 ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">TOP</span>` : ''}</div>
+        <div class="text-xs text-muted-foreground">${m.arrivals} · ${m.distance}</div>
+      </div>
+      <div class="text-right">
+        <div class="font-extrabold">${inr(m.price)}</div>
+        ${trendBadge(m.trend)}
+      </div>
+    </div>`;
+}
+
+function liveBadgeHtml(state) {
+  if (state === 'loading') return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-muted text-muted-foreground"><span class="spinner inline-block w-2.5 h-2.5 border-2 border-current border-t-transparent rounded-full"></span>Checking eNAM…</span>`;
+  if (state === 'live') return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-primary/10 text-primary"><span class="relative flex w-1.5 h-1.5"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span><span class="relative inline-flex rounded-full w-1.5 h-1.5 bg-primary"></span></span>LIVE · eNAM/Agmarknet</span>`;
+  return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-muted text-muted-foreground">${icon('clipboard', 'w-3 h-3')}Recent mandi data</span>`;
+}
+
+/* ---------------- PRICE FORECAST ---------------- */
+// Line = forecast, shaded area = the 80% likely range, dot = latest reported price.
+function forecastChartSvg(f) {
+  const points = [{ date: f.lastDate, price: f.lastPrice, low: f.lastPrice, high: f.lastPrice }, ...f.points];
+  const W = 320;
+  const H = 110;
+  const min = Math.min(...points.map((p) => p.low));
+  const max = Math.max(...points.map((p) => p.high));
+  const x = (i) => 6 + (i * (W - 12)) / (points.length - 1);
+  const y = (v) => H - 8 - ((v - min) / (max - min || 1)) * (H - 16);
+  const at = (i, v) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+  const band = [...points.map((p, i) => at(i, p.high)), ...points.map((p, i) => at(i, p.low)).reverse()].join(' ');
+  const end = points[points.length - 1];
+  return `
+    <svg viewBox="0 0 ${W} ${H}" class="block w-full max-w-lg mx-auto h-auto text-primary" role="img" aria-label="${esc(`${f.mandi}: ${inr(f.lastPrice)} → ${inr(end.price)} (${inr(end.low)}–${inr(end.high)})`)}">
+      <polygon points="${band}" fill="currentColor" opacity="0.15"></polygon>
+      <polyline points="${points.map((p, i) => at(i, p.price)).join(' ')}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></polyline>
+      <circle cx="${x(0).toFixed(1)}" cy="${y(f.lastPrice).toFixed(1)}" r="3.5" fill="currentColor"></circle>
+    </svg>
+    <div class="flex justify-between text-[10px] text-muted-foreground"><span>${esc(f.lastDate)} · ${inr(f.lastPrice)}</span><span>${esc(end.date)} · ${inr(end.price)}</span></div>`;
+}
+
+function outdatedPanelHtml(f) {
+  return `
+    <div class="bg-muted rounded-xl p-3 mt-3">
+      <div class="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">${icon('clock', 'w-3.5 h-3.5')}${t('Past forecast — out of date')}</div>
+      <p class="text-[11px] text-muted-foreground mt-0.5 mb-2">${esc(tf('{mandi} · prices up to {date}', { mandi: f.mandi, date: f.dataThrough }))}. ${t('Too old to base a decision on; shown for reference only.')}</p>
+      ${forecastChartSvg(f)}
+      <p class="text-[10px] text-muted-foreground mt-1">${t('Prices from')}: ${esc(f.source || '')}</p>
+    </div>`;
+}
+
+function forecastPanelHtml(commodity) {
+  const f = forecastFor(commodity.name);
+  if (!f) {
+    const old = outdatedForecastFor(commodity.name);
+    return `
+      <div class="bg-muted rounded-xl p-3 mt-5">
+        <div class="flex items-center gap-1.5 text-xs font-bold text-muted-foreground mb-1">${icon('info', 'w-3.5 h-3.5')}${t('Sample outlook (not from a model)')}</div>
+        <p class="text-xs text-foreground/80">${commodity.forecastNote}</p>
+      </div>${old ? outdatedPanelHtml(old) : ''}`;
+  }
+  return `
+    <div class="bg-primary-light rounded-xl p-3 mt-5">
+      <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
+        <div class="flex items-center gap-1.5 text-xs font-bold text-primary">${icon('zap', 'w-3.5 h-3.5')}${t('Price forecast')}</div>
+        <span class="text-[10px] font-semibold text-muted-foreground">${esc(tf('{mandi} · prices up to {date}', { mandi: f.mandi, date: f.dataThrough }))}</span>
+      </div>
+      ${forecastChartSvg(f)}
+      <p class="text-[10px] text-muted-foreground mt-1">${t('Shaded area: 80% likely range')} · ${t('Prices from')}: ${esc(f.source || '')}</p>
+      ${f.method === 'model' ? '' : `<p class="text-[11px] font-semibold mt-1">${t('No model beat the simple estimate for this market in testing, so the simple estimate is shown.')}</p>`}
+    </div>`;
+}
+
+export function renderMarket(initialId) {
+  const selected = D.COMMODITIES.find((c) => c.id === initialId) || D.COMMODITIES[0];
+
+  function body(commodity) {
+    const todayPrice = commodity.mandis.reduce((max, m) => Math.max(max, m.price), 0);
+    return `
+      <div class="flex items-center gap-2 mb-4">
+        ${cropBadge(commodity.name, 'w-11 h-11', 'w-6 h-6')}
+        <div>
+          <div class="font-extrabold text-lg">${esc(commodity.name)}</div>
+          <div class="text-xs text-muted-foreground">Best price today: <b class="text-foreground" id="today-price">${inr(todayPrice)}</b>/${commodity.unit}</div>
+        </div>
+        <div class="ml-auto">${forecastFor(commodity.name) ? '' : trendBadge(commodity.forecast)}</div>
+      </div>
+      ${sparkline(commodity.trend, commodity.days)}
+      <p class="text-[10px] text-muted-foreground mt-1">${t('Sample 7-day prices (illustrative)')}</p>
+      ${forecastPanelHtml(commodity)}
+      <div class="mt-3">${sellHoldCardHtml(commodity)}</div>
+      <div class="flex items-center justify-between mt-6 mb-3">
+        <h3 class="font-extrabold">Mandi-wise Prices &amp; Arrivals</h3>
+        <div class="flex items-center gap-1.5">
+          <span id="live-badge">${liveBadgeHtml('fallback')}</span>
+          <button id="mandi-refresh" title="Refresh live prices" aria-label="Refresh live prices" class="w-6 h-6 rounded-full border border-border flex items-center justify-center hover:bg-muted transition">${icon('trending', 'w-3 h-3')}</button>
+        </div>
+      </div>
+      <div class="space-y-2" id="mandi-list">
+        ${[...commodity.mandis].sort((a, b) => b.price - a.price).map(mandiRowHtml).join('')}
+      </div>
+      <p id="live-note" class="text-[10px] text-muted-foreground mt-2"></p>
+      <a href="#/lots" id="create-lot-cta" class="mt-5 w-full inline-flex items-center justify-center gap-1.5 bg-primary text-primary-foreground font-bold py-3 rounded-xl hover:opacity-90 transition">${icon('plus', 'w-4 h-4')}Create Lot for ${esc(commodity.name)}</a>
+    `;
+  }
+
+  const html = `<div class="page-photo-bg" style="background-image:url('./assets/market-hero.jpg')"></div>` + pageWrap(`
+    <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
+      <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Market Intelligence')}</h1>
+      <p class="text-white/90 mt-1 drop-shadow">${t('Real-time prices, AI forecasts &amp; the best time to sell')}</p>
+    </div>
+    <div class="px-4 md:px-6 flex gap-2 flex-wrap mb-4" id="commodity-chips">
+      ${D.COMMODITIES.map((c) => `<button data-c="${c.id}" class="commodity-btn inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border shadow-soft ${c.id === selected.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-white/95 backdrop-blur border-border text-muted-foreground'}">${cropThumb(c.name)}${esc(c.name)}</button>`).join('')}
+    </div>
+    <div class="px-4 md:px-6">
+      <div class="card p-4" id="market-body">${body(selected)}</div>
+    </div>
+  `);
+
+  function mount(root) {
+    const bodyEl = root.querySelector('#market-body');
+    let current = selected;
+
+    async function loadLive(commodity) {
+      const badge = bodyEl.querySelector('#live-badge');
+      const note = bodyEl.querySelector('#live-note');
+      const list = bodyEl.querySelector('#mandi-list');
+      if (!badge || !list) return;
+      badge.innerHTML = liveBadgeHtml('loading');
+      try {
+        const state = stateFromLocation(currentFarmer().location);
+        const liveMandis = await fetchLiveMandiPrices(commodity.name, state);
+        if (current !== commodity) return; // user switched crops while this was in flight
+        list.innerHTML = [...liveMandis].sort((a, b) => b.price - a.price).map(mandiRowHtml).join('');
+        badge.innerHTML = liveBadgeHtml('live');
+        note.textContent = `Source: eNAM / Agmarknet, data.gov.in — arrival date ${liveMandis[0]?.arrivalDate || 'today'}.`;
+      } catch (e) {
+        if (current !== commodity) return;
+        badge.innerHTML = liveBadgeHtml('fallback');
+        note.textContent = 'Live eNAM feed unavailable right now — showing recent mandi trend.';
+      }
+    }
+
+    root.querySelectorAll('.commodity-btn').forEach((b) => b.addEventListener('click', () => {
+      const c = D.COMMODITIES.find((x) => x.id === b.dataset.c);
+      current = c;
+      root.querySelectorAll('.commodity-btn').forEach((x) => x.className = `commodity-btn inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border shadow-soft ${x === b ? 'bg-primary text-primary-foreground border-primary' : 'bg-white/95 backdrop-blur border-border text-muted-foreground'}`);
+      bodyEl.innerHTML = body(c);
+      bodyEl.querySelector('#mandi-refresh').addEventListener('click', () => loadLive(current));
+      loadLive(c);
+    }));
+
+    bodyEl.querySelector('#mandi-refresh').addEventListener('click', () => loadLive(current));
+    loadLive(current);
+  }
+
+  return { html, mount };
+}

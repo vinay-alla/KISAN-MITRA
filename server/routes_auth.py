@@ -18,7 +18,7 @@ def _issue_token(ctx, user_id):
     jti = secrets.token_urlsafe(12)
     now = now_ms()
     exp = now + ctx.cfg.token_ttl_s * 1000
-    ctx.db.conn().execute('INSERT INTO sessions(id, user_id, created_at, expires_at, ip, user_agent) VALUES (?,?,?,?,?,?)',
+    ctx.db.write('INSERT INTO sessions(id, user_id, created_at, expires_at, ip, user_agent) VALUES (?,?,?,?,?,?)',
                           (jti, user_id, now, exp, ctx.ip, ctx.headers.get('user-agent', '')[:200]))
     return ctx.app.signer.sign({'sub': user_id, 'jti': jti, 'exp': exp // 1000}), exp
 
@@ -112,7 +112,7 @@ def login(ctx):
     if b.get('role') in ROLES and b['role'] != row['role']:
         raise ApiError(403, 'role_mismatch', f"This number is registered as a {row['role']}.", {'role': row['role']})
     ctx.app.limiter.clear(bucket)
-    ctx.db.conn().execute('UPDATE users SET last_login_at = ? WHERE id = ?', (now_ms(), row['id']))
+    ctx.db.write('UPDATE users SET last_login_at = ? WHERE id = ?', (now_ms(), row['id']))
     ctx.user = row
     audit(ctx, 'login', 'user', str(row['id']))
     token, exp = _issue_token(ctx, row['id'])
@@ -121,14 +121,14 @@ def login(ctx):
 
 @route('POST', '/api/auth/logout')
 def logout(ctx):
-    ctx.db.conn().execute('UPDATE sessions SET revoked = 1 WHERE id = ?', (ctx.session_id,))
+    ctx.db.write('UPDATE sessions SET revoked = 1 WHERE id = ?', (ctx.session_id,))
     return {'ok': True}
 
 
 @route('POST', '/api/auth/logout-all')
 def logout_all(ctx):
     refuse_for_demo(ctx, 'sign everyone out of it')
-    ctx.db.conn().execute('UPDATE sessions SET revoked = 1 WHERE user_id = ?', (ctx.user['id'],))
+    ctx.db.write('UPDATE sessions SET revoked = 1 WHERE user_id = ?', (ctx.user['id'],))
     return {'ok': True}
 
 
@@ -170,7 +170,7 @@ def update_profile(ctx):
         else:
             sets.append('profile_json = ?'); args.append(json.dumps(profile))
     if sets:
-        ctx.db.conn().execute(f'UPDATE users SET {", ".join(sets)} WHERE id = ?', (*args, ctx.user['id']))
+        ctx.db.write(f'UPDATE users SET {", ".join(sets)} WHERE id = ?', (*args, ctx.user['id']))
     return {'user': user_public(_user_by_id(ctx, ctx.user['id']))}
 
 
@@ -183,9 +183,10 @@ def change_password(ctx):
         raise ApiError(403, 'invalid_credentials', 'Current password is incorrect.')
     if not isinstance(new, str) or not 6 <= len(new) <= 128:
         raise bad('New password must be 6-128 characters.', 'invalid_password')
-    c = ctx.db.conn()
-    c.execute('UPDATE users SET password_hash = ? WHERE id = ?', (hash_password(new), ctx.user['id']))
-    c.execute('UPDATE sessions SET revoked = 1 WHERE user_id = ? AND id != ?', (ctx.user['id'], ctx.session_id))
+    new_hash = hash_password(new)          # slow on purpose, so done before taking the write lock
+    with ctx.db.transaction() as c:
+        c.execute('UPDATE users SET password_hash = ? WHERE id = ?', (new_hash, ctx.user['id']))
+        c.execute('UPDATE sessions SET revoked = 1 WHERE user_id = ? AND id != ?', (ctx.user['id'], ctx.session_id))
     audit(ctx, 'password_change', 'user', str(ctx.user['id']))
     return {'ok': True}
 
@@ -197,7 +198,7 @@ def delete_account(ctx):
     if not isinstance(b.get('password'), str) or not verify_password(b['password'], ctx.user['password_hash']):
         raise ApiError(403, 'invalid_credentials', 'Password is incorrect.')
     audit(ctx, 'account_delete', 'user', str(ctx.user['id']))
-    ctx.db.conn().execute('DELETE FROM users WHERE id = ?', (ctx.user['id'],))
+    ctx.db.write('DELETE FROM users WHERE id = ?', (ctx.user['id'],))
     return {'ok': True}
 
 

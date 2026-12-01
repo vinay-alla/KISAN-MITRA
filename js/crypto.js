@@ -1,3 +1,4 @@
+// @ts-check
 // Password hashing for the prototype's local accounts: PBKDF2-HMAC-SHA-256 with a random
 // per-account salt. Uses the Web Crypto API where it exists; falls back to a pure-JS
 // implementation of the same algorithm (Web Crypto's `subtle` is unavailable on plain-http
@@ -158,6 +159,7 @@ export function isHashed(stored) {
 }
 
 // Returns "pbkdf2-sha256$<iterations>$<salt hex>$<hash hex>".
+/** @param {string} password @param {{ salt?: Uint8Array<ArrayBuffer>, iterations?: number }} [options] */
 export async function hashPassword(password, { salt, iterations = ITERATIONS } = {}) {
   const s = salt ?? globalThis.crypto.getRandomValues(new Uint8Array(SALT_BYTES));
   const hash = await derive(String(password), s, iterations);

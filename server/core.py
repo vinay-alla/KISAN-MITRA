@@ -94,7 +94,7 @@ def admin_ok(ctx: Ctx) -> bool:
 
 def audit(ctx: Ctx, action, entity=None, entity_id=None, user_id=None):
     uid = user_id if user_id is not None else (ctx.user['id'] if ctx.user else None)
-    ctx.db.conn().execute('INSERT INTO audit_log(at, user_id, action, entity, entity_id, ip) VALUES (?,?,?,?,?,?)',
+    ctx.db.write('INSERT INTO audit_log(at, user_id, action, entity, entity_id, ip) VALUES (?,?,?,?,?,?)',
                           (now_ms(), uid, action, entity, entity_id, ctx.ip))
 
 

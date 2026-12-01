@@ -32,3 +32,7 @@ ml/data/raw/
 ml/data/prices.csv
 ml/data/coverage.json
 ml/artifacts/
+
+# Playwright output
+test-results/
+playwright-report/

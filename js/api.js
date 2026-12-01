@@ -1,3 +1,4 @@
+// @ts-check
 // Thin client for the Kisan Mitra REST API (server/ — see docs/API.md).
 //
 // The app is local-first: when no backend answers (e.g. on GitHub Pages) everything keeps

@@ -1,3 +1,4 @@
+// @ts-check
 // Backend sync: mirrors the signed-in user's data between the local store and the server.
 //
 // Local-first: every action updates the store immediately (so the UI never waits), then this

@@ -1,0 +1,28 @@
+{
+  "buyers": 50,
+  "farmers": 10,
+  "bidsPerBuyer": 6,
+  "seconds": 0.95,
+  "requestsPerSecond": 629.6,
+  "placeBid": {
+    "count": 300,
+    "p50_ms": 84.4,
+    "p95_ms": 104.0,
+    "max_ms": 114.2
+  },
+  "readMarketplace": {
+    "count": 300,
+    "p50_ms": 83.3,
+    "p95_ms": 133.8,
+    "max_ms": 151.5
+  },
+  "bidToFarmerScreen": {
+    "count": 300,
+    "p50_ms": 84.2,
+    "p95_ms": 104.0,
+    "max_ms": 113.3
+  },
+  "notificationsExpected": 300,
+  "errors": [],
+  "invariantViolations": []
+}

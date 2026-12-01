@@ -146,7 +146,7 @@ def clear_contribution(ctx):
     pool = ctx.db.one('SELECT * FROM pools WHERE id = ?', (ctx.params['pid'],))
     if not pool:
         raise not_found('Pool')
-    ctx.db.conn().execute('DELETE FROM pool_contributions WHERE pool_id = ? AND user_id = ?', (pool['id'], ctx.user['id']))
+    ctx.db.write('DELETE FROM pool_contributions WHERE pool_id = ? AND user_id = ?', (pool['id'], ctx.user['id']))
     return {'pool': _pool_view(ctx, pool, ctx.user['id'])}
 
 
@@ -204,7 +204,7 @@ def cancel_trip(ctx):
     trip = ctx.db.one('SELECT * FROM shared_trips WHERE id = ?', (ctx.params['tid'],))
     if not trip:
         raise not_found('Trip')
-    ctx.db.conn().execute('DELETE FROM trip_bookings WHERE trip_id = ? AND user_id = ?', (trip['id'], ctx.user['id']))
+    ctx.db.write('DELETE FROM trip_bookings WHERE trip_id = ? AND user_id = ?', (trip['id'], ctx.user['id']))
     return {'trip': _trip_view(ctx, trip, ctx.user['id'])}
 
 
@@ -237,7 +237,7 @@ def list_bookings(ctx):
 
 @route('DELETE', '/api/bookings/<bid>')
 def delete_booking(ctx):
-    cur = ctx.db.conn().execute('DELETE FROM bookings WHERE id = ? AND user_id = ?', (ctx.params['bid'], ctx.user['id']))
+    cur = ctx.db.write('DELETE FROM bookings WHERE id = ? AND user_id = ?', (ctx.params['bid'], ctx.user['id']))
     if cur.rowcount == 0:
         raise not_found('Booking')
     return {'ok': True}
@@ -259,14 +259,13 @@ def list_notifications(ctx):
 @route('POST', '/api/notifications/read')
 def mark_read(ctx):
     b = ctx.body() if ctx.raw_body else {}
-    c = ctx.db.conn()
     ids = b.get('ids')
     if isinstance(ids, list) and ids:
-        clean = [int(i) for i in ids if isinstance(i, int) and not isinstance(i, bool)][:200]
+        clean = [i for i in ids if isinstance(i, int) and not isinstance(i, bool) and 0 < i < 2 ** 63][:200]
         if clean:
-            c.execute(f"UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND id IN ({','.join('?' * len(clean))})", (now_ms(), ctx.user['id'], *clean))
+            ctx.db.write(f"UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND id IN ({','.join('?' * len(clean))})", (now_ms(), ctx.user['id'], *clean))
     else:
-        c.execute('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL', (now_ms(), ctx.user['id']))
+        ctx.db.write('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL', (now_ms(), ctx.user['id']))
     return {'ok': True}
 
 
@@ -289,7 +288,7 @@ def send_feedback(ctx):
     message = text(b.get('message'), 'Message', min_len=5, max_len=2000, collapse=False)
     page = text(b.get('page'), 'Page', max_len=80, required=False)
     ctx.app.limiter.hit(key, 3600)
-    ctx.db.conn().execute('INSERT INTO feedback(user_id, role, rating, category, message, page, user_agent, created_at) VALUES (?,?,?,?,?,?,?,?)',
+    ctx.db.write('INSERT INTO feedback(user_id, role, rating, category, message, page, user_agent, created_at) VALUES (?,?,?,?,?,?,?,?)',
                           (ctx.user['id'], ctx.user['role'], rating, b['category'], message, page, ctx.headers.get('user-agent', '')[:200], now_ms()))
     return 201, {'ok': True}
 

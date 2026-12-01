@@ -12,7 +12,7 @@ const { store } = await import('../js/store.js');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const exists = (p) => fs.existsSync(path.join(root, p));
-const jsFiles = () => fs.readdirSync(path.join(root, 'js'), { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith('.js')).map((e) => `js/${e.name}`);
+const jsFiles = () => fs.readdirSync(path.join(root, 'js'), { recursive: true }).map(String).filter((f) => f.endsWith('.js')).map((f) => `js/${f.replaceAll('\\', '/')}`);
 
 const CROPS = D.COMMODITIES.map((c) => c.name);
 const KYC_STATES = ['verified', 'pending', 'not_verified', 'not_applicable'];
@@ -244,6 +244,29 @@ test('PWA: manifest icons and service-worker shell files exist and use relative 
   const urls = [...shell.matchAll(/'(\.[^']*)'/g)].map((m) => m[1]);
   assert.ok(urls.length > 10);
   for (const u of urls) assert.ok(u === './' || exists(u.replace(/^\.\//, '')), `service worker precaches missing file ${u}`);
+});
+
+test('PWA: every JavaScript module is precached, so the app still opens offline', () => {
+  const shell = read('sw.js');
+  const files = jsFiles();
+  assert.ok(files.length > 30, `only found ${files.length} modules`);
+  assert.deepEqual(files.filter((f) => !shell.includes(`'./${f}'`)), []);
+});
+
+test('each page module imports only files that exist, with no cycle back to the route table', () => {
+  for (const f of jsFiles()) {
+    for (const m of read(f).matchAll(/^import[^;]*?from '(\.[^']+)';/gms)) {
+      const target = path.posix.join(path.posix.dirname(f), m[1]);
+      assert.ok(exists(target), `${f} imports missing ${m[1]}`);
+      if (f.startsWith('js/pages/')) assert.notEqual(target, 'js/pages.js', `${f} must not import the route table`);
+    }
+  }
+});
+
+test('the translation dictionary has no key defined twice', () => {
+  const keys = [...read('js/i18n.js').matchAll(/^  '((?:[^'\\]|\\.)*)':\s*\{/gm)].map((m) => m[1]);
+  assert.ok(keys.length > 150);
+  assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), []);
 });
 
 test('no absolute /assets, /js or /css URLs (they break on GitHub Pages sub-paths)', () => {

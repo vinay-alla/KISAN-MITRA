@@ -1,3 +1,4 @@
+// @ts-check
 import { icon } from './icons.js';
 import { esc } from './util.js';
 
@@ -38,6 +39,10 @@ function visibleFocusables(container) {
   return [...container.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null || el === document.activeElement);
 }
 
+/**
+ * @param {string} innerHtml
+ * @param {{ onMount?: (modal: HTMLElement) => void, wide?: boolean }} [options]
+ */
 export function openModal(innerHtml, { onMount, wide } = {}) {
   const root = document.getElementById('modal-root');
   closeModal(); // one modal at a time; also cleans up the previous key handler

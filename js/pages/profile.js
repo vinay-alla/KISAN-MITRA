@@ -1,0 +1,106 @@
+// @ts-check
+// The profile page.
+import { t } from '../i18n.js';
+import { icon } from '../icons.js';
+import { allLots, allOrders, endSession } from '../remote.js';
+import { store } from '../store.js';
+import { toast } from '../ui.js';
+import { esc, initials } from '../util.js';
+import { card, currentFarmer, navigateTo, openEditProfileModal, pageWrap, prototypeDisclaimerHtml, renderBuyerProfile, renderFpoOperatorProfile } from './shared.js';
+
+export function renderProfile() {
+  const role = store.get().user?.role;
+  if (role === 'buyer') return renderBuyerProfile();
+  if (role === 'fpo_operator') return renderFpoOperatorProfile();
+  return renderFarmerProfile();
+}
+
+function renderFarmerProfile() {
+  const F = currentFarmer();
+  const st = store.get();
+  const html = `<div class="page-photo-bg" style="background-image:url('./assets/farmer-profile-hero.jpg')"></div>` + pageWrap(`
+    <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
+      <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Profile')}</h1>
+      <p class="text-white/90 mt-1 drop-shadow">${t('Your account, language &amp; voice preferences')}</p>
+    </div>
+    <div class="px-4 md:px-6">
+      ${card(`
+        <div class="flex items-center gap-3">
+          <div class="w-16 h-16 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-2xl font-extrabold shrink-0">${initials(F.fullName)}</div>
+          <div class="flex-1 min-w-0">
+            <div class="font-extrabold text-lg">${esc(F.fullName)}</div>
+            <div class="text-xs text-muted-foreground">${esc(F.phone)}</div>
+            <div class="text-xs text-muted-foreground">${esc(F.location)} · Member since ${esc(F.memberSince)}</div>
+          </div>
+          <button id="edit-profile-btn" class="text-xs font-bold text-primary shrink-0 inline-flex items-center gap-1">${icon('edit', 'w-3.5 h-3.5')}${t('Edit Profile')}</button>
+        </div>
+      `)}
+    </div>
+
+    <div class="px-4 md:px-6 mt-5 grid grid-cols-3 gap-3">
+      ${[[allLots().length, 'Lots Listed'], [allOrders().filter((o) => o.stage >= 3).length, 'Completed Sales'], ['+9%', 'Avg. FPO Gain']].map(([v, l]) => card(`<div class="text-center"><div class="text-lg font-extrabold text-primary">${v}</div><div class="text-[10px] text-muted-foreground font-semibold mt-0.5">${t(l)}</div></div>`)).join('')}
+    </div>
+
+    <div class="px-4 md:px-6 mt-6">
+      <h3 class="font-extrabold mb-3 flex items-center gap-2 text-white drop-shadow-md">${icon('languages', 'w-4 h-4')}${t('Language')}</h3>
+      ${card(`
+        <div class="grid grid-cols-3 gap-2" id="lang-options">
+          ${['English', 'हिंदी', 'मराठी'].map((l) => `<button data-lang="${l}" class="lang-btn text-sm font-bold py-2.5 rounded-xl border ${st.language === l ? 'bg-primary text-primary-foreground border-primary' : 'border-border'}">${l}</button>`).join('')}
+        </div>
+      `)}
+    </div>
+
+    <div class="px-4 md:px-6 mt-5">
+      ${card(`
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 font-bold text-sm">${icon('mic', 'w-4 h-4 text-primary')}${t('Tap &amp; Speak (Voice Queries)')}</div>
+          <button id="voice-toggle" class="w-12 h-7 rounded-full ${st.voiceEnabled === false ? 'bg-muted' : 'bg-primary'} relative transition">
+            <span class="absolute top-0.5 ${st.voiceEnabled === false ? 'left-0.5' : 'left-5'} w-6 h-6 bg-white rounded-full shadow transition-all"></span>
+          </button>
+        </div>
+      `)}
+    </div>
+
+    <div class="px-4 md:px-6 mt-5">
+      ${card(`
+        <div class="flex items-center gap-3 mb-3">
+          ${icon('users', 'w-5 h-5 text-primary')}
+          <div>
+            <div class="font-bold text-sm">${esc(F.fpo)}</div>
+            <div class="text-xs text-muted-foreground">${t(st.fpoJoined !== false ? 'Active member' : 'Not a member')}</div>
+          </div>
+          <a href="#/fpo" class="ml-auto text-xs font-bold text-primary">${t('Manage')}</a>
+        </div>
+      `)}
+    </div>
+
+    <div class="px-4 md:px-6 mt-6">
+      <button id="logout-btn" class="w-full inline-flex items-center justify-center gap-2 border border-destructive/40 text-destructive font-bold py-3 rounded-xl hover:bg-destructive/10 transition">${icon('logout', 'w-4 h-4')}${t('Log Out')}</button>
+    </div>
+    ${prototypeDisclaimerHtml()}
+  `);
+
+  function mount(root) {
+    root.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => {
+      store.setLanguage(b.dataset.lang);
+      toast(`Language set to ${b.dataset.lang}`, { tone: 'success', icon: 'languages' });
+      navigateTo('#/profile', true);
+    }));
+    root.querySelector('#voice-toggle').addEventListener('click', () => {
+      store.set({ voiceEnabled: st.voiceEnabled === false ? true : false });
+      navigateTo('#/profile', true);
+    });
+    root.querySelector('#edit-profile-btn').addEventListener('click', () => openEditProfileModal([
+      { key: 'fullName', label: 'Full Name', value: F.fullName },
+      { key: 'phone', label: 'Phone Number', value: F.phone },
+      { key: 'location', label: 'Village / District', value: F.location },
+    ]));
+    root.querySelector('#logout-btn').addEventListener('click', async () => {
+      await endSession();
+      toast('Logged out', { icon: 'logout' });
+      navigateTo('#/login', true);
+    });
+  }
+
+  return { html, mount };
+}

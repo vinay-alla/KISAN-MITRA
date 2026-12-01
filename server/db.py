@@ -231,6 +231,10 @@ class Database:
         self._pool: queue.LifoQueue = queue.LifoQueue()
         self._all = []
         self._lock = threading.Lock()
+        # SQLite allows one writer. Left to itself, waiting writers sleep and retry with growing back-off,
+        # so under a burst some are starved for a second or more. Queueing them here lets the next one start
+        # the moment the current one commits. (busy_timeout still covers other processes, e.g. a backup.)
+        self._write_lock = threading.RLock()
         conn = self.conn()
         conn.execute('PRAGMA journal_mode = WAL')   # persistent in the file; set once, not on every connection
         conn.executescript(SCHEMA)
@@ -280,15 +284,21 @@ class Database:
     def transaction(self):
         """BEGIN IMMEDIATE takes the write lock up front, so check-then-write sequences (seat
         counts, pool capacity) cannot interleave between concurrent requests."""
-        c = self.conn()
-        c.execute('BEGIN IMMEDIATE')
-        try:
-            yield c
-        except BaseException:
-            c.execute('ROLLBACK')
-            raise
-        else:
-            c.execute('COMMIT')
+        with self._write_lock:
+            c = self.conn()
+            c.execute('BEGIN IMMEDIATE')
+            try:
+                yield c
+            except BaseException:
+                c.execute('ROLLBACK')
+                raise
+            else:
+                c.execute('COMMIT')
+
+    def write(self, sql, args=()):
+        """A single autocommit write, queued with the transactions. Returns the cursor."""
+        with self._write_lock:
+            return self.conn().execute(sql, args)
 
     def one(self, sql, args=()):
         cur = self.conn().execute(sql, args)

@@ -1,3 +1,4 @@
+// @ts-check
 // Price forecasts from the backend (precomputed by ml/, served at api/forecast).
 //
 // Without a backend, with no forecast file, or with data that has gone stale, forecastFor() returns

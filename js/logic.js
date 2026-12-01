@@ -1,3 +1,4 @@
+// @ts-check
 // Pure decision logic for Kisan Mitra — no DOM, no storage, no network.
 // Keeping this separate from the views means every recommendation can be unit-tested
 // (see tests/) and explained: each function returns the reasons alongside the answer.
@@ -18,6 +19,7 @@ export function canAccess(role, path) {
 
 /* ---------------- sell options (net realisation) ---------------- */
 
+/** @param {{ basePrice: number, transport: number, commission: number, storage: number }} o */
 export function computeNet(o) {
   return o.basePrice - o.transport - o.commission - o.storage;
 }
@@ -64,6 +66,7 @@ export function generateOptions(lot) {
   return rankOptions(opts);
 }
 
+/** @param {Pick<Lot, 'crop' | 'grade'> & { id?: string }} lot @returns {SellOption[]} */
 export function getOptions(lot) {
   return D.LOT_OPTIONS[lot.id] || generateOptions(lot);
 }
@@ -105,6 +108,7 @@ export function forecastVerdict(commodityName, forecast, today = new Date().toIS
   // The day to describe: the best day to wait for; when selling now, about a week out (not the best of a bad lot).
   const shown = verdict === 'SELL NOW' ? options.find((o) => o.days >= 7) || options[options.length - 1] : best;
   const when = { mandi: forecast.mandi, price: rupees(shown.price), days: shown.days, change: signed((shown.price / last - 1) * 100), last: rupees(last) };
+  /** @type {Reason[]} */
   const reasons = [
     { key: shown.days === 1
       ? 'Forecast for {mandi}: about ₹{price} per quintal tomorrow ({change}% from the latest ₹{last}).'

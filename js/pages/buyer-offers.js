@@ -1,0 +1,68 @@
+// @ts-check
+// The buyer offers page.
+import { isRemote, pull as pullNow } from '../remote.js';
+import { store } from '../store.js';
+import { toast } from '../ui.js';
+import { esc, inr } from '../util.js';
+import { pageWrap, sectionHead } from './shared.js';
+
+/* ---------------- BUYER: MY OFFERS ---------------- */
+
+function offerStatusTone(status) {
+  if (status === 'Accepted') return 'bg-primary/10 text-primary';
+  if (status === 'Declined') return 'bg-destructive/10 text-destructive';
+  return 'bg-accent/20 text-accent-foreground';
+}
+
+export function renderMyOffers() {
+  const html = pageWrap(`
+    ${sectionHead('My Offers', 'Track offers you have sent to farmers &amp; FPOs')}
+    <div class="px-4 md:px-6 space-y-3" id="offers-list"></div>
+  `);
+
+  function offerHtml(o) {
+    return `
+      <div class="card p-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="font-bold">${o.crop} · ${o.quantity} ${o.unit}</div>
+            <div class="text-xs text-muted-foreground">${o.id} · ${esc(o.farmer)} · ${o.date}</div>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-1 rounded-full ${offerStatusTone(o.status)}">${o.status}</span>
+        </div>
+        <div class="flex items-center justify-between text-sm mt-2">
+          <span class="text-muted-foreground">Offer: <b class="text-foreground">${inr(o.price)}/qtl</b></span>
+          <span class="font-extrabold text-primary">${inr(o.amount)}</span>
+        </div>
+        ${o.status === 'Pending' ? (isRemote()
+          ? `<div class="flex gap-2 mt-3"><button data-refresh class="flex-1 border border-primary text-primary text-sm font-bold py-2 rounded-lg hover:bg-primary-light transition">Refresh status</button><button data-withdraw="${o.id}" class="flex-1 border border-border text-sm font-bold py-2 rounded-lg hover:bg-muted transition">Withdraw offer</button></div>`
+          : `<button data-check="${o.id}" class="w-full mt-3 border border-primary text-primary text-sm font-bold py-2 rounded-lg hover:bg-primary-light transition">Simulate farmer response</button>`) : ''}
+      </div>`;
+  }
+
+  function mount(root) {
+    const list = root.querySelector('#offers-list');
+    function render() {
+      const offers = store.get().offers;
+      list.innerHTML = offers.length ? offers.map(offerHtml).join('') : `<p class="text-center text-muted-foreground py-10">No offers sent yet. Browse Lots to make your first offer.</p>`;
+      list.querySelectorAll('[data-refresh]').forEach((btn) => btn.addEventListener('click', async () => {
+        try { await pullNow(); toast('Status refreshed', { icon: 'checkCircle' }); } catch (e) { toast(e.message || 'Could not refresh.', { tone: 'error' }); }
+        render();
+      }));
+      list.querySelectorAll('[data-withdraw]').forEach((btn) => btn.addEventListener('click', () => {
+        store.withdrawOffer(btn.dataset.withdraw);
+        toast('Offer withdrawn', { icon: 'x' });
+        render();
+      }));
+      list.querySelectorAll('[data-check]').forEach((btn) => btn.addEventListener('click', () => {
+        const accepted = Math.random() > 0.3;
+        store.updateOfferStatus(btn.dataset.check, accepted ? 'Accepted' : 'Declined');
+        toast(accepted ? 'Offer accepted by farmer!' : 'Farmer declined this offer.', { tone: accepted ? 'success' : 'error', icon: accepted ? 'checkCircle' : 'alert' });
+        render();
+      }));
+    }
+    render();
+  }
+
+  return { html, mount };
+}

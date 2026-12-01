@@ -105,10 +105,10 @@ test('every new forecast sentence is translated, with the same placeholders', ()
   }
   assert.ok(used.size >= 8, `only ${used.size} reason sentences were exercised`);
   const fromReasons = used.size;
-  for (const f of ['pages.js']) {
+  for (const f of readdirSync(new URL('../js/pages', import.meta.url)).map((name) => `pages/${name}`)) {
     for (const m of readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8').matchAll(/tf?\('((?:Forecast|Price forecast|Model forecast|Rule of thumb|Sample outlook|Sample 7-day|Shaded|No model beat|\{mandi\}|Prices from)[^']*)'/g)) used.add(m[1]);
   }
-  assert.ok(used.size >= fromReasons + 8, `the scan of pages.js found only ${used.size - fromReasons} sentences`);
+  assert.ok(used.size >= fromReasons + 8, `the scan of the page modules found only ${used.size - fromReasons} sentences`);
   const holes = (text) => (text.match(/\{\w+\}/g) || []).sort().join();
   for (const key of used) {
     assert.ok(DICT[key], `missing translation: ${key}`);

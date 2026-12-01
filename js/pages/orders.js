@@ -1,0 +1,94 @@
+// @ts-check
+// The orders page.
+import * as D from '../data.js';
+import { t } from '../i18n.js';
+import { icon } from '../icons.js';
+import { allOrders } from '../remote.js';
+import { store } from '../store.js';
+import { openModal, toast } from '../ui.js';
+import { esc, inr } from '../util.js';
+import { currentFarmer, openGrievanceModal, openPrintableReceipt, pageWrap, receiptModalHtml } from './shared.js';
+
+/* ---------------- ORDERS ---------------- */
+
+export function renderOrders() {
+  const html = `<div class="page-photo-bg" style="background-image:url('./assets/orders-hero.jpg')"></div>` + pageWrap(`
+    <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
+      <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Orders')}</h1>
+      <p class="text-white/90 mt-1 drop-shadow">${t('Track offers from acceptance to payment')}</p>
+    </div>
+    <div class="px-4 md:px-6 space-y-4" id="orders-list"></div>
+  `);
+
+  function orderHtml(o) {
+    const stage = o.stage;
+    return `
+      <div class="card p-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="font-bold">${o.crop} · ${o.quantity} ${o.unit}</div>
+            <div class="text-xs text-muted-foreground">${o.id} · ${o.lotId} · ${o.date}</div>
+          </div>
+          <div class="text-right">
+            <div class="font-extrabold text-primary">${inr(o.amount)}</div>
+            <div class="text-[10px] text-muted-foreground">${inr(o.rate)}/qtl · ${esc(o.buyer)}</div>
+          </div>
+        </div>
+        <div class="flex items-center mt-4 mb-1">
+          ${D.ORDER_STAGES.map((s, i) => `
+            <div class="flex-1 flex flex-col items-center relative">
+              ${i > 0 ? `<div class="absolute right-1/2 top-3 w-full h-0.5 ${i <= stage ? 'bg-primary' : 'bg-border'}" style="left:-50%"></div>` : ''}
+              <div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold z-10 ${i <= stage ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}">${i < stage ? icon('check', 'w-3.5 h-3.5') : i + 1}</div>
+              <span class="text-[9px] font-semibold text-center mt-1 ${i <= stage ? 'text-foreground' : 'text-muted-foreground'}">${s}</span>
+            </div>`).join('')}
+        </div>
+        ${stage === 0 ? `<a href="#/logistics" class="mt-3 flex items-center gap-1.5 text-xs font-bold text-primary">${icon('truck', 'w-3.5 h-3.5')}Arrange transport or storage</a>` : ''}
+        ${stage === D.ORDER_STAGES.length - 1 ? `<button data-receipt="${o.id}" class="mt-3 w-full flex items-center justify-center gap-1.5 bg-primary/10 text-primary text-sm font-bold py-2.5 rounded-lg hover:bg-primary/15 transition">${icon('receipt', 'w-4 h-4')}${t('View Payment Receipt')}</button>` : ''}
+        <div class="flex gap-2 mt-4">
+          ${stage < D.ORDER_STAGES.length - 1 ? `<button data-advance="${o.id}" data-stage="${stage + 1}" class="flex-1 bg-primary text-primary-foreground text-sm font-bold py-2 rounded-lg hover:opacity-90 transition">Mark "${D.ORDER_STAGES[stage + 1]}"</button>` : `<span class="flex-1 text-center bg-primary/10 text-primary text-sm font-bold py-2 rounded-lg">Completed ✓</span>`}
+          <button data-record="${o.id}" aria-label="View transaction record" title="View transaction record" class="border border-border text-sm font-bold px-3 py-2 rounded-lg hover:bg-muted transition">${icon('clipboard', 'w-4 h-4')}</button>
+          <button data-dispute="${o.id}" aria-label="${t('Raise a Grievance')}" title="${t('Raise a Grievance')}" class="border border-destructive/40 text-destructive text-sm font-bold px-3 py-2 rounded-lg hover:bg-destructive/10 transition">${icon('alert', 'w-4 h-4')}</button>
+        </div>
+      </div>`;
+  }
+
+  function mount(root) {
+    const list = root.querySelector('#orders-list');
+    function render() {
+      const orders = allOrders();
+      list.innerHTML = orders.length ? orders.map(orderHtml).join('') : `<p class="text-center text-muted-foreground py-10">No orders yet. Accept an offer from a lot to see it here.</p>`;
+      list.querySelectorAll('[data-advance]').forEach((btn) => btn.addEventListener('click', () => {
+        store.updateOrderStage(btn.dataset.advance, Number(btn.dataset.stage));
+        toast(`Order updated: ${D.ORDER_STAGES[Number(btn.dataset.stage)]}`, { tone: 'success', icon: 'truck' });
+        render();
+      }));
+      list.querySelectorAll('[data-receipt]').forEach((btn) => btn.addEventListener('click', () => {
+        const o = orders.find((x) => x.id === btn.dataset.receipt);
+        openModal(receiptModalHtml(o, currentFarmer()), {
+          onMount: (m) => m.querySelector('#print-receipt').addEventListener('click', () => openPrintableReceipt(o, currentFarmer())),
+        });
+      }));
+      list.querySelectorAll('[data-record]').forEach((btn) => btn.addEventListener('click', () => {
+        const o = orders.find((x) => x.id === btn.dataset.record);
+        const text = `Order ${o.id}\nLot: ${o.lotId}\nCrop: ${o.crop} (${o.quantity} ${o.unit})\nBuyer: ${esc(o.buyer)}\nRate: ${inr(o.rate)}/qtl\nAmount: ${inr(o.amount)}\nDate: ${o.date}`;
+        openModal(`
+          <div class="p-5">
+            <h3 class="font-extrabold text-lg mb-3">Digital Transaction Record</h3>
+            <pre class="text-xs bg-muted rounded-xl p-3 whitespace-pre-wrap font-sans">${text}</pre>
+            <div class="flex gap-2 mt-4">
+              <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">Close</button>
+              <button id="copy-record" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">Copy</button>
+            </div>
+          </div>`, {
+          onMount: (m) => m.querySelector('#copy-record').addEventListener('click', async () => {
+            try { await navigator.clipboard.writeText(text); toast('Record copied', { tone: 'success', icon: 'copy' }); } catch { toast('Could not copy', { tone: 'error' }); }
+          }),
+        });
+      }));
+      list.querySelectorAll('[data-dispute]').forEach((btn) => btn.addEventListener('click', () => openGrievanceModal({ orderId: btn.dataset.dispute })));
+    }
+    render();
+  }
+
+  return { html, mount };
+}

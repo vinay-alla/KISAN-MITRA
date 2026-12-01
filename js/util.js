@@ -1,3 +1,4 @@
+// @ts-check
 // Small, dependency-free helpers shared by the views and the logic layer.
 // Nothing here touches the DOM or storage, so it can be unit-tested in Node.
 

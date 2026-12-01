@@ -382,6 +382,12 @@ class Community(ApiTestCase):
         self.err('DELETE', f"/api/bookings/{b['id']}", token=token, status=404)
 
 
+class NotificationIds(ApiTestCase):
+    def test_oversized_ids_are_ignored_not_a_crash(self):
+        tok, _, _ = self.register('farmer')
+        self.ok('POST', '/api/notifications/read', {'ids': [10 ** 30, -5, 'x', None, 3]}, tok)
+
+
 class Admin(ApiTestCase):
     def test_admin_requires_key(self):
         self.err('GET', '/api/admin/stats', status=401)

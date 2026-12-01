@@ -1,3 +1,4 @@
+// @ts-check
 import { icon, iconFilled, navIcon, kisanMitraMark } from './icons.js';
 import {
   FARMER_BOTTOM_NAV, FARMER_MORE_NAV, BUYER_BOTTOM_NAV, BUYER_MORE_NAV,

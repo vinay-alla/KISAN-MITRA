@@ -1,3 +1,4 @@
+// @ts-check
 // Minimal i18n: translate common UI chrome (nav, headings, buttons) by looking up the
 // current store language. Falls back to the original English string whenever a key is
 // missing, so untranslated copy never breaks — it just stays in English.
@@ -34,7 +35,6 @@ export const DICT = {
   '🔔 Your notifications': { hi: '🔔 आपकी सूचनाएँ', mr: '🔔 तुमच्या सूचना' },
   'No new notifications.': { hi: 'कोई नई सूचना नहीं।', mr: 'नवीन सूचना नाहीत.' },
 
-  'Live': { hi: 'लाइव', mr: 'लाइव्ह' },
   'Live updates connected': { hi: 'लाइव अपडेट जुड़े हैं', mr: 'लाइव्ह अपडेट जोडलेले आहेत' },
 
   'Send feedback': { hi: 'प्रतिक्रिया भेजें', mr: 'अभिप्राय पाठवा' },
@@ -177,7 +177,6 @@ export const DICT = {
   '🌱 Your Produce': { hi: '🌱 आपकी उपज', mr: '🌱 तुमचे उत्पादन' },
   'Edit': { hi: 'संपादित करें', mr: 'संपादित करा' },
   "TODAY'S RECOMMENDATION": { hi: 'आज की सिफारिश', mr: 'आजची शिफारस' },
-  'SELL NOW': { hi: 'अभी बेचें', mr: 'आता विका' },
   'OFFER ACCEPTED': { hi: 'ऑफ़र स्वीकृत', mr: 'ऑफर स्वीकारला' },
   'Expected Net Return': { hi: 'अपेक्षित शुद्ध रिटर्न', mr: 'अपेक्षित निव्वळ परतावा' },
   '(After all costs)': { hi: '(सभी लागतों के बाद)', mr: '(सर्व खर्चानंतर)' },

@@ -1,3 +1,4 @@
+// @ts-check
 // Minimal stroke-style icon set (lucide-inspired), returns SVG markup string.
 // Usage: icon('home', 'w-5 h-5')
 const PATHS = {
