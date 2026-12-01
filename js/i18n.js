@@ -159,7 +159,7 @@ export const DICT = {
   'Live temperature, rainfall and farming-specific weather alerts': { hi: 'लाइव तापमान, वर्षा और खेती से जुड़े मौसम अलर्ट', mr: 'थेट तापमान, पाऊस आणि शेतीशी संबंधित हवामान सूचना' },
   'Every lot, offer, order and payment in one digital record': { hi: 'हर लॉट, ऑफ़र, ऑर्डर और भुगतान एक डिजिटल रिकॉर्ड में', mr: 'प्रत्येक लॉट, ऑफर, ऑर्डर आणि पेमेंट एका डिजिटल नोंदीत' },
   'Market Intelligence': { hi: 'बाज़ार जानकारी', mr: 'बाजार माहिती' },
-  'Real-time prices, AI forecasts &amp; the best time to sell': { hi: 'रीयल-टाइम कीमतें, एआई पूर्वानुमान और बेचने का सबसे अच्छा समय', mr: 'रिअल-टाइम किंमती, एआय अंदाज आणि विकण्याची योग्य वेळ' },
+  'Mandi prices, price outlook &amp; the best time to sell': { hi: 'मंडी भाव, कीमत का रुझान और बेचने का सबसे अच्छा समय', mr: 'मंडी भाव, किंमतीचा कल आणि विकण्याची योग्य वेळ' },
   'Manage your produce lots and sale recommendations': { hi: 'अपने उपज लॉट और बिक्री सिफारिशें प्रबंधित करें', mr: 'तुमचे उत्पादन लॉट आणि विक्री शिफारसी व्यवस्थापित करा' },
   'Track offers from acceptance to payment': { hi: 'स्वीकृति से भुगतान तक ऑफ़र ट्रैक करें', mr: 'स्वीकृतीपासून पेमेंटपर्यंत ऑफर ट्रॅक करा' },
   'Reliable buyers matched to your crops, with trust scores': { hi: 'भरोसे स्कोर के साथ आपकी फ़सलों से मेल खाते विश्वसनीय खरीदार', mr: 'विश्वास गुणांसह तुमच्या पिकांशी जुळणारे विश्वासार्ह खरेदीदार' },
@@ -258,7 +258,7 @@ export const DICT = {
   'Next Season Crops': { hi: 'अगले सीज़न की फ़सलें', mr: 'पुढील हंगामाची पिके' },
   'Verify the full offer, not just the quoted price': { hi: 'केवल दाम नहीं, पूरे ऑफ़र की जाँच करें', mr: 'फक्त दराची नाही, संपूर्ण ऑफरची पडताळणी करा' },
   'Create New Lot': { hi: 'नया लॉट बनाएँ', mr: 'नवीन लॉट तयार करा' },
-  'AI Sell-or-Hold Suggestion': { hi: 'एआई बेचें-या-रोकें सुझाव', mr: 'एआय विक्री-की-थांबा सूचना' },
+  'Sell-or-Hold Suggestion': { hi: 'बेचें-या-रोकें सुझाव', mr: 'विक्री-की-थांबा सूचना' },
   'SELL NOW': { hi: 'अभी बेचें', mr: 'आता विका' },
   'SELL SOON': { hi: 'जल्द बेचें', mr: 'लवकर विका' },
   'HOLD': { hi: 'रोकें', mr: 'थांबा' },
@@ -282,7 +282,7 @@ export const DICT = {
   'Accept This Bid': { hi: 'यह बोली स्वीकारें', mr: 'ही बोली स्वीकारा' },
   'Best Bid': { hi: 'सर्वश्रेष्ठ बोली', mr: 'सर्वोत्तम बोली' },
   'Live': { hi: 'लाइव', mr: 'लाइव्ह' },
-  'This lot is listed on Browse Lots — buyers can bid directly. Accept the best bid, or compare AI-recommended options below.': { hi: 'यह लॉट Browse Lots में सूचीबद्ध है — खरीदार सीधे बोली लगा सकते हैं। सबसे अच्छी बोली स्वीकारें, या नीचे एआई-अनुशंसित विकल्पों से तुलना करें।', mr: 'हा लॉट Browse Lots मध्ये सूचीबद्ध आहे — खरेदीदार थेट बोली लावू शकतात. सर्वोत्तम बोली स्वीकारा, किंवा खालील एआय-शिफारस केलेल्या पर्यायांशी तुलना करा.' },
+  'This lot is listed on Browse Lots — buyers can bid directly. Accept the best bid, or compare the recommended options below.': { hi: 'यह लॉट Browse Lots में सूचीबद्ध है — खरीदार सीधे बोली लगा सकते हैं। सबसे अच्छी बोली स्वीकार करें, या नीचे सुझाए विकल्पों की तुलना करें।', mr: 'हा लॉट Browse Lots मध्ये आहे — खरेदीदार थेट बोली लावू शकतात. सर्वोत्तम बोली स्वीकारा, किंवा खालील सुचवलेल्या पर्यायांची तुलना करा.' },
 
   // FPO operator role
   'Farmer': { hi: 'किसान', mr: 'शेतकरी' },

@@ -67,6 +67,16 @@ test('farmer lists a lot, buyer bids, farmer is told live and accepts, both see 
   await buyerContext.close();
 });
 
+test('with a backend the demo farmer sees the real pending bid and no built-in sample bids', async ({ page }) => {
+  await page.goto(`${APP}#/login`);
+  await page.locator('#demo-login').click();
+  await expect(page.locator('h1').first()).toContainText('Ramesh');
+  await page.goto(`${APP}#/lots/LOT-1042`);
+  await expect(page.locator('#bids-list [data-accept-bid]')).toHaveCount(1);
+  await expect(page.locator('#bids-list')).toContainText('1,645');
+  await expect(page.locator('#bids-list')).not.toContainText('Sharma Trading');
+});
+
 test('a demo visitor cannot take over the shared account', async ({ page }) => {
   await page.goto(`${APP}#/login`);
   await page.locator('#demo-login').click();

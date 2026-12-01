@@ -2,7 +2,7 @@
 
 Uses the Anthropic Messages API over plain HTTPS (urllib, no SDK). Disabled unless ANTHROPIC_API_KEY
 is set. Privacy: nothing that identifies the user (name, phone, village) is ever sent — only the
-role, language, state, the crops/quantities they list and the public catalogue prices.
+role, language, state, the question and the results of read-only tools (see tools.py).
 """
 import json
 import re

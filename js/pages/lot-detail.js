@@ -1,5 +1,6 @@
 // @ts-check
 // The lot detail page.
+import { isRemote } from '../remote.js';
 import * as D from '../data.js';
 import { t } from '../i18n.js';
 import { icon } from '../icons.js';
@@ -26,7 +27,7 @@ export function renderLotDetail(id) {
   // via farmerLotId) — both share the same accept/rank flow so it reads as one live auction.
   const liveBids = store.get().offers.filter((o) => o.farmerLotId === lot.id && o.status !== 'Declined');
   const bids = [
-    ...(D.SEED_BIDS[lot.id] || []).map((s) => ({ ...s, quantity: lot.quantity, unit: lot.unit, live: false })),
+    ...((isRemote() ? [] : D.SEED_BIDS[lot.id]) || []).map((s) => ({ ...s, quantity: lot.quantity, unit: lot.unit, live: false })),
     ...liveBids.map((o) => ({ id: o.id, buyerId: o.buyerId, buyer: o.buyer || o.farmer, price: o.price, quantity: o.quantity, unit: o.unit, time: o.date, live: true })),
   ].sort((a, b) => b.price - a.price);
 
@@ -118,7 +119,7 @@ export function renderLotDetail(id) {
     ${bids.length ? `
     <div class="px-4 md:px-6 mt-3">
       <h3 class="font-extrabold mb-1 ${hasHero ? 'text-white drop-shadow-md' : ''}">${t('Live Bids from Buyers')}</h3>
-      <p class="text-xs mb-3 ${hasHero ? 'text-white/90 drop-shadow' : 'text-muted-foreground'}">${t('This lot is listed on Browse Lots — buyers can bid directly. Accept the best bid, or compare AI-recommended options below.')}</p>
+      <p class="text-xs mb-3 ${hasHero ? 'text-white/90 drop-shadow' : 'text-muted-foreground'}">${t('This lot is listed on Browse Lots — buyers can bid directly. Accept the best bid, or compare the recommended options below.')}</p>
       <div class="space-y-3" id="bids-list">
         ${bids.map(bidCard).join('')}
       </div>

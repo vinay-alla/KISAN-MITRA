@@ -1,0 +1,48 @@
+name: Refresh forecasts
+
+# Fetches new mandi prices, retrains, re-evaluates and commits the forecast the server serves.
+# Needs the repository secret DATA_GOV_IN_API_KEY; without it the job does nothing.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 1 * * 1'    # Mondays, 07:00 IST
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-forecasts
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    env:
+      DATA_GOV_IN_API_KEY: ${{ secrets.DATA_GOV_IN_API_KEY }}
+    steps:
+      - name: Check for the API key
+        id: key
+        run: |
+          if [ -n "$DATA_GOV_IN_API_KEY" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "No DATA_GOV_IN_API_KEY secret; skipping."; fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.present
+      - uses: actions/setup-python@v5
+        if: steps.key.outputs.present
+        with:
+          python-version: '3.12'
+      - if: steps.key.outputs.present
+        run: pip install -r ml/requirements.txt
+      - if: steps.key.outputs.present
+        run: python -m ml.fetch_data --since "$(date -d '3 years ago' +%F)"
+      - if: steps.key.outputs.present
+        run: |
+          python -m ml.train_forecast --source "Agmarknet daily mandi prices via the data.gov.in API"
+          python -m ml.evaluate
+      - if: steps.key.outputs.present
+        run: python -m unittest discover -s ml/tests -t .
+      - name: Commit if changed
+        if: steps.key.outputs.present
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add server/forecasts.json ml/results.json ml/results.md
+          git diff --cached --quiet || (git commit -m 'Refresh price forecasts and backtest results' && git push)

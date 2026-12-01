@@ -355,7 +355,7 @@ export function sellHoldCardHtml(commodity, lot) {
       <div class="flex items-center gap-3 mb-1">
         <div class="w-10 h-10 rounded-full ${tone.iconBg} flex items-center justify-center shrink-0">${icon('zap', `w-5 h-5 ${tone.text}`)}</div>
         <div class="min-w-0">
-          <div class="text-[10px] font-bold text-muted-foreground uppercase tracking-wide">${t('AI Sell-or-Hold Suggestion')}</div>
+          <div class="text-[10px] font-bold text-muted-foreground uppercase tracking-wide">${t('Sell-or-Hold Suggestion')}</div>
           <div class="flex items-center gap-2 flex-wrap">
             <span class="font-extrabold text-xl ${tone.text}">${t(a.verdict)}</span>
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${modelled ? tone.chip : 'bg-muted text-muted-foreground'}">${modelled ? t('Model forecast') : t('Rule of thumb')}</span>

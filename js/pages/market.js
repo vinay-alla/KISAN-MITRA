@@ -119,7 +119,7 @@ export function renderMarket(initialId) {
   const html = `<div class="page-photo-bg" style="background-image:url('./assets/market-hero.jpg')"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Market Intelligence')}</h1>
-      <p class="text-white/90 mt-1 drop-shadow">${t('Real-time prices, AI forecasts &amp; the best time to sell')}</p>
+      <p class="text-white/90 mt-1 drop-shadow">${t('Mandi prices, price outlook &amp; the best time to sell')}</p>
     </div>
     <div class="px-4 md:px-6 flex gap-2 flex-wrap mb-4" id="commodity-chips">
       ${D.COMMODITIES.map((c) => `<button data-c="${c.id}" class="commodity-btn inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border shadow-soft ${c.id === selected.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-white/95 backdrop-blur border-border text-muted-foreground'}">${cropThumb(c.name)}${esc(c.name)}</button>`).join('')}

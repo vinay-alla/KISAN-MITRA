@@ -5,7 +5,7 @@ same process also serves the static app. Base path: `/api`.
 
 ```
 python devserver.py                      # http://127.0.0.1:8800
-python -m unittest discover -s server/tests -t .     # 40 API tests
+python -m unittest discover -s server/tests -t .     # API tests
 ```
 
 ## Conventions
@@ -28,7 +28,7 @@ python -m unittest discover -s server/tests -t .     # 40 API tests
 ### Public
 | | | |
 |---|---|---|
-| GET | `/health` | `{status, demoMode, liveMandi}` — the front end uses this to detect a backend |
+| GET | `/health` | `{status, features: {ai, livePrices, forecast, realtime, demoAccounts}, forecastDataThrough, …}` — the front end uses it to detect a backend |
 | GET | `/catalog` | commodities, transport providers, storage facilities, buyers, order stages |
 | GET | `/mandi?commodity=&state=` | proxy for live mandi prices (503 unless `DATA_GOV_IN_API_KEY` is set), cached 5 min |
 | GET | `/forecast?crop=&mandi=` | precomputed 1–14 day price forecasts with an 80% band (see below) |
@@ -102,6 +102,11 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 | `KM_DEMO_MODE` | `1` | seeds demo accounts (password `demo123`) and enables grievance advancing. **Set `0` for any real deployment** |
 | `KM_ADMIN_KEY` | unset | enables `/admin/*` |
 | `KM_CORS_ORIGIN` | unset | allow a browser app on another origin (e.g. GitHub Pages); set the front end's backend with `localStorage['kisanmitra:apiBase']` |
+| `ANTHROPIC_API_KEY` | unset | assistant and grading |
+| `KM_AI_MODEL` | `claude-haiku-5-5` | model name |
+| `KM_AI_PER_HOUR` / `KM_AI_MAX_STEPS` / `KM_AI_DEADLINE` | `30` / `5` / `60` | per-user quota, model calls per question, seconds |
+| `KM_DEMO_RESET_HOURS` | `24` | demo data reset interval (0 = never) |
+| `KM_TRUST_PROXY` | `0` | trust `X-Forwarded-For` (only behind a proxy) |
 | `DATA_GOV_IN_API_KEY` | unset | live mandi prices (also used by `ml/fetch_data.py`) |
 | `KM_FORECAST_PATH` | `server/forecasts.json` | forecast file to serve |
 | `KM_FORECAST_MAX_AGE_DAYS` | `7` | older forecasts are reported as stale |
@@ -120,6 +125,39 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 ## Real-time, AI and operations (added)
 
 - `POST /stream/ticket` → `{ticket}` (60 s, single purpose); `GET /stream?ticket=…` is a Server-Sent-Events stream. Events: `hello`, `notification` (private to the recipient), `market` (buyers), `pools`, `trips`, `resync`. Events are published only after the request that caused them has committed. Max 5 streams per user.
-- `GET /ai/status`, `POST /ai/chat {message, history?}`, `POST /ai/grade {image}` — Claude via the Anthropic Messages API; enabled by `ANTHROPIC_API_KEY` (503 `ai_disabled` otherwise). No name, phone or village is sent upstream. Hourly quota `KM_AI_PER_HOUR`.
+- AI endpoints: see [Assistant and grading](#assistant-and-grading).
 - `POST /feedback {rating 1-5, category, message, page?}`; admin: `GET /admin/feedback`.
 - Deploy: `Dockerfile`, `docker-compose.yml` (+ optional Caddy TLS profile), `render.yaml`, `.env.example`; `python scripts/backup.py` for consistent online backups; `python -m server.simulate --farmers 100 --buyers 80` for a concurrent-user consistency/load test.
+
+## Assistant and grading
+
+Enabled by `ANTHROPIC_API_KEY` (`503 ai_disabled` otherwise). Calls go to the Messages API with `urllib`.
+
+**`POST /ai/chat`** `{message (≤800), history?}` → `{reply, tools, drafts, sources, model}`. The model may call:
+
+| Tool | Reads |
+|---|---|
+| `get_mandi_prices` | live data.gov.in prices when a key is set, otherwise built-in sample prices (labelled) |
+| `get_forecast` | the forecast file; says when it is missing or out of date |
+| `compare_net_returns` | mandis and buyers ranked by what the farmer keeps (same logic as the app, checked by a shared fixture) |
+| `get_weather` | Open-Meteo for one of nine Maharashtra districts |
+| `list_my_lots` | the caller's lots (crop, quantity, grade, status) |
+| `draft_lot` | farmers only; returns a draft the user must confirm in the app — it writes nothing |
+| `search_schemes` | BM25 search of the notes in `server/knowledge/` (PM-KISAN, PMFBY, e-NAM, MSP) with source links |
+
+Limits: 5 model calls and 8 tool runs per question, a 60 s deadline, `KM_AI_PER_HOUR` per user. The last
+model call is made with tools disabled so a question always ends in an answer or a clear error.
+
+**`POST /ai/grade`** `{image (JPEG/PNG/WebP data URL), crop?}` → `{factors: {colour, size, shape, defects,
+maturity, disease: {score, reason}}, summary, cropDetected}`. The model must answer through one tool whose
+schema the server re-validates; anything else is `502 ai_unreadable`. No accuracy figure is claimed: it has
+not been measured against labelled photos.
+
+**Privacy:** requests carry the role, language, state, the user's question and the tool results above. Name,
+phone number, village and address are never included. A photo you submit for grading is sent as it is.
+
+## Demo accounts
+
+With `KM_DEMO_MODE=1` the three shared accounts cannot change their password, be deleted, be signed out
+everywhere, be renamed or receive uploaded photos (`403 demo_locked`); visitors' locations are not stored on
+them; their data is reset every `KM_DEMO_RESET_HOURS`.
