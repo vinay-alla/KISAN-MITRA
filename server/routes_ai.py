@@ -1,5 +1,5 @@
 """AI endpoints: assistant chat and photo grading (see ai.py)."""
-from . import ai
+from . import ai, tools
 from .core import audit, route
 from .util import ApiError, bad, text
 
@@ -29,10 +29,12 @@ def ai_chat(ctx):
     language = ctx.user['language']
     _quota(ctx)
     messages = ai.clean_history(b.get('history')) + [{'role': 'user', 'content': message}]
-    system = ai.system_prompt(language, ai.build_context(ctx.db, ctx.user))
-    reply = ai.call_claude(ctx.cfg, system=system, messages=messages, max_tokens=450)
+    reply, used = ai.run_agent(ctx.cfg, system=ai.system_prompt(language, ctx.user), messages=messages,
+                               tools=tools.specs_for(ctx.user['role']), execute=lambda name, args: tools.execute(ctx, name, args))
+    drafts = [u.pop('draft') for u in used if 'draft' in u]
+    sources = list({s['url']: s for u in used for s in u.pop('sources', [])}.values())
     audit(ctx, 'ai_chat', 'ai', None)
-    return {'reply': reply, 'source': 'claude', 'model': ctx.cfg.ai_model}
+    return {'reply': reply, 'source': 'claude', 'model': ctx.cfg.ai_model, 'tools': used, 'drafts': drafts[-1:], 'sources': sources[:4]}
 
 
 @route('POST', '/api/ai/grade', roles=('farmer', 'fpo_operator'))
@@ -45,11 +47,7 @@ def ai_grade(ctx):
     if not m:
         raise bad('image must be a JPEG, PNG or WebP data URL (resize photos to about 1000px first).', 'invalid_image')
     _quota(ctx, cost=2)
-    content = [
-        {'type': 'image', 'source': {'type': 'base64', 'media_type': m.group(1), 'data': m.group(2)}},
-        {'type': 'text', 'text': ai.GRADE_PROMPT + (f' The farmer says this is {b["crop"][:40]}.' if isinstance(b.get('crop'), str) and b['crop'].strip() else '')},
-    ]
-    out = ai.call_claude(ctx.cfg, system='You output only valid JSON.', messages=[{'role': 'user', 'content': content}], max_tokens=700, temperature=0)
-    result = ai.parse_grading(out)
+    crop = b['crop'].strip() if isinstance(b.get('crop'), str) else None
+    result = ai.grade_photo(ctx.cfg, m.group(1), m.group(2), crop, ctx.user['language'])
     audit(ctx, 'ai_grade', 'ai', None)
     return {**result, 'source': 'claude', 'model': ctx.cfg.ai_model}

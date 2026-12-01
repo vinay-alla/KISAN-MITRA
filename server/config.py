@@ -40,4 +40,12 @@ class Config:
         self.forecast_path = Path(overrides.get('forecast_path') or env('KM_FORECAST_PATH') or ROOT / 'server' / 'forecasts.json')
         self.forecast_max_age_days = int(overrides.get('forecast_max_age_days') or env('KM_FORECAST_MAX_AGE_DAYS') or 7)
         self.allow_synthetic_forecast = overrides.get('allow_synthetic_forecast', _flag('KM_ALLOW_SYNTHETIC_FORECAST', False))   # development only
+        # Assistant tool loop: outside services and hard limits.
+        self.weather_base_url = (overrides.get('weather_base_url') or env('KM_WEATHER_BASE_URL') or 'https://api.open-meteo.com').rstrip('/')
+        self.mandi_base_url = (overrides.get('mandi_base_url') or env('KM_MANDI_BASE_URL') or 'https://api.data.gov.in').rstrip('/')
+        self.tool_timeout_s = int(overrides.get('tool_timeout_s') or env('KM_TOOL_TIMEOUT') or 6)
+        self.ai_max_steps = int(overrides.get('ai_max_steps') or env('KM_AI_MAX_STEPS') or 5)           # model calls per question
+        self.ai_deadline_s = int(overrides.get('ai_deadline_s') or env('KM_AI_DEADLINE') or 60)
+        # How often the shared demo accounts are reset to their starting state (hours; 0 = never).
+        self.demo_reset_hours = float(overrides.get('demo_reset_hours', env('KM_DEMO_RESET_HOURS') or 24))
         self.quiet = overrides.get('quiet', False)

@@ -88,6 +88,16 @@ test('forecastFor: prefers a model series, hides stale or unavailable data', () 
   }
 });
 
+test('an out-of-date forecast is shown with a warning but never drives the advice', () => {
+  setForecasts({ available: true, stale: true, dataThrough: '2026-01-01', source: 'unit test', series: [series('Tomato', ramp(1400))] });
+  assert.equal(forecastFor('Tomato'), null);
+  store.login(USERS.farmer);
+  const html = renderDynamic('/market/tomato').html;
+  assert.match(html, /Past forecast — out of date/);
+  assert.match(html, /Rule of thumb/);
+  assert.doesNotMatch(html, /Model forecast/);
+});
+
 test('every new forecast sentence is translated, with the same placeholders', () => {
   const used = new Set();
   for (const s of [series('Wheat', ramp(1100), { spread: 300 }), series('Wheat', ramp(900)), series('Wheat', [1300, 1000])]) {

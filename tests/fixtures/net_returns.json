@@ -1,0 +1,774 @@
+[
+ {
+  "crop": "Tomato",
+  "grade": "Premium Quality",
+  "options": [
+   {
+    "id": "buyer-B2",
+    "label": "Nashik Valley Farmers FPO",
+    "basePrice": 1680,
+    "transport": 11,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.9,
+    "net": 1639
+   },
+   {
+    "id": "buyer-B1",
+    "label": "AgroFresh Exports Pvt Ltd",
+    "basePrice": 1680,
+    "transport": 18,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.8,
+    "net": 1632
+   },
+   {
+    "id": "buyer-B4",
+    "label": "Sharma Trading Co.",
+    "basePrice": 1620,
+    "transport": 7,
+    "commission": 0,
+    "storage": 0,
+    "verified": false,
+    "reliability": 3.2,
+    "net": 1613
+   },
+   {
+    "id": "mandi-1",
+    "label": "Lasalgaon Mandi",
+    "basePrice": 1700,
+    "transport": 91,
+    "commission": 85,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1524
+   },
+   {
+    "id": "mandi-0",
+    "label": "Nashik APMC",
+    "basePrice": 1580,
+    "transport": 31,
+    "commission": 79,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1470
+   },
+   {
+    "id": "mandi-2",
+    "label": "Pune Market Yard",
+    "basePrice": 1540,
+    "transport": 468,
+    "commission": 77,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 995
+   }
+  ]
+ },
+ {
+  "crop": "Tomato",
+  "grade": "Grade A",
+  "options": [
+   {
+    "id": "buyer-B2",
+    "label": "Nashik Valley Farmers FPO",
+    "basePrice": 1620,
+    "transport": 11,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.9,
+    "net": 1579
+   },
+   {
+    "id": "buyer-B4",
+    "label": "Sharma Trading Co.",
+    "basePrice": 1560,
+    "transport": 7,
+    "commission": 0,
+    "storage": 0,
+    "verified": false,
+    "reliability": 3.2,
+    "net": 1553
+   },
+   {
+    "id": "mandi-1",
+    "label": "Lasalgaon Mandi",
+    "basePrice": 1700,
+    "transport": 91,
+    "commission": 85,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1524
+   },
+   {
+    "id": "mandi-0",
+    "label": "Nashik APMC",
+    "basePrice": 1580,
+    "transport": 31,
+    "commission": 79,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1470
+   },
+   {
+    "id": "mandi-2",
+    "label": "Pune Market Yard",
+    "basePrice": 1540,
+    "transport": 468,
+    "commission": 77,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 995
+   }
+  ]
+ },
+ {
+  "crop": "Tomato",
+  "grade": "Grade B",
+  "options": [
+   {
+    "id": "buyer-B2",
+    "label": "Nashik Valley Farmers FPO",
+    "basePrice": 1620,
+    "transport": 11,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.9,
+    "net": 1579
+   },
+   {
+    "id": "buyer-B4",
+    "label": "Sharma Trading Co.",
+    "basePrice": 1560,
+    "transport": 7,
+    "commission": 0,
+    "storage": 0,
+    "verified": false,
+    "reliability": 3.2,
+    "net": 1553
+   },
+   {
+    "id": "mandi-1",
+    "label": "Lasalgaon Mandi",
+    "basePrice": 1700,
+    "transport": 91,
+    "commission": 85,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1524
+   },
+   {
+    "id": "mandi-0",
+    "label": "Nashik APMC",
+    "basePrice": 1580,
+    "transport": 31,
+    "commission": 79,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1470
+   },
+   {
+    "id": "mandi-2",
+    "label": "Pune Market Yard",
+    "basePrice": 1540,
+    "transport": 468,
+    "commission": 77,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 995
+   }
+  ]
+ },
+ {
+  "crop": "Onion",
+  "grade": "Premium Quality",
+  "options": [
+   {
+    "id": "buyer-B2",
+    "label": "Nashik Valley Farmers FPO",
+    "basePrice": 1780,
+    "transport": 11,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.9,
+    "net": 1739
+   },
+   {
+    "id": "buyer-B1",
+    "label": "AgroFresh Exports Pvt Ltd",
+    "basePrice": 1780,
+    "transport": 18,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.8,
+    "net": 1732
+   },
+   {
+    "id": "mandi-0",
+    "label": "Nashik APMC",
+    "basePrice": 1680,
+    "transport": 31,
+    "commission": 84,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1565
+   },
+   {
+    "id": "mandi-1",
+    "label": "Lasalgaon Mandi",
+    "basePrice": 1720,
+    "transport": 91,
+    "commission": 86,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1543
+   },
+   {
+    "id": "mandi-2",
+    "label": "Pimpalgaon Market",
+    "basePrice": 1650,
+    "transport": 73,
+    "commission": 83,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1494
+   }
+  ]
+ },
+ {
+  "crop": "Onion",
+  "grade": "Grade A",
+  "options": [
+   {
+    "id": "buyer-B2",
+    "label": "Nashik Valley Farmers FPO",
+    "basePrice": 1720,
+    "transport": 11,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.9,
+    "net": 1679
+   },
+   {
+    "id": "mandi-0",
+    "label": "Nashik APMC",
+    "basePrice": 1680,
+    "transport": 31,
+    "commission": 84,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1565
+   },
+   {
+    "id": "mandi-1",
+    "label": "Lasalgaon Mandi",
+    "basePrice": 1720,
+    "transport": 91,
+    "commission": 86,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1543
+   },
+   {
+    "id": "mandi-2",
+    "label": "Pimpalgaon Market",
+    "basePrice": 1650,
+    "transport": 73,
+    "commission": 83,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1494
+   }
+  ]
+ },
+ {
+  "crop": "Onion",
+  "grade": "Grade B",
+  "options": [
+   {
+    "id": "buyer-B2",
+    "label": "Nashik Valley Farmers FPO",
+    "basePrice": 1720,
+    "transport": 11,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.9,
+    "net": 1679
+   },
+   {
+    "id": "mandi-0",
+    "label": "Nashik APMC",
+    "basePrice": 1680,
+    "transport": 31,
+    "commission": 84,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1565
+   },
+   {
+    "id": "mandi-1",
+    "label": "Lasalgaon Mandi",
+    "basePrice": 1720,
+    "transport": 91,
+    "commission": 86,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1543
+   },
+   {
+    "id": "mandi-2",
+    "label": "Pimpalgaon Market",
+    "basePrice": 1650,
+    "transport": 73,
+    "commission": 83,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1494
+   }
+  ]
+ },
+ {
+  "crop": "Wheat",
+  "grade": "Premium Quality",
+  "options": [
+   {
+    "id": "buyer-B2",
+    "label": "Nashik Valley Farmers FPO",
+    "basePrice": 2355,
+    "transport": 11,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.9,
+    "net": 2314
+   },
+   {
+    "id": "mandi-0",
+    "label": "Nashik APMC",
+    "basePrice": 2255,
+    "transport": 31,
+    "commission": 113,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 2111
+   },
+   {
+    "id": "mandi-1",
+    "label": "Niphad Mandi",
+    "basePrice": 2270,
+    "transport": 57,
+    "commission": 114,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 2099
+   },
+   {
+    "id": "mandi-2",
+    "label": "Pune Market Yard",
+    "basePrice": 2240,
+    "transport": 468,
+    "commission": 112,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1660
+   }
+  ]
+ },
+ {
+  "crop": "Wheat",
+  "grade": "Grade A",
+  "options": [
+   {
+    "id": "buyer-B2",
+    "label": "Nashik Valley Farmers FPO",
+    "basePrice": 2295,
+    "transport": 11,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.9,
+    "net": 2254
+   },
+   {
+    "id": "buyer-B3",
+    "label": "Deccan Agro Processors",
+    "basePrice": 2235,
+    "transport": 48,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.5,
+    "net": 2157
+   },
+   {
+    "id": "mandi-0",
+    "label": "Nashik APMC",
+    "basePrice": 2255,
+    "transport": 31,
+    "commission": 113,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 2111
+   },
+   {
+    "id": "mandi-1",
+    "label": "Niphad Mandi",
+    "basePrice": 2270,
+    "transport": 57,
+    "commission": 114,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 2099
+   },
+   {
+    "id": "mandi-2",
+    "label": "Pune Market Yard",
+    "basePrice": 2240,
+    "transport": 468,
+    "commission": 112,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1660
+   }
+  ]
+ },
+ {
+  "crop": "Wheat",
+  "grade": "Grade B",
+  "options": [
+   {
+    "id": "buyer-B2",
+    "label": "Nashik Valley Farmers FPO",
+    "basePrice": 2295,
+    "transport": 11,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.9,
+    "net": 2254
+   },
+   {
+    "id": "buyer-B3",
+    "label": "Deccan Agro Processors",
+    "basePrice": 2235,
+    "transport": 48,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.5,
+    "net": 2157
+   },
+   {
+    "id": "mandi-0",
+    "label": "Nashik APMC",
+    "basePrice": 2255,
+    "transport": 31,
+    "commission": 113,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 2111
+   },
+   {
+    "id": "mandi-1",
+    "label": "Niphad Mandi",
+    "basePrice": 2270,
+    "transport": 57,
+    "commission": 114,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 2099
+   },
+   {
+    "id": "mandi-2",
+    "label": "Pune Market Yard",
+    "basePrice": 2240,
+    "transport": 468,
+    "commission": 112,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 1660
+   }
+  ]
+ },
+ {
+  "crop": "Cotton",
+  "grade": "Premium Quality",
+  "options": [
+   {
+    "id": "buyer-B4",
+    "label": "Sharma Trading Co.",
+    "basePrice": 6540,
+    "transport": 7,
+    "commission": 0,
+    "storage": 0,
+    "verified": false,
+    "reliability": 3.2,
+    "net": 6533
+   },
+   {
+    "id": "mandi-1",
+    "label": "Nashik APMC",
+    "basePrice": 6420,
+    "transport": 31,
+    "commission": 321,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 6068
+   },
+   {
+    "id": "mandi-0",
+    "label": "Malegaon Mandi",
+    "basePrice": 6500,
+    "transport": 117,
+    "commission": 325,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 6058
+   }
+  ]
+ },
+ {
+  "crop": "Cotton",
+  "grade": "Grade A",
+  "options": [
+   {
+    "id": "buyer-B4",
+    "label": "Sharma Trading Co.",
+    "basePrice": 6480,
+    "transport": 7,
+    "commission": 0,
+    "storage": 0,
+    "verified": false,
+    "reliability": 3.2,
+    "net": 6473
+   },
+   {
+    "id": "buyer-B5",
+    "label": "Maharashtra Cotton Mills",
+    "basePrice": 6480,
+    "transport": 99,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.6,
+    "net": 6351
+   },
+   {
+    "id": "mandi-1",
+    "label": "Nashik APMC",
+    "basePrice": 6420,
+    "transport": 31,
+    "commission": 321,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 6068
+   },
+   {
+    "id": "mandi-0",
+    "label": "Malegaon Mandi",
+    "basePrice": 6500,
+    "transport": 117,
+    "commission": 325,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 6058
+   }
+  ]
+ },
+ {
+  "crop": "Cotton",
+  "grade": "Grade B",
+  "options": [
+   {
+    "id": "buyer-B4",
+    "label": "Sharma Trading Co.",
+    "basePrice": 6480,
+    "transport": 7,
+    "commission": 0,
+    "storage": 0,
+    "verified": false,
+    "reliability": 3.2,
+    "net": 6473
+   },
+   {
+    "id": "buyer-B5",
+    "label": "Maharashtra Cotton Mills",
+    "basePrice": 6480,
+    "transport": 99,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.6,
+    "net": 6351
+   },
+   {
+    "id": "mandi-1",
+    "label": "Nashik APMC",
+    "basePrice": 6420,
+    "transport": 31,
+    "commission": 321,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 6068
+   },
+   {
+    "id": "mandi-0",
+    "label": "Malegaon Mandi",
+    "basePrice": 6500,
+    "transport": 117,
+    "commission": 325,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 6058
+   }
+  ]
+ },
+ {
+  "crop": "Soybean",
+  "grade": "Premium Quality",
+  "options": [
+   {
+    "id": "mandi-0",
+    "label": "Nashik APMC",
+    "basePrice": 4450,
+    "transport": 31,
+    "commission": 223,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 4196
+   },
+   {
+    "id": "mandi-1",
+    "label": "Amravati Mandi",
+    "basePrice": 4520,
+    "transport": 676,
+    "commission": 226,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 3618
+   }
+  ]
+ },
+ {
+  "crop": "Soybean",
+  "grade": "Grade A",
+  "options": [
+   {
+    "id": "buyer-B3",
+    "label": "Deccan Agro Processors",
+    "basePrice": 4430,
+    "transport": 48,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.5,
+    "net": 4352
+   },
+   {
+    "id": "mandi-0",
+    "label": "Nashik APMC",
+    "basePrice": 4450,
+    "transport": 31,
+    "commission": 223,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 4196
+   },
+   {
+    "id": "mandi-1",
+    "label": "Amravati Mandi",
+    "basePrice": 4520,
+    "transport": 676,
+    "commission": 226,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 3618
+   }
+  ]
+ },
+ {
+  "crop": "Soybean",
+  "grade": "Grade B",
+  "options": [
+   {
+    "id": "buyer-B3",
+    "label": "Deccan Agro Processors",
+    "basePrice": 4430,
+    "transport": 48,
+    "commission": 30,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4.5,
+    "net": 4352
+   },
+   {
+    "id": "mandi-0",
+    "label": "Nashik APMC",
+    "basePrice": 4450,
+    "transport": 31,
+    "commission": 223,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 4196
+   },
+   {
+    "id": "mandi-1",
+    "label": "Amravati Mandi",
+    "basePrice": 4520,
+    "transport": 676,
+    "commission": 226,
+    "storage": 0,
+    "verified": true,
+    "reliability": 4,
+    "net": 3618
+   }
+  ]
+ }
+]

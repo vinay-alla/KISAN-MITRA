@@ -3,7 +3,7 @@ import * as D from './data.js';
 import { store } from './store.js';
 import { toast, openModal, closeModal } from './ui.js';
 import { t, tf, greet, currentLangCode } from './i18n.js';
-import { forecastFor } from './forecast.js';
+import { forecastFor, outdatedForecastFor } from './forecast.js';
 import { esc, inr, money, initials, distanceKm, fmtKm, stateFromLocation, toNumber, clamp, isValidIndianMobile, phoneKey, newId } from './util.js';
 import { hashPassword, verifyPassword } from './crypto.js';
 import { api } from './api.js';
@@ -611,14 +611,25 @@ function forecastChartSvg(f) {
     <div class="flex justify-between text-[10px] text-muted-foreground"><span>${esc(f.lastDate)} · ${inr(f.lastPrice)}</span><span>${esc(end.date)} · ${inr(end.price)}</span></div>`;
 }
 
+function outdatedPanelHtml(f) {
+  return `
+    <div class="bg-muted rounded-xl p-3 mt-3">
+      <div class="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">${icon('clock', 'w-3.5 h-3.5')}${t('Past forecast — out of date')}</div>
+      <p class="text-[11px] text-muted-foreground mt-0.5 mb-2">${esc(tf('{mandi} · prices up to {date}', { mandi: f.mandi, date: f.dataThrough }))}. ${t('Too old to base a decision on; shown for reference only.')}</p>
+      ${forecastChartSvg(f)}
+      <p class="text-[10px] text-muted-foreground mt-1">${t('Prices from')}: ${esc(f.source || '')}</p>
+    </div>`;
+}
+
 function forecastPanelHtml(commodity) {
   const f = forecastFor(commodity.name);
   if (!f) {
+    const old = outdatedForecastFor(commodity.name);
     return `
       <div class="bg-muted rounded-xl p-3 mt-5">
         <div class="flex items-center gap-1.5 text-xs font-bold text-muted-foreground mb-1">${icon('info', 'w-3.5 h-3.5')}${t('Sample outlook (not from a model)')}</div>
         <p class="text-xs text-foreground/80">${commodity.forecastNote}</p>
-      </div>`;
+      </div>${old ? outdatedPanelHtml(old) : ''}`;
   }
   return `
     <div class="bg-primary-light rounded-xl p-3 mt-5">
@@ -789,6 +800,20 @@ function renderLots() {
     }
     render();
 
+    // A draft from the assistant: open the form pre-filled. (Deferred: the router closes dialogs after mounting.)
+    let draft = null;
+    try { draft = JSON.parse(sessionStorage.getItem('km:draft-lot') || 'null'); } catch { /* ignore a malformed draft */ }
+    sessionStorage.removeItem('km:draft-lot');
+    if (validLotDraft(draft)) {
+      setTimeout(() => {
+        root.querySelector('#new-lot')?.click();
+        const set = (id, value) => { const field = document.querySelector(id); if (field) field.value = value; };
+        set('#nl-crop', draft.crop);
+        set('#nl-qty', draft.quantity);
+        set('#nl-grade', draft.grade);
+        toast(t('Draft from the assistant — check it, then press Create Lot.'), { icon: 'message' });
+      }, 0);
+    }
     root.querySelector('#new-lot').addEventListener('click', () => {
       openModal(`
         <div class="p-5">
@@ -2095,7 +2120,7 @@ function renderQualityCheck() {
           const r = await api.post('api/ai/grade', { image });
           factors = QUALITY_FACTORS.map((f) => {
             const x = r.factors[f.key];
-            return { ...f, score: x.score, status: x.score >= 85 ? 'pass' : 'warn', passNote: x.note || f.passNote, warnNote: x.note || f.warnNote };
+            return { ...f, score: x.score, status: x.score >= 85 ? 'pass' : 'warn', passNote: esc(x.reason), warnNote: esc(x.reason) };
           });
           aiNote = r.summary || '';
           source = 'ai';
@@ -3294,6 +3319,36 @@ function botReply(text) {
   );
 }
 
+// What the assistant did to answer, a draft lot to confirm, and the notes it cited. All of this comes back
+// from local storage, so it is validated and escaped like any other untrusted data.
+const TOOL_LABELS = {
+  get_mandi_prices: 'Checked prices', get_forecast: 'Checked the forecast', compare_net_returns: 'Compared {count} ways to sell',
+  get_weather: 'Checked the weather', list_my_lots: 'Looked at your lots', draft_lot: 'Prepared a draft lot', search_schemes: 'Read scheme notes',
+};
+const LOT_GRADES = ['Premium Quality', 'Grade A', 'Grade B'];
+
+export function validLotDraft(d) {
+  return !!d && D.COMMODITIES.some((c) => c.name === d.crop) && LOT_GRADES.includes(d.grade)
+    && typeof d.quantity === 'number' && d.quantity > 0 && d.quantity <= 100000;
+}
+
+export function agentExtrasHtml(msg) {
+  const steps = [...new Set((Array.isArray(msg.tools) ? msg.tools : [])
+    .filter((x) => x && Object.hasOwn(TOOL_LABELS, x.name))
+    .map((x) => tf(TOOL_LABELS[x.name], { count: Number(x.count) || 0 })))];
+  const draft = (Array.isArray(msg.drafts) ? msg.drafts : []).find(validLotDraft);
+  const sources = (Array.isArray(msg.sources) ? msg.sources : []).filter((s) => s && typeof s.url === 'string' && s.url.startsWith('https://'));
+  return `
+    ${steps.length ? `<div class="mt-2 flex flex-wrap gap-1" aria-label="${t('What the assistant checked')}">${steps.map((x) => `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-card border border-border text-muted-foreground">${esc(x)}</span>`).join('')}</div>` : ''}
+    ${draft ? `
+      <div class="mt-2 rounded-xl border border-primary/40 bg-card p-2.5">
+        <div class="text-[11px] font-bold text-muted-foreground">${t('Draft lot — not created yet')}</div>
+        <div class="font-bold text-sm">${esc(draft.crop)} · ${esc(draft.quantity)} qtl · ${esc(draft.grade)}</div>
+        <button type="button" data-draft="${esc(JSON.stringify({ crop: draft.crop, quantity: draft.quantity, grade: draft.grade }))}" class="mt-2 w-full bg-primary text-primary-foreground text-xs font-bold py-2 rounded-lg hover:opacity-90 transition">${t('Review and create')}</button>
+      </div>` : ''}
+    ${sources.length ? `<div class="mt-2 text-[10px] text-muted-foreground">${t('Sources')}: ${sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" class="underline">${esc(s.title || s.url)}</a>`).join(' · ')}</div>` : ''}`;
+}
+
 function renderAssistant() {
   const isBuyer = store.get().user?.role === 'buyer';
   const suggestions = isBuyer ? D.BUYER_ASSISTANT_SUGGESTIONS : D.ASSISTANT_SUGGESTIONS;
@@ -3325,7 +3380,7 @@ function renderAssistant() {
   function bubble(msg) {
     const isBot = msg.role === 'bot';
     return `<div class="chat-bubble-in flex ${isBot ? 'justify-start' : 'justify-end'}">
-      <div class="max-w-[85%] sm:max-w-[70%] rounded-2xl px-4 py-2.5 text-sm ${isBot ? 'bg-primary-light text-foreground rounded-tl-sm' : 'bg-primary text-primary-foreground rounded-tr-sm'}">${esc(msg.text).replace(/\n/g, '<br>')}${msg.ai ? `<div class="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-primary/80">${icon('zap', 'w-3 h-3')}AI</div>` : ''}</div>
+      <div class="max-w-[85%] sm:max-w-[70%] rounded-2xl px-4 py-2.5 text-sm ${isBot ? 'bg-primary-light text-foreground rounded-tl-sm' : 'bg-primary text-primary-foreground rounded-tr-sm'}">${esc(msg.text).replace(/\n/g, '<br>')}${msg.ai ? `<div class="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-primary/80">${icon('zap', 'w-3 h-3')}AI</div>${agentExtrasHtml(msg)}` : ''}</div>
     </div>`;
   }
 
@@ -3381,9 +3436,9 @@ function renderAssistant() {
       const typingId = 'typing-' + Date.now();
       log.insertAdjacentHTML('beforeend', `<div id="${typingId}" class="chat-bubble-in flex justify-start"><div class="bg-primary-light rounded-2xl rounded-tl-sm px-4 py-3 text-sm flex gap-1"><span class="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce"></span><span class="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce" style="animation-delay:.15s"></span><span class="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce" style="animation-delay:.3s"></span></div></div>`);
       log.scrollTop = log.scrollHeight;
-      const deliver = (replyText, ai = false) => {
+      const deliver = (replyText, ai = false, extras = {}) => {
         document.getElementById(typingId)?.remove();
-        const botMsg = { role: 'bot', text: replyText, ...(ai ? { ai: true } : {}) };
+        const botMsg = { role: 'bot', text: replyText, ...(ai ? { ai: true, ...extras } : {}) };
         store.addChat(botMsg);
         log.insertAdjacentHTML('beforeend', bubble(botMsg));
         log.scrollTop = log.scrollHeight;
@@ -3393,7 +3448,7 @@ function renderAssistant() {
         // Real answers from Claude, grounded in the user's own lots and the market data on the server.
         const history = store.get().chat.slice(-9, -1).map((m) => ({ role: m.role === 'bot' ? 'assistant' : 'user', text: m.text }));
         api.post('api/ai/chat', { message: text.slice(0, 800), history })
-          .then((r) => deliver(r.reply, true))
+          .then((r) => deliver(r.reply, true, { tools: r.tools, drafts: r.drafts, sources: r.sources }))
           .catch((e) => {
             if (e.code === 'ai_quota') toast(e.message, { tone: 'error', icon: 'alert' });
             deliver(botReply(text));   // never leave the user without an answer
@@ -3407,6 +3462,13 @@ function renderAssistant() {
     if (pending) { sessionStorage.removeItem('km:pending-query'); if (pending.trim()) send(pending); }
 
     form.addEventListener('submit', (e) => { e.preventDefault(); send(input.value); });
+    // A draft only pre-fills the "new lot" form: nothing is created until the farmer presses Create there.
+    log.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-draft]');
+      if (!btn) return;
+      sessionStorage.setItem('km:draft-lot', btn.dataset.draft);
+      navigateTo('#/lots', true);
+    });
     root.querySelectorAll('[data-suggest]').forEach((btn) => btn.addEventListener('click', () => send(btn.dataset.suggest)));
 
     // Hands-free voice loop: tap mic, speak your question, it's sent automatically and the

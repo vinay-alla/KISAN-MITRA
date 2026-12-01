@@ -69,6 +69,22 @@ export const DICT = {
   'Forecast for {mandi}: about ₹{price} per quintal tomorrow ({change}% from the latest ₹{last}).': { hi: '{mandi} का पूर्वानुमान: कल लगभग ₹{price} प्रति क्विंटल (ताज़ा ₹{last} से {change}%)।', mr: '{mandi} चा अंदाज: उद्या सुमारे ₹{price} प्रति क्विंटल (ताज्या ₹{last} पेक्षा {change}%).' },
   'Sample 7-day prices (illustrative)': { hi: 'नमूना 7-दिन की कीमतें (उदाहरण के लिए)', mr: 'नमुना 7 दिवसांच्या किंमती (उदाहरणादाखल)' },
 
+  // assistant tools
+  'Checked prices': { hi: 'कीमतें जाँचीं', mr: 'किंमती तपासल्या' },
+  'Checked the forecast': { hi: 'पूर्वानुमान जाँचा', mr: 'अंदाज तपासला' },
+  'Compared {count} ways to sell': { hi: 'बेचने के {count} विकल्पों की तुलना की', mr: 'विक्रीच्या {count} पर्यायांची तुलना केली' },
+  'Checked the weather': { hi: 'मौसम जाँचा', mr: 'हवामान तपासले' },
+  'Looked at your lots': { hi: 'आपके लॉट देखे', mr: 'तुमचे लॉट पाहिले' },
+  'Prepared a draft lot': { hi: 'लॉट का मसौदा तैयार किया', mr: 'लॉटचा मसुदा तयार केला' },
+  'Read scheme notes': { hi: 'योजना नोट्स पढ़े', mr: 'योजना टिपा वाचल्या' },
+  'What the assistant checked': { hi: 'सहायक ने क्या जाँचा', mr: 'सहाय्यकाने काय तपासले' },
+  'Draft lot — not created yet': { hi: 'लॉट मसौदा — अभी बना नहीं', mr: 'लॉट मसुदा — अजून तयार नाही' },
+  'Review and create': { hi: 'जाँचें और बनाएँ', mr: 'तपासा आणि तयार करा' },
+  'Draft from the assistant — check it, then press Create Lot.': { hi: 'सहायक का मसौदा — जाँचें, फिर "Create Lot" दबाएँ।', mr: 'सहाय्यकाचा मसुदा — तपासा आणि "Create Lot" दाबा.' },
+
+  'Past forecast — out of date': { hi: 'पुराना पूर्वानुमान — अब मान्य नहीं', mr: 'जुना अंदाज — कालबाह्य' },
+  'Too old to base a decision on; shown for reference only.': { hi: 'निर्णय लेने के लिए बहुत पुराना; केवल संदर्भ के लिए।', mr: 'निर्णय घेण्यासाठी खूप जुना; फक्त संदर्भासाठी.' },
+
   // grievances
   'Grievances': { hi: 'शिकायतें', mr: 'तक्रारी' },
   'Raise an issue with an order, payment or buyer and track it to resolution': { hi: 'ऑर्डर, भुगतान या खरीदार की समस्या दर्ज करें और समाधान तक ट्रैक करें', mr: 'ऑर्डर, पेमेंट किंवा खरेदीदाराची समस्या नोंदवा आणि निराकरणापर्यंत मागोवा घ्या' },

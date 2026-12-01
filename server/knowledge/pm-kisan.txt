@@ -1,0 +1,11 @@
+Title: PM-KISAN (Pradhan Mantri Kisan Samman Nidhi)
+Source: https://pmkisan.gov.in/
+Retrieved: 2026-12-01
+
+What it is: PM-KISAN is income support of Rs 6,000 a year, paid in three equal instalments, to landholding farmer families with cultivable land in their names. A family means husband, wife and minor children. The State or Union Territory government identifies eligible families.
+
+Who is excluded: institutional landholders; families where a member holds or held a constitutional post, or is a serving or retired government employee (Class IV, Group D and multi-tasking staff are not excluded on this ground); pensioners drawing Rs 10,000 a month or more; people who paid income tax in the last assessment year; and registered professionals such as doctors, engineers, lawyers, chartered accountants and architects. A self-declaration is required. Check the current rules on the official site.
+
+What to do: e-KYC is mandatory for registered farmers (OTP, biometric or face authentication), along with land record seeding and Aadhaar-based payment; benefits stop if these are not completed. Check your status with "Know Your Status" on the PM-KISAN website or mobile app.
+
+Keywords: पीएम किसान सम्मान निधि योजना किस्त पात्रता ईकेवाईसी आय सहायता पंतप्रधान किसान सन्मान निधी हप्ता पात्रता अनुदान शेतकरी
