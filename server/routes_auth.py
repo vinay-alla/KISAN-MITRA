@@ -4,7 +4,7 @@ import secrets
 from datetime import date
 
 from . import forecasts
-from .core import audit, lot_dict, offer_dict, order_dict, grievance_dict, route, user_public, require_role
+from .core import refuse_for_demo, audit, lot_dict, offer_dict, order_dict, grievance_dict, route, user_public, require_role
 from .db import loads
 from .security import hash_password, verify_password
 from .seed import catalogue
@@ -29,8 +29,12 @@ def _user_by_id(ctx, uid):
 
 @route('GET', '/api/health', auth='none')
 def health(ctx):
-    return {'status': 'ok', 'time': iso(now_ms()), 'demoMode': ctx.cfg.demo_mode, 'liveMandi': bool(ctx.cfg.mandi_api_key),
-            'ai': bool(ctx.cfg.ai_key), 'forecast': forecasts.is_live(ctx.cfg), 'realtime': True, 'online': sum(ctx.app.hub.online().values())}
+    features = {'ai': bool(ctx.cfg.ai_key), 'livePrices': bool(ctx.cfg.mandi_api_key), 'forecast': forecasts.is_live(ctx.cfg),
+                'realtime': True, 'demoAccounts': ctx.cfg.demo_mode}
+    snap = forecasts.snapshot(ctx.cfg)
+    return {'status': 'ok', 'time': iso(now_ms()), 'demoMode': ctx.cfg.demo_mode, 'liveMandi': features['livePrices'],
+            'ai': features['ai'], 'forecast': features['forecast'], 'realtime': True, 'online': sum(ctx.app.hub.online().values()),
+            'features': features, 'forecastDataThrough': snap.get('dataThrough')}
 
 
 @route('POST', '/api/stream/ticket')
@@ -123,6 +127,7 @@ def logout(ctx):
 
 @route('POST', '/api/auth/logout-all')
 def logout_all(ctx):
+    refuse_for_demo(ctx, 'sign everyone out of it')
     ctx.db.conn().execute('UPDATE sessions SET revoked = 1 WHERE user_id = ?', (ctx.user['id'],))
     return {'ok': True}
 
@@ -135,6 +140,10 @@ def me(ctx):
 @route('PATCH', '/api/me')
 def update_profile(ctx):
     b = ctx.body()
+    if ctx.user['is_demo']:
+        if any(k in b for k in ('fullName', 'company', 'fpo', 'designation')):
+            refuse_for_demo(ctx, 'rename it')
+        b = {k: v for k, v in b.items() if k == 'language'}      # a visitor's location is never stored on a shared account
     sets, args = [], []
     if 'fullName' in b:
         full = text(b['fullName'], 'Full name', min_len=2, max_len=60)
@@ -167,6 +176,7 @@ def update_profile(ctx):
 
 @route('POST', '/api/me/password')
 def change_password(ctx):
+    refuse_for_demo(ctx, 'change its password')
     b = ctx.body()
     current, new = b.get('currentPassword'), b.get('newPassword')
     if not isinstance(current, str) or not verify_password(current, ctx.user['password_hash']):
@@ -182,6 +192,7 @@ def change_password(ctx):
 
 @route('DELETE', '/api/me')
 def delete_account(ctx):
+    refuse_for_demo(ctx, 'delete it')
     b = ctx.body()
     if not isinstance(b.get('password'), str) or not verify_password(b['password'], ctx.user['password_hash']):
         raise ApiError(403, 'invalid_credentials', 'Password is incorrect.')

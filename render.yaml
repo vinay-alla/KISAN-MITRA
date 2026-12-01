@@ -11,8 +11,11 @@ services:
       mountPath: /data
       sizeGB: 1
     envVars:
+      # Demo accounts for visitors: locked against password change / deletion and reset every day.
       - key: KM_DEMO_MODE
-        value: "0"
+        value: "1"
+      - key: KM_DEMO_RESET_HOURS
+        value: "24"
       - key: KM_TRUST_PROXY
         value: "1"
       - key: KM_DB_PATH

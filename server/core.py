@@ -106,6 +106,12 @@ def notify(conn, user_id, kind, title, body='', link=''):
         queue_event('notification', {'kind': kind, 'title': title, 'body': body, 'link': link}, user_id=user_id)
 
 
+def refuse_for_demo(ctx: Ctx, action: str):
+    """The demo accounts are shared by every visitor, so nobody may lock the others out of them."""
+    if ctx.user['is_demo']:
+        raise ApiError(403, 'demo_locked', f'This is a shared demo account, so you cannot {action}. Create your own account to try it.')
+
+
 def require_role(ctx: Ctx, *roles):
     if ctx.user['role'] not in roles:
         raise ApiError(403, 'forbidden', f"This action is only available to: {', '.join(roles)}.")

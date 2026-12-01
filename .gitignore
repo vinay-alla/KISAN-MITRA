@@ -14,6 +14,7 @@ node_modules/
 # Secrets — the data.gov.in key must come from the environment, never the repo
 .env
 .env.*
+!.env.example
 
 # Local tooling / logs
 .claude/

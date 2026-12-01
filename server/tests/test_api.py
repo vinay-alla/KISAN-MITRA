@@ -3,6 +3,7 @@ import time
 import unittest
 
 from server.tests.helpers import ApiTestCase
+from server.seed import reset_demo_data
 from server.util import client_id, new_id
 
 
@@ -419,6 +420,46 @@ class Feedback(ApiTestCase):
         for _ in range(10):
             self.ok('POST', '/api/feedback', {'rating': 5, 'category': 'Praise', 'message': 'works nicely for me'}, tok, status=201)
         self.err('POST', '/api/feedback', {'rating': 5, 'category': 'Praise', 'message': 'works nicely for me'}, tok, status=429)
+
+
+class SharedDemoAccounts(ApiTestCase):
+    def test_visitors_cannot_take_over_or_vandalise_a_demo_account(self):
+        tok = self.demo('farmer')
+        for method, path, body in [('POST', '/api/me/password', {'currentPassword': 'demo123', 'newPassword': 'hacked99'}),
+                                   ('DELETE', '/api/me', {'password': 'demo123'}), ('POST', '/api/auth/logout-all', {}),
+                                   ('PATCH', '/api/me', {'fullName': 'Rude Name'}), ('PATCH', '/api/me', {'fpo': 'Spam FPO'})]:
+            self.err(method, path, body, tok, status=403, code='demo_locked')
+        u = self.ok('PATCH', '/api/me', {'language': 'हिंदी', 'location': 'My Real Address'}, tok)['user']
+        self.assertEqual((u['language'], u['location']), ('हिंदी', 'Nashik, Maharashtra'))
+        photo = 'data:image/png;base64,AAAA'
+        lot = self.ok('POST', '/api/lots', {'crop': 'Onion', 'quantity': 5, 'grade': 'Grade A', 'photo': photo}, tok, status=201)['lot']
+        self.assertNotIn('userPhoto', lot)
+        self.assertNotIn('userPhoto', self.ok('PATCH', f"/api/lots/{lot['id']}", {'quantity': 6, 'photo': photo}, tok)['lot'])
+        self.demo('farmer')                               # still signs in
+
+    def test_the_demo_farmer_starts_with_a_bid_to_answer(self):
+        offers = self.ok('GET', '/api/offers', token=self.demo('farmer'))['offers']
+        self.assertTrue(any(o['status'] == 'Pending' and o['farmerLotId'] == 'LOT-1042' for o in offers))
+
+    def test_reset_restores_the_starting_state_and_leaves_real_users_alone(self):
+        demo, (real, _, _) = self.demo('farmer'), self.register('farmer')
+        self.ok('POST', '/api/lots', {'crop': 'Cotton', 'quantity': 9, 'grade': 'Grade A'}, demo, status=201)
+        self.ok('POST', '/api/lots', {'crop': 'Cotton', 'quantity': 9, 'grade': 'Grade A'}, real, status=201)
+        self.ok('POST', '/api/lots/LOT-1042/accept', {'optionId': 'o', 'buyer': 'X', 'rate': 10}, demo, status=201)
+        self.ok('POST', '/api/grievances', {'type': 'Other', 'description': 'left behind by a visitor'}, demo, status=201)
+        reset_demo_data(self.httpd.app.db)
+        self.httpd.app.db.release()
+        lots = {l['id']: l for l in self.ok('GET', '/api/lots', token=demo)['lots']}
+        self.assertEqual(sorted(lots), ['LOT-1021', 'LOT-1038', 'LOT-1042'])
+        self.assertEqual(lots['LOT-1042']['status'], 'Recommendation Ready')
+        self.assertEqual(self.ok('GET', '/api/grievances', token=demo)['grievances'], [])
+        self.assertEqual(len(self.ok('GET', '/api/offers', token=demo)['offers']), 1)
+        self.assertEqual(len(self.ok('GET', '/api/lots', token=real)['lots']), 1)
+
+    def test_health_lists_live_features(self):
+        f = self.ok('GET', '/api/health')['features']
+        self.assertEqual(set(f), {'ai', 'livePrices', 'forecast', 'realtime', 'demoAccounts'})
+        self.assertTrue(f['demoAccounts'] and f['realtime'])
 
 
 class ProductionMode(ApiTestCase):

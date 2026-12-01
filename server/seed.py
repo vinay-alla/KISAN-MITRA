@@ -65,3 +65,26 @@ def seed_demo_users(db):
                     'INSERT OR IGNORE INTO orders(id, lot_id, farmer_id, crop, quantity, unit, buyer_name, rate, amount, stage, created_at, updated_at)'
                     ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
                     (o['id'], o['lotId'], farmer_id, o['crop'], o['quantity'], o['unit'], o['buyer'], o['rate'], o['amount'], o['stage'], now, now))
+            # A live bid waiting for the demo farmer, so the bid -> accept flow can be tried straight away.
+            buyer = c.execute("SELECT id, company, full_name FROM users WHERE role = 'buyer' AND is_demo = 1 ORDER BY id LIMIT 1").fetchone()
+            lot = c.execute("SELECT * FROM lots WHERE id = 'LOT-1042' AND user_id = ? AND status = 'Recommendation Ready'", (farmer_id,)).fetchone()
+            farmer = c.execute('SELECT full_name FROM users WHERE id = ?', (farmer_id,)).fetchone()
+            if buyer and lot:
+                name = buyer['company'] or buyer['full_name']
+                ref = next((b['id'] for b in cat['buyers'] if b['name'] == name), None)
+                c.execute(
+                    'INSERT OR IGNORE INTO offers(id, lot_id, listing_id, buyer_id, farmer_id, buyer_name, buyer_ref, farmer_name, crop, quantity, unit, price, amount, created_at, updated_at)'
+                    ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                    ('OFR-10000001', lot['id'], lot['id'], buyer['id'], farmer_id, name, ref, farmer['full_name'], lot['crop'], 20, lot['unit'], 1645, 1645 * 20, now, now))
+
+
+def reset_demo_data(db):
+    """Put the shared demo accounts back to their starting state (visitors' changes are removed)."""
+    with db.transaction() as c:
+        demo = 'SELECT id FROM users WHERE is_demo = 1'
+        # offers and orders hang off lots; offers made BY the demo buyer on other people's lots go too
+        for table, column in (('offers', 'buyer_id'), ('lots', 'user_id'), ('grievances', 'user_id'), ('pool_contributions', 'user_id'),
+                              ('trip_bookings', 'user_id'), ('bookings', 'user_id'), ('notifications', 'user_id')):
+            c.execute(f'DELETE FROM {table} WHERE {column} IN ({demo})')
+        c.execute(f"UPDATE users SET language = 'English' WHERE id IN ({demo})")
+    seed_demo_users(db)

@@ -75,6 +75,8 @@ def create_lot(ctx):
     b = ctx.body()
     f = _parse_lot_fields(b)
     wanted = client_id(b.get('id'), 'LOT')
+    if ctx.user['is_demo']:
+        f.pop('photo', None)        # no visitor-uploaded images on a shared account
     now = now_ms()
     with ctx.db.transaction() as c:
         lot_id = _unique_id(c, 'lots', 'LOT', wanted)
@@ -104,6 +106,8 @@ def update_lot(ctx):
         if lot['status'] in ('Sold', 'Payment Received'):
             raise conflict('A completed lot cannot be edited.', 'lot_closed')
         f = _parse_lot_fields(ctx.body(), partial=True)
+        if ctx.user['is_demo']:
+            f.pop('photo', None)
         if not f:
             raise bad('Nothing to update.')
         if lot['status'] == 'Offer Accepted' and ('quantity' in f or 'crop' in f):

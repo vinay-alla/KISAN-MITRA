@@ -32,7 +32,7 @@ class ApiTestCase(unittest.TestCase):
     def tearDownClass(cls):
         cls.httpd.shutdown()
         cls.httpd.server_close()
-        cls.httpd.app.db.close()
+        cls.httpd.app.close()
         cls._tmp.cleanup()
 
     # -- tiny HTTP client: returns (status, json_or_bytes, headers)

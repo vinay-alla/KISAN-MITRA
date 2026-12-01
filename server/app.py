@@ -16,7 +16,7 @@ from .core import ROUTER, Ctx, admin_ok
 from .db import Database
 from .events import EventHub, discard_events, take_events
 from .security import RateLimiter, TokenSigner, hash_password
-from .seed import seed_catalogue, seed_demo_users
+from .seed import reset_demo_data, seed_catalogue, seed_demo_users
 from .util import ApiError, now_ms
 
 # Only these parts of the repository are web-visible; server code, the database and tests never are.
@@ -44,6 +44,24 @@ class App:
         seed_catalogue(self.db)
         if self.cfg.demo_mode:
             seed_demo_users(self.db)
+        self._stop = threading.Event()
+        if self.cfg.demo_mode and self.cfg.demo_reset_hours > 0:
+            threading.Thread(target=self._reset_demo_periodically, daemon=True).start()
+
+    def _reset_demo_periodically(self):
+        while not self._stop.wait(self.cfg.demo_reset_hours * 3600):
+            try:
+                reset_demo_data(self.db)
+            except Exception:                      # try again next time; never take the server down
+                if not self.cfg.quiet:
+                    import traceback
+                    traceback.print_exc()
+            finally:
+                self.db.release()
+
+    def close(self):
+        self._stop.set()
+        self.db.close()
 
     # -- authentication ---------------------------------------------------
     def authenticate(self, ctx: Ctx):
@@ -336,4 +354,4 @@ def serve(host='127.0.0.1', port=8800):
         print('\nShutting down.')
     finally:
         httpd.server_close()
-        app.db.close()
+        app.close()
