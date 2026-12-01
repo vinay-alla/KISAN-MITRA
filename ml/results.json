@@ -1,0 +1,242 @@
+{
+  "run": {
+    "generatedAt": "2026-12-01T18:32:38+00:00",
+    "synthetic": false,
+    "source": "Agmarknet daily mandi prices via data.gov.in (third-party mirror, see ml/data_sources.json)",
+    "dataSha256": "03f6238260e31fd2d54c255323ec671e061980a3bc8ff03254039cb4503e912f",
+    "dailyRecords": 214797,
+    "series": 343,
+    "samples": 1473771,
+    "dataFrom": "2023-01-01",
+    "dataThrough": "2026-04-20",
+    "folds": 5,
+    "testDays": 90,
+    "validDays": 90,
+    "horizonDays": 14,
+    "finalRounds": 85
+  },
+  "testRange": {
+    "from": "2025-01-26",
+    "to": "2026-04-20"
+  },
+  "overall": {
+    "n": 382932,
+    "naive": {
+      "mape": 10.12,
+      "mae": 175.9
+    },
+    "seasonal": {
+      "mape": 11.47,
+      "mae": 200.0
+    },
+    "ma7": {
+      "mape": 10.06,
+      "mae": 173.7
+    },
+    "model": {
+      "mape": 10.33,
+      "mae": 174.4
+    },
+    "gated": {
+      "mape": 10.26,
+      "mae": 173.9
+    },
+    "bandCoveragePct": 78.3
+  },
+  "byCrop": {
+    "Cotton": {
+      "n": 13511,
+      "naive": {
+        "mape": 1.4,
+        "mae": 101.5
+      },
+      "seasonal": {
+        "mape": 1.71,
+        "mae": 123.8
+      },
+      "ma7": {
+        "mape": 1.45,
+        "mae": 105.6
+      },
+      "model": {
+        "mape": 1.49,
+        "mae": 108.8
+      },
+      "gated": {
+        "mape": 1.42,
+        "mae": 103.1
+      },
+      "bandCoveragePct": 76.4
+    },
+    "Onion": {
+      "n": 96452,
+      "naive": {
+        "mape": 12.58,
+        "mae": 164.6
+      },
+      "seasonal": {
+        "mape": 14.58,
+        "mae": 190.7
+      },
+      "ma7": {
+        "mape": 12.88,
+        "mae": 168.5
+      },
+      "model": {
+        "mape": 13.18,
+        "mae": 169.1
+      },
+      "gated": {
+        "mape": 12.98,
+        "mae": 167.1
+      },
+      "bandCoveragePct": 84.5
+    },
+    "Soybean": {
+      "n": 88466,
+      "naive": {
+        "mape": 3.12,
+        "mae": 127.2
+      },
+      "seasonal": {
+        "mape": 3.6,
+        "mae": 147.9
+      },
+      "ma7": {
+        "mape": 3.04,
+        "mae": 124.3
+      },
+      "model": {
+        "mape": 2.97,
+        "mae": 122.1
+      },
+      "gated": {
+        "mape": 3.02,
+        "mae": 123.6
+      },
+      "bandCoveragePct": 72.2
+    },
+    "Tomato": {
+      "n": 84319,
+      "naive": {
+        "mape": 23.92,
+        "mae": 350.3
+      },
+      "seasonal": {
+        "mape": 26.85,
+        "mae": 395.2
+      },
+      "ma7": {
+        "mape": 23.7,
+        "mae": 346.6
+      },
+      "model": {
+        "mape": 24.74,
+        "mae": 353.4
+      },
+      "gated": {
+        "mape": 24.53,
+        "mae": 351.4
+      },
+      "bandCoveragePct": 73.0
+    },
+    "Wheat": {
+      "n": 100184,
+      "naive": {
+        "mape": 3.51,
+        "mae": 93.0
+      },
+      "seasonal": {
+        "mape": 3.8,
+        "mae": 101.1
+      },
+      "ma7": {
+        "mape": 3.24,
+        "mae": 86.1
+      },
+      "model": {
+        "mape": 3.15,
+        "mae": 83.8
+      },
+      "gated": {
+        "mape": 3.2,
+        "mae": 85.0
+      },
+      "bandCoveragePct": 82.4
+    }
+  },
+  "byHorizon": {
+    "1-3 days": {
+      "n": 83105,
+      "naive": {
+        "mape": 7.35,
+        "mae": 129.5
+      },
+      "seasonal": {
+        "mape": 10.38,
+        "mae": 181.1
+      },
+      "ma7": {
+        "mape": 7.77,
+        "mae": 134.2
+      },
+      "model": {
+        "mape": 7.57,
+        "mae": 130.0
+      },
+      "gated": {
+        "mape": 7.66,
+        "mae": 130.9
+      },
+      "bandCoveragePct": 79.6
+    },
+    "4-7 days": {
+      "n": 112106,
+      "naive": {
+        "mape": 9.58,
+        "mae": 165.8
+      },
+      "seasonal": {
+        "mape": 10.26,
+        "mae": 178.0
+      },
+      "ma7": {
+        "mape": 9.42,
+        "mae": 162.1
+      },
+      "model": {
+        "mape": 9.66,
+        "mae": 163.0
+      },
+      "gated": {
+        "mape": 9.58,
+        "mae": 162.1
+      },
+      "bandCoveragePct": 79.4
+    },
+    "8-14 days": {
+      "n": 187721,
+      "naive": {
+        "mape": 11.68,
+        "mae": 202.5
+      },
+      "seasonal": {
+        "mape": 12.68,
+        "mae": 221.5
+      },
+      "ma7": {
+        "mape": 11.46,
+        "mae": 198.1
+      },
+      "model": {
+        "mape": 11.94,
+        "mae": 200.9
+      },
+      "gated": {
+        "mape": 11.81,
+        "mae": 199.9
+      },
+      "bandCoveragePct": 77.1
+    }
+  }
+}

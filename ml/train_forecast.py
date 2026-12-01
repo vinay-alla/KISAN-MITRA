@@ -25,14 +25,20 @@ PARAMS = {
 SYNTHETIC_MARKER = 'SYNTHETIC'
 
 
+def matrix(rows):
+    """Feature rows -> float32 matrix, filled in place to avoid a temporary list of lists."""
+    import numpy as np
+    out = np.empty((len(rows), len(FEATURE_NAMES)), dtype=np.float32)
+    for i, r in enumerate(rows):
+        out[i] = r['x']
+    return out
+
+
 def lightgbm_fit(max_rounds=2000, patience=100, params=None):
     """Returns fit(train, valid) -> predict(samples), and remembers the last booster."""
     import lightgbm as lgb
     import numpy as np
     state = {}
-
-    def matrix(rows):
-        return np.asarray([r['x'] for r in rows], dtype=float)
 
     def fit(train, valid):
         common = {'feature_name': list(FEATURE_NAMES), 'categorical_feature': list(CATEGORICAL), 'free_raw_data': False}
@@ -51,11 +57,11 @@ def lightgbm_fit(max_rounds=2000, patience=100, params=None):
 def refit_on_everything(all_samples, rounds, params=None):
     import lightgbm as lgb
     import numpy as np
-    x = np.asarray([r['x'] for r in all_samples], dtype=float)
-    y = np.asarray([r['y'] for r in all_samples])
+    x = matrix(all_samples)
+    y = np.fromiter((r['y'] for r in all_samples), dtype=np.float32, count=len(all_samples))
     booster = lgb.train(params or PARAMS, lgb.Dataset(x, label=y, feature_name=list(FEATURE_NAMES), categorical_feature=list(CATEGORICAL)),
                         num_boost_round=rounds)
-    return booster, lambda rows: booster.predict(np.asarray([r['x'] for r in rows], dtype=float)).tolist()
+    return booster, lambda rows: booster.predict(matrix(rows)).tolist()
 
 
 def sha256(path):
@@ -70,10 +76,10 @@ def main(argv=None):
     ap.add_argument('--forecasts', default=str(FORECASTS_JSON))
     ap.add_argument('--source', default='Agmarknet mandi prices (data.gov.in)', help='description of where the data came from')
     ap.add_argument('--synthetic', action='store_true', help='the input is made-up test data: never publish it')
-    ap.add_argument('--folds', type=int, default=3)
-    ap.add_argument('--test-days', type=int, default=60)
+    ap.add_argument('--folds', type=int, default=5, help='5 folds of 90 days cover more than a year of seasons')
+    ap.add_argument('--test-days', type=int, default=90)
     ap.add_argument('--valid-days', type=int, default=90)
-    ap.add_argument('--min-series-days', type=int, default=120)
+    ap.add_argument('--min-series-days', type=int, default=250)
     ap.add_argument('--max-rounds', type=int, default=2000)
     args = ap.parse_args(argv)
     if args.synthetic and Path(args.forecasts).resolve() == FORECASTS_JSON.resolve():

@@ -1,0 +1,1744 @@
+{
+ "schema": 1,
+ "generatedAt": "2026-12-01T18:32:38+00:00",
+ "dataThrough": "2026-04-20",
+ "source": "Agmarknet daily mandi prices via data.gov.in (third-party mirror, see ml/data_sources.json)",
+ "synthetic": false,
+ "horizonDays": 14,
+ "series": [
+  {
+   "crop": "Cotton",
+   "mandi": "Amravati Mandi",
+   "market": "Amarawati",
+   "method": "naive",
+   "lastDate": "2026-04-20",
+   "lastPrice": 8300,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 878,
+    "mape": 0.9,
+    "mae": 68.5,
+    "naiveMape": 0.9,
+    "bandCoverage": 89.4
+   },
+   "points": [
+    {
+     "date": "2026-04-21",
+     "price": 8300,
+     "low": 8185,
+     "high": 8438
+    },
+    {
+     "date": "2026-04-22",
+     "price": 8300,
+     "low": 8185,
+     "high": 8438
+    },
+    {
+     "date": "2026-04-23",
+     "price": 8300,
+     "low": 8185,
+     "high": 8438
+    },
+    {
+     "date": "2026-04-24",
+     "price": 8300,
+     "low": 8180,
+     "high": 8484
+    },
+    {
+     "date": "2026-04-25",
+     "price": 8300,
+     "low": 8180,
+     "high": 8484
+    },
+    {
+     "date": "2026-04-26",
+     "price": 8300,
+     "low": 8180,
+     "high": 8484
+    },
+    {
+     "date": "2026-04-27",
+     "price": 8300,
+     "low": 8180,
+     "high": 8484
+    },
+    {
+     "date": "2026-04-28",
+     "price": 8300,
+     "low": 8178,
+     "high": 8541
+    },
+    {
+     "date": "2026-04-29",
+     "price": 8300,
+     "low": 8178,
+     "high": 8541
+    },
+    {
+     "date": "2026-04-30",
+     "price": 8300,
+     "low": 8178,
+     "high": 8541
+    },
+    {
+     "date": "2026-05-01",
+     "price": 8300,
+     "low": 8178,
+     "high": 8541
+    },
+    {
+     "date": "2026-05-02",
+     "price": 8300,
+     "low": 8178,
+     "high": 8541
+    },
+    {
+     "date": "2026-05-03",
+     "price": 8300,
+     "low": 8178,
+     "high": 8541
+    },
+    {
+     "date": "2026-05-04",
+     "price": 8300,
+     "low": 8178,
+     "high": 8541
+    }
+   ]
+  },
+  {
+   "crop": "Onion",
+   "mandi": "Lasalgaon Mandi",
+   "market": "Lasalgaon",
+   "method": "naive",
+   "lastDate": "2026-04-17",
+   "lastPrice": 1000,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 1933,
+    "mape": 9.95,
+    "mae": 151.7,
+    "naiveMape": 8.8,
+    "bandCoverage": 92.9
+   },
+   "points": [
+    {
+     "date": "2026-04-18",
+     "price": 1000,
+     "low": 869,
+     "high": 1151
+    },
+    {
+     "date": "2026-04-19",
+     "price": 1000,
+     "low": 869,
+     "high": 1151
+    },
+    {
+     "date": "2026-04-20",
+     "price": 1000,
+     "low": 869,
+     "high": 1151
+    },
+    {
+     "date": "2026-04-21",
+     "price": 1000,
+     "low": 817,
+     "high": 1200
+    },
+    {
+     "date": "2026-04-22",
+     "price": 1000,
+     "low": 817,
+     "high": 1200
+    },
+    {
+     "date": "2026-04-23",
+     "price": 1000,
+     "low": 817,
+     "high": 1200
+    },
+    {
+     "date": "2026-04-24",
+     "price": 1000,
+     "low": 817,
+     "high": 1200
+    },
+    {
+     "date": "2026-04-25",
+     "price": 1000,
+     "low": 756,
+     "high": 1250
+    },
+    {
+     "date": "2026-04-26",
+     "price": 1000,
+     "low": 756,
+     "high": 1250
+    },
+    {
+     "date": "2026-04-27",
+     "price": 1000,
+     "low": 756,
+     "high": 1250
+    },
+    {
+     "date": "2026-04-28",
+     "price": 1000,
+     "low": 756,
+     "high": 1250
+    },
+    {
+     "date": "2026-04-29",
+     "price": 1000,
+     "low": 756,
+     "high": 1250
+    },
+    {
+     "date": "2026-04-30",
+     "price": 1000,
+     "low": 756,
+     "high": 1250
+    },
+    {
+     "date": "2026-05-01",
+     "price": 1000,
+     "low": 756,
+     "high": 1250
+    }
+   ]
+  },
+  {
+   "crop": "Onion",
+   "mandi": "Niphad Mandi",
+   "market": "Lasalgaon (Niphad)",
+   "method": "model",
+   "lastDate": "2026-04-17",
+   "lastPrice": 825,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 2000,
+    "mape": 10.65,
+    "mae": 161.5,
+    "naiveMape": 9.55,
+    "bandCoverage": 91.2
+   },
+   "points": [
+    {
+     "date": "2026-04-18",
+     "price": 824,
+     "low": 716,
+     "high": 948
+    },
+    {
+     "date": "2026-04-19",
+     "price": 824,
+     "low": 716,
+     "high": 948
+    },
+    {
+     "date": "2026-04-20",
+     "price": 824,
+     "low": 716,
+     "high": 948
+    },
+    {
+     "date": "2026-04-21",
+     "price": 824,
+     "low": 674,
+     "high": 989
+    },
+    {
+     "date": "2026-04-22",
+     "price": 824,
+     "low": 674,
+     "high": 989
+    },
+    {
+     "date": "2026-04-23",
+     "price": 824,
+     "low": 674,
+     "high": 989
+    },
+    {
+     "date": "2026-04-24",
+     "price": 824,
+     "low": 674,
+     "high": 989
+    },
+    {
+     "date": "2026-04-25",
+     "price": 824,
+     "low": 623,
+     "high": 1030
+    },
+    {
+     "date": "2026-04-26",
+     "price": 825,
+     "low": 624,
+     "high": 1031
+    },
+    {
+     "date": "2026-04-27",
+     "price": 825,
+     "low": 624,
+     "high": 1031
+    },
+    {
+     "date": "2026-04-28",
+     "price": 825,
+     "low": 624,
+     "high": 1031
+    },
+    {
+     "date": "2026-04-29",
+     "price": 825,
+     "low": 624,
+     "high": 1031
+    },
+    {
+     "date": "2026-04-30",
+     "price": 825,
+     "low": 624,
+     "high": 1031
+    },
+    {
+     "date": "2026-05-01",
+     "price": 825,
+     "low": 624,
+     "high": 1031
+    }
+   ]
+  },
+  {
+   "crop": "Onion",
+   "mandi": "Nashik APMC",
+   "market": "Nasik",
+   "method": "model",
+   "lastDate": "2026-04-17",
+   "lastPrice": 780,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 2111,
+    "mape": 17.69,
+    "mae": 204.5,
+    "naiveMape": 16.74,
+    "bandCoverage": 71.0
+   },
+   "points": [
+    {
+     "date": "2026-04-18",
+     "price": 808,
+     "low": 702,
+     "high": 929
+    },
+    {
+     "date": "2026-04-19",
+     "price": 808,
+     "low": 702,
+     "high": 929
+    },
+    {
+     "date": "2026-04-20",
+     "price": 808,
+     "low": 702,
+     "high": 929
+    },
+    {
+     "date": "2026-04-21",
+     "price": 808,
+     "low": 660,
+     "high": 969
+    },
+    {
+     "date": "2026-04-22",
+     "price": 808,
+     "low": 660,
+     "high": 969
+    },
+    {
+     "date": "2026-04-23",
+     "price": 808,
+     "low": 660,
+     "high": 969
+    },
+    {
+     "date": "2026-04-24",
+     "price": 808,
+     "low": 660,
+     "high": 969
+    },
+    {
+     "date": "2026-04-25",
+     "price": 808,
+     "low": 611,
+     "high": 1010
+    },
+    {
+     "date": "2026-04-26",
+     "price": 806,
+     "low": 610,
+     "high": 1008
+    },
+    {
+     "date": "2026-04-27",
+     "price": 806,
+     "low": 610,
+     "high": 1008
+    },
+    {
+     "date": "2026-04-28",
+     "price": 806,
+     "low": 610,
+     "high": 1008
+    },
+    {
+     "date": "2026-04-29",
+     "price": 806,
+     "low": 610,
+     "high": 1008
+    },
+    {
+     "date": "2026-04-30",
+     "price": 806,
+     "low": 610,
+     "high": 1008
+    },
+    {
+     "date": "2026-05-01",
+     "price": 806,
+     "low": 610,
+     "high": 1008
+    }
+   ]
+  },
+  {
+   "crop": "Onion",
+   "mandi": "Pimpalgaon Market",
+   "market": "Pimpalgaon",
+   "method": "model",
+   "lastDate": "2026-04-17",
+   "lastPrice": 1150,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 2351,
+    "mape": 10.9,
+    "mae": 164.8,
+    "naiveMape": 9.66,
+    "bandCoverage": 90.2
+   },
+   "points": [
+    {
+     "date": "2026-04-18",
+     "price": 1057,
+     "low": 919,
+     "high": 1217
+    },
+    {
+     "date": "2026-04-19",
+     "price": 1057,
+     "low": 919,
+     "high": 1217
+    },
+    {
+     "date": "2026-04-20",
+     "price": 1057,
+     "low": 919,
+     "high": 1217
+    },
+    {
+     "date": "2026-04-21",
+     "price": 1058,
+     "low": 865,
+     "high": 1269
+    },
+    {
+     "date": "2026-04-22",
+     "price": 1058,
+     "low": 865,
+     "high": 1269
+    },
+    {
+     "date": "2026-04-23",
+     "price": 1058,
+     "low": 865,
+     "high": 1269
+    },
+    {
+     "date": "2026-04-24",
+     "price": 1058,
+     "low": 865,
+     "high": 1269
+    },
+    {
+     "date": "2026-04-25",
+     "price": 1058,
+     "low": 800,
+     "high": 1322
+    },
+    {
+     "date": "2026-04-26",
+     "price": 1058,
+     "low": 800,
+     "high": 1322
+    },
+    {
+     "date": "2026-04-27",
+     "price": 1058,
+     "low": 800,
+     "high": 1322
+    },
+    {
+     "date": "2026-04-28",
+     "price": 1058,
+     "low": 800,
+     "high": 1322
+    },
+    {
+     "date": "2026-04-29",
+     "price": 1058,
+     "low": 800,
+     "high": 1322
+    },
+    {
+     "date": "2026-04-30",
+     "price": 1058,
+     "low": 801,
+     "high": 1323
+    },
+    {
+     "date": "2026-05-01",
+     "price": 1058,
+     "low": 801,
+     "high": 1323
+    }
+   ]
+  },
+  {
+   "crop": "Onion",
+   "mandi": "Pune Market Yard",
+   "market": "Pune",
+   "method": "naive",
+   "lastDate": "2026-04-20",
+   "lastPrice": 750,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 2306,
+    "mape": 9.68,
+    "mae": 118.2,
+    "naiveMape": 8.82,
+    "bandCoverage": 94.3
+   },
+   "points": [
+    {
+     "date": "2026-04-21",
+     "price": 750,
+     "low": 652,
+     "high": 863
+    },
+    {
+     "date": "2026-04-22",
+     "price": 750,
+     "low": 652,
+     "high": 863
+    },
+    {
+     "date": "2026-04-23",
+     "price": 750,
+     "low": 652,
+     "high": 863
+    },
+    {
+     "date": "2026-04-24",
+     "price": 750,
+     "low": 613,
+     "high": 900
+    },
+    {
+     "date": "2026-04-25",
+     "price": 750,
+     "low": 613,
+     "high": 900
+    },
+    {
+     "date": "2026-04-26",
+     "price": 750,
+     "low": 613,
+     "high": 900
+    },
+    {
+     "date": "2026-04-27",
+     "price": 750,
+     "low": 613,
+     "high": 900
+    },
+    {
+     "date": "2026-04-28",
+     "price": 750,
+     "low": 567,
+     "high": 938
+    },
+    {
+     "date": "2026-04-29",
+     "price": 750,
+     "low": 567,
+     "high": 938
+    },
+    {
+     "date": "2026-04-30",
+     "price": 750,
+     "low": 567,
+     "high": 938
+    },
+    {
+     "date": "2026-05-01",
+     "price": 750,
+     "low": 567,
+     "high": 938
+    },
+    {
+     "date": "2026-05-02",
+     "price": 750,
+     "low": 567,
+     "high": 938
+    },
+    {
+     "date": "2026-05-03",
+     "price": 750,
+     "low": 567,
+     "high": 938
+    },
+    {
+     "date": "2026-05-04",
+     "price": 750,
+     "low": 567,
+     "high": 938
+    }
+   ]
+  },
+  {
+   "crop": "Soybean",
+   "mandi": "Amravati Mandi",
+   "market": "Amarawati",
+   "method": "naive",
+   "lastDate": "2026-04-16",
+   "lastPrice": 5087,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 2011,
+    "mape": 2.68,
+    "mae": 108.7,
+    "naiveMape": 2.61,
+    "bandCoverage": 77.8
+   },
+   "points": [
+    {
+     "date": "2026-04-17",
+     "price": 5087,
+     "low": 4937,
+     "high": 5249
+    },
+    {
+     "date": "2026-04-18",
+     "price": 5087,
+     "low": 4937,
+     "high": 5249
+    },
+    {
+     "date": "2026-04-19",
+     "price": 5087,
+     "low": 4937,
+     "high": 5249
+    },
+    {
+     "date": "2026-04-20",
+     "price": 5087,
+     "low": 4906,
+     "high": 5280
+    },
+    {
+     "date": "2026-04-21",
+     "price": 5087,
+     "low": 4906,
+     "high": 5280
+    },
+    {
+     "date": "2026-04-22",
+     "price": 5087,
+     "low": 4906,
+     "high": 5280
+    },
+    {
+     "date": "2026-04-23",
+     "price": 5087,
+     "low": 4906,
+     "high": 5280
+    },
+    {
+     "date": "2026-04-24",
+     "price": 5087,
+     "low": 4874,
+     "high": 5329
+    },
+    {
+     "date": "2026-04-25",
+     "price": 5087,
+     "low": 4874,
+     "high": 5329
+    },
+    {
+     "date": "2026-04-26",
+     "price": 5087,
+     "low": 4874,
+     "high": 5329
+    },
+    {
+     "date": "2026-04-27",
+     "price": 5087,
+     "low": 4874,
+     "high": 5329
+    },
+    {
+     "date": "2026-04-28",
+     "price": 5087,
+     "low": 4874,
+     "high": 5329
+    },
+    {
+     "date": "2026-04-29",
+     "price": 5087,
+     "low": 4874,
+     "high": 5329
+    },
+    {
+     "date": "2026-04-30",
+     "price": 5087,
+     "low": 4874,
+     "high": 5329
+    }
+   ]
+  },
+  {
+   "crop": "Soybean",
+   "mandi": "Lasalgaon Mandi",
+   "market": "Lasalgaon",
+   "method": "naive",
+   "lastDate": "2026-04-13",
+   "lastPrice": 5700,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 1241,
+    "mape": 2.83,
+    "mae": 117.2,
+    "naiveMape": 2.7,
+    "bandCoverage": 83.7
+   },
+   "points": [
+    {
+     "date": "2026-04-14",
+     "price": 5700,
+     "low": 5532,
+     "high": 5881
+    },
+    {
+     "date": "2026-04-15",
+     "price": 5700,
+     "low": 5532,
+     "high": 5881
+    },
+    {
+     "date": "2026-04-16",
+     "price": 5700,
+     "low": 5532,
+     "high": 5881
+    },
+    {
+     "date": "2026-04-17",
+     "price": 5700,
+     "low": 5497,
+     "high": 5916
+    },
+    {
+     "date": "2026-04-18",
+     "price": 5700,
+     "low": 5497,
+     "high": 5916
+    },
+    {
+     "date": "2026-04-19",
+     "price": 5700,
+     "low": 5497,
+     "high": 5916
+    },
+    {
+     "date": "2026-04-20",
+     "price": 5700,
+     "low": 5497,
+     "high": 5916
+    },
+    {
+     "date": "2026-04-21",
+     "price": 5700,
+     "low": 5461,
+     "high": 5972
+    },
+    {
+     "date": "2026-04-22",
+     "price": 5700,
+     "low": 5461,
+     "high": 5972
+    },
+    {
+     "date": "2026-04-23",
+     "price": 5700,
+     "low": 5461,
+     "high": 5972
+    },
+    {
+     "date": "2026-04-24",
+     "price": 5700,
+     "low": 5461,
+     "high": 5972
+    },
+    {
+     "date": "2026-04-25",
+     "price": 5700,
+     "low": 5461,
+     "high": 5972
+    },
+    {
+     "date": "2026-04-26",
+     "price": 5700,
+     "low": 5461,
+     "high": 5972
+    },
+    {
+     "date": "2026-04-27",
+     "price": 5700,
+     "low": 5461,
+     "high": 5972
+    }
+   ]
+  },
+  {
+   "crop": "Soybean",
+   "mandi": "Niphad Mandi",
+   "market": "Lasalgaon (Niphad)",
+   "method": "naive",
+   "lastDate": "2026-04-16",
+   "lastPrice": 5535,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 2035,
+    "mape": 2.13,
+    "mae": 93.0,
+    "naiveMape": 2.03,
+    "bandCoverage": 80.9
+   },
+   "points": [
+    {
+     "date": "2026-04-17",
+     "price": 5535,
+     "low": 5372,
+     "high": 5711
+    },
+    {
+     "date": "2026-04-18",
+     "price": 5535,
+     "low": 5372,
+     "high": 5711
+    },
+    {
+     "date": "2026-04-19",
+     "price": 5535,
+     "low": 5372,
+     "high": 5711
+    },
+    {
+     "date": "2026-04-20",
+     "price": 5535,
+     "low": 5338,
+     "high": 5745
+    },
+    {
+     "date": "2026-04-21",
+     "price": 5535,
+     "low": 5338,
+     "high": 5745
+    },
+    {
+     "date": "2026-04-22",
+     "price": 5535,
+     "low": 5338,
+     "high": 5745
+    },
+    {
+     "date": "2026-04-23",
+     "price": 5535,
+     "low": 5338,
+     "high": 5745
+    },
+    {
+     "date": "2026-04-24",
+     "price": 5535,
+     "low": 5303,
+     "high": 5799
+    },
+    {
+     "date": "2026-04-25",
+     "price": 5535,
+     "low": 5303,
+     "high": 5799
+    },
+    {
+     "date": "2026-04-26",
+     "price": 5535,
+     "low": 5303,
+     "high": 5799
+    },
+    {
+     "date": "2026-04-27",
+     "price": 5535,
+     "low": 5303,
+     "high": 5799
+    },
+    {
+     "date": "2026-04-28",
+     "price": 5535,
+     "low": 5303,
+     "high": 5799
+    },
+    {
+     "date": "2026-04-29",
+     "price": 5535,
+     "low": 5303,
+     "high": 5799
+    },
+    {
+     "date": "2026-04-30",
+     "price": 5535,
+     "low": 5303,
+     "high": 5799
+    }
+   ]
+  },
+  {
+   "crop": "Tomato",
+   "mandi": "Nashik APMC",
+   "market": "Nasik",
+   "method": "naive",
+   "lastDate": "2026-04-13",
+   "lastPrice": 900,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 2868,
+    "mape": 24.23,
+    "mae": 252.6,
+    "naiveMape": 21.79,
+    "bandCoverage": 74.0
+   },
+   "points": [
+    {
+     "date": "2026-04-14",
+     "price": 900,
+     "low": 675,
+     "high": 1156
+    },
+    {
+     "date": "2026-04-15",
+     "price": 900,
+     "low": 675,
+     "high": 1156
+    },
+    {
+     "date": "2026-04-16",
+     "price": 900,
+     "low": 675,
+     "high": 1156
+    },
+    {
+     "date": "2026-04-17",
+     "price": 900,
+     "low": 611,
+     "high": 1227
+    },
+    {
+     "date": "2026-04-18",
+     "price": 900,
+     "low": 611,
+     "high": 1227
+    },
+    {
+     "date": "2026-04-19",
+     "price": 900,
+     "low": 611,
+     "high": 1227
+    },
+    {
+     "date": "2026-04-20",
+     "price": 900,
+     "low": 611,
+     "high": 1227
+    },
+    {
+     "date": "2026-04-21",
+     "price": 900,
+     "low": 558,
+     "high": 1275
+    },
+    {
+     "date": "2026-04-22",
+     "price": 900,
+     "low": 558,
+     "high": 1275
+    },
+    {
+     "date": "2026-04-23",
+     "price": 900,
+     "low": 558,
+     "high": 1275
+    },
+    {
+     "date": "2026-04-24",
+     "price": 900,
+     "low": 558,
+     "high": 1275
+    },
+    {
+     "date": "2026-04-25",
+     "price": 900,
+     "low": 558,
+     "high": 1275
+    },
+    {
+     "date": "2026-04-26",
+     "price": 900,
+     "low": 558,
+     "high": 1275
+    },
+    {
+     "date": "2026-04-27",
+     "price": 900,
+     "low": 558,
+     "high": 1275
+    }
+   ]
+  },
+  {
+   "crop": "Tomato",
+   "mandi": "Pimpalgaon Market",
+   "market": "Pimpalgaon",
+   "method": "ma7",
+   "lastDate": "2026-04-19",
+   "lastPrice": 1855,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 2855,
+    "mape": 23.35,
+    "mae": 354.3,
+    "naiveMape": 23.8,
+    "bandCoverage": 71.7
+   },
+   "points": [
+    {
+     "date": "2026-04-20",
+     "price": 1855,
+     "low": 1391,
+     "high": 2383
+    },
+    {
+     "date": "2026-04-21",
+     "price": 1855,
+     "low": 1391,
+     "high": 2383
+    },
+    {
+     "date": "2026-04-22",
+     "price": 1855,
+     "low": 1391,
+     "high": 2383
+    },
+    {
+     "date": "2026-04-23",
+     "price": 1855,
+     "low": 1260,
+     "high": 2530
+    },
+    {
+     "date": "2026-04-24",
+     "price": 1855,
+     "low": 1260,
+     "high": 2530
+    },
+    {
+     "date": "2026-04-25",
+     "price": 1855,
+     "low": 1260,
+     "high": 2530
+    },
+    {
+     "date": "2026-04-26",
+     "price": 1855,
+     "low": 1260,
+     "high": 2530
+    },
+    {
+     "date": "2026-04-27",
+     "price": 1855,
+     "low": 1149,
+     "high": 2628
+    },
+    {
+     "date": "2026-04-28",
+     "price": 1855,
+     "low": 1149,
+     "high": 2628
+    },
+    {
+     "date": "2026-04-29",
+     "price": 1855,
+     "low": 1149,
+     "high": 2628
+    },
+    {
+     "date": "2026-04-30",
+     "price": 1855,
+     "low": 1149,
+     "high": 2628
+    },
+    {
+     "date": "2026-05-01",
+     "price": 1855,
+     "low": 1149,
+     "high": 2628
+    },
+    {
+     "date": "2026-05-02",
+     "price": 1855,
+     "low": 1149,
+     "high": 2628
+    },
+    {
+     "date": "2026-05-03",
+     "price": 1855,
+     "low": 1149,
+     "high": 2628
+    }
+   ]
+  },
+  {
+   "crop": "Tomato",
+   "mandi": "Pune Market Yard",
+   "market": "Pune",
+   "method": "naive",
+   "lastDate": "2026-04-20",
+   "lastPrice": 1400,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 2494,
+    "mape": 18.85,
+    "mae": 296.5,
+    "naiveMape": 18.82,
+    "bandCoverage": 77.6
+   },
+   "points": [
+    {
+     "date": "2026-04-21",
+     "price": 1400,
+     "low": 1050,
+     "high": 1798
+    },
+    {
+     "date": "2026-04-22",
+     "price": 1400,
+     "low": 1050,
+     "high": 1798
+    },
+    {
+     "date": "2026-04-23",
+     "price": 1400,
+     "low": 1050,
+     "high": 1798
+    },
+    {
+     "date": "2026-04-24",
+     "price": 1400,
+     "low": 951,
+     "high": 1909
+    },
+    {
+     "date": "2026-04-25",
+     "price": 1400,
+     "low": 951,
+     "high": 1909
+    },
+    {
+     "date": "2026-04-26",
+     "price": 1400,
+     "low": 951,
+     "high": 1909
+    },
+    {
+     "date": "2026-04-27",
+     "price": 1400,
+     "low": 951,
+     "high": 1909
+    },
+    {
+     "date": "2026-04-28",
+     "price": 1400,
+     "low": 867,
+     "high": 1983
+    },
+    {
+     "date": "2026-04-29",
+     "price": 1400,
+     "low": 867,
+     "high": 1983
+    },
+    {
+     "date": "2026-04-30",
+     "price": 1400,
+     "low": 867,
+     "high": 1983
+    },
+    {
+     "date": "2026-05-01",
+     "price": 1400,
+     "low": 867,
+     "high": 1983
+    },
+    {
+     "date": "2026-05-02",
+     "price": 1400,
+     "low": 867,
+     "high": 1983
+    },
+    {
+     "date": "2026-05-03",
+     "price": 1400,
+     "low": 867,
+     "high": 1983
+    },
+    {
+     "date": "2026-05-04",
+     "price": 1400,
+     "low": 867,
+     "high": 1983
+    }
+   ]
+  },
+  {
+   "crop": "Wheat",
+   "mandi": "Amravati Mandi",
+   "market": "Amarawati",
+   "method": "model",
+   "lastDate": "2026-04-20",
+   "lastPrice": 2342,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 1966,
+    "mape": 1.26,
+    "mae": 35.8,
+    "naiveMape": 1.26,
+    "bandCoverage": 92.0
+   },
+   "points": [
+    {
+     "date": "2026-04-21",
+     "price": 2325,
+     "low": 2218,
+     "high": 2431
+    },
+    {
+     "date": "2026-04-22",
+     "price": 2325,
+     "low": 2218,
+     "high": 2431
+    },
+    {
+     "date": "2026-04-23",
+     "price": 2325,
+     "low": 2218,
+     "high": 2431
+    },
+    {
+     "date": "2026-04-24",
+     "price": 2325,
+     "low": 2205,
+     "high": 2439
+    },
+    {
+     "date": "2026-04-25",
+     "price": 2325,
+     "low": 2205,
+     "high": 2439
+    },
+    {
+     "date": "2026-04-26",
+     "price": 2325,
+     "low": 2205,
+     "high": 2439
+    },
+    {
+     "date": "2026-04-27",
+     "price": 2325,
+     "low": 2205,
+     "high": 2439
+    },
+    {
+     "date": "2026-04-28",
+     "price": 2325,
+     "low": 2189,
+     "high": 2447
+    },
+    {
+     "date": "2026-04-29",
+     "price": 2325,
+     "low": 2189,
+     "high": 2447
+    },
+    {
+     "date": "2026-04-30",
+     "price": 2325,
+     "low": 2189,
+     "high": 2447
+    },
+    {
+     "date": "2026-05-01",
+     "price": 2325,
+     "low": 2189,
+     "high": 2447
+    },
+    {
+     "date": "2026-05-02",
+     "price": 2325,
+     "low": 2189,
+     "high": 2447
+    },
+    {
+     "date": "2026-05-03",
+     "price": 2325,
+     "low": 2189,
+     "high": 2447
+    },
+    {
+     "date": "2026-05-04",
+     "price": 2325,
+     "low": 2189,
+     "high": 2447
+    }
+   ]
+  },
+  {
+   "crop": "Wheat",
+   "mandi": "Lasalgaon Mandi",
+   "market": "Lasalgaon",
+   "method": "seasonal",
+   "lastDate": "2026-04-17",
+   "lastPrice": 2412,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 1232,
+    "mape": 4.91,
+    "mae": 131.5,
+    "naiveMape": 5.07,
+    "bandCoverage": 67.1
+   },
+   "points": [
+    {
+     "date": "2026-04-18",
+     "price": 2200,
+     "low": 2099,
+     "high": 2301
+    },
+    {
+     "date": "2026-04-19",
+     "price": 2200,
+     "low": 2099,
+     "high": 2301
+    },
+    {
+     "date": "2026-04-20",
+     "price": 2600,
+     "low": 2481,
+     "high": 2719
+    },
+    {
+     "date": "2026-04-21",
+     "price": 2600,
+     "low": 2467,
+     "high": 2727
+    },
+    {
+     "date": "2026-04-22",
+     "price": 2600,
+     "low": 2467,
+     "high": 2727
+    },
+    {
+     "date": "2026-04-23",
+     "price": 2392,
+     "low": 2270,
+     "high": 2510
+    },
+    {
+     "date": "2026-04-24",
+     "price": 2412,
+     "low": 2289,
+     "high": 2531
+    },
+    {
+     "date": "2026-04-25",
+     "price": 2200,
+     "low": 2071,
+     "high": 2316
+    },
+    {
+     "date": "2026-04-26",
+     "price": 2200,
+     "low": 2071,
+     "high": 2316
+    },
+    {
+     "date": "2026-04-27",
+     "price": 2600,
+     "low": 2448,
+     "high": 2737
+    },
+    {
+     "date": "2026-04-28",
+     "price": 2600,
+     "low": 2448,
+     "high": 2737
+    },
+    {
+     "date": "2026-04-29",
+     "price": 2600,
+     "low": 2448,
+     "high": 2737
+    },
+    {
+     "date": "2026-04-30",
+     "price": 2392,
+     "low": 2253,
+     "high": 2518
+    },
+    {
+     "date": "2026-05-01",
+     "price": 2412,
+     "low": 2271,
+     "high": 2539
+    }
+   ]
+  },
+  {
+   "crop": "Wheat",
+   "mandi": "Niphad Mandi",
+   "market": "Lasalgaon (Niphad)",
+   "method": "ma7",
+   "lastDate": "2026-04-16",
+   "lastPrice": 2180,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 2117,
+    "mape": 3.73,
+    "mae": 93.9,
+    "naiveMape": 4.34,
+    "bandCoverage": 78.1
+   },
+   "points": [
+    {
+     "date": "2026-04-17",
+     "price": 2150,
+     "low": 2051,
+     "high": 2249
+    },
+    {
+     "date": "2026-04-18",
+     "price": 2150,
+     "low": 2051,
+     "high": 2249
+    },
+    {
+     "date": "2026-04-19",
+     "price": 2150,
+     "low": 2051,
+     "high": 2249
+    },
+    {
+     "date": "2026-04-20",
+     "price": 2150,
+     "low": 2040,
+     "high": 2255
+    },
+    {
+     "date": "2026-04-21",
+     "price": 2150,
+     "low": 2040,
+     "high": 2255
+    },
+    {
+     "date": "2026-04-22",
+     "price": 2150,
+     "low": 2040,
+     "high": 2255
+    },
+    {
+     "date": "2026-04-23",
+     "price": 2150,
+     "low": 2040,
+     "high": 2255
+    },
+    {
+     "date": "2026-04-24",
+     "price": 2150,
+     "low": 2024,
+     "high": 2263
+    },
+    {
+     "date": "2026-04-25",
+     "price": 2150,
+     "low": 2024,
+     "high": 2263
+    },
+    {
+     "date": "2026-04-26",
+     "price": 2150,
+     "low": 2024,
+     "high": 2263
+    },
+    {
+     "date": "2026-04-27",
+     "price": 2150,
+     "low": 2024,
+     "high": 2263
+    },
+    {
+     "date": "2026-04-28",
+     "price": 2150,
+     "low": 2024,
+     "high": 2263
+    },
+    {
+     "date": "2026-04-29",
+     "price": 2150,
+     "low": 2024,
+     "high": 2263
+    },
+    {
+     "date": "2026-04-30",
+     "price": 2150,
+     "low": 2024,
+     "high": 2263
+    }
+   ]
+  },
+  {
+   "crop": "Wheat",
+   "mandi": "Malegaon Mandi",
+   "market": "Malegaon",
+   "method": "model",
+   "lastDate": "2026-04-20",
+   "lastPrice": 2290,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 1023,
+    "mape": 3.78,
+    "mae": 93.5,
+    "naiveMape": 4.13,
+    "bandCoverage": 69.0
+   },
+   "points": [
+    {
+     "date": "2026-04-21",
+     "price": 2258,
+     "low": 2154,
+     "high": 2361
+    },
+    {
+     "date": "2026-04-22",
+     "price": 2258,
+     "low": 2154,
+     "high": 2361
+    },
+    {
+     "date": "2026-04-23",
+     "price": 2257,
+     "low": 2154,
+     "high": 2361
+    },
+    {
+     "date": "2026-04-24",
+     "price": 2257,
+     "low": 2142,
+     "high": 2368
+    },
+    {
+     "date": "2026-04-25",
+     "price": 2257,
+     "low": 2142,
+     "high": 2368
+    },
+    {
+     "date": "2026-04-26",
+     "price": 2257,
+     "low": 2142,
+     "high": 2368
+    },
+    {
+     "date": "2026-04-27",
+     "price": 2257,
+     "low": 2142,
+     "high": 2368
+    },
+    {
+     "date": "2026-04-28",
+     "price": 2256,
+     "low": 2124,
+     "high": 2375
+    },
+    {
+     "date": "2026-04-29",
+     "price": 2256,
+     "low": 2124,
+     "high": 2375
+    },
+    {
+     "date": "2026-04-30",
+     "price": 2256,
+     "low": 2124,
+     "high": 2375
+    },
+    {
+     "date": "2026-05-01",
+     "price": 2256,
+     "low": 2124,
+     "high": 2375
+    },
+    {
+     "date": "2026-05-02",
+     "price": 2256,
+     "low": 2124,
+     "high": 2375
+    },
+    {
+     "date": "2026-05-03",
+     "price": 2256,
+     "low": 2124,
+     "high": 2375
+    },
+    {
+     "date": "2026-05-04",
+     "price": 2256,
+     "low": 2124,
+     "high": 2375
+    }
+   ]
+  },
+  {
+   "crop": "Wheat",
+   "mandi": "Pune Market Yard",
+   "market": "Pune",
+   "method": "seasonal",
+   "lastDate": "2026-04-18",
+   "lastPrice": 4750,
+   "bandLevel": 0.8,
+   "backtest": {
+    "n": 723,
+    "mape": 1.22,
+    "mae": 57.5,
+    "naiveMape": 1.16,
+    "bandCoverage": 97.4
+   },
+   "points": [
+    {
+     "date": "2026-04-19",
+     "price": 4600,
+     "low": 4389,
+     "high": 4811
+    },
+    {
+     "date": "2026-04-20",
+     "price": 4700,
+     "low": 4484,
+     "high": 4916
+    },
+    {
+     "date": "2026-04-21",
+     "price": 4700,
+     "low": 4484,
+     "high": 4916
+    },
+    {
+     "date": "2026-04-22",
+     "price": 4750,
+     "low": 4506,
+     "high": 4983
+    },
+    {
+     "date": "2026-04-23",
+     "price": 4750,
+     "low": 4506,
+     "high": 4983
+    },
+    {
+     "date": "2026-04-24",
+     "price": 4700,
+     "low": 4459,
+     "high": 4930
+    },
+    {
+     "date": "2026-04-25",
+     "price": 4750,
+     "low": 4506,
+     "high": 4983
+    },
+    {
+     "date": "2026-04-26",
+     "price": 4600,
+     "low": 4331,
+     "high": 4842
+    },
+    {
+     "date": "2026-04-27",
+     "price": 4700,
+     "low": 4425,
+     "high": 4947
+    },
+    {
+     "date": "2026-04-28",
+     "price": 4700,
+     "low": 4425,
+     "high": 4947
+    },
+    {
+     "date": "2026-04-29",
+     "price": 4750,
+     "low": 4472,
+     "high": 5000
+    },
+    {
+     "date": "2026-04-30",
+     "price": 4750,
+     "low": 4472,
+     "high": 5000
+    },
+    {
+     "date": "2026-05-01",
+     "price": 4700,
+     "low": 4425,
+     "high": 4947
+    },
+    {
+     "date": "2026-05-02",
+     "price": 4750,
+     "low": 4472,
+     "high": 5000
+    }
+   ]
+  }
+ ]
+}

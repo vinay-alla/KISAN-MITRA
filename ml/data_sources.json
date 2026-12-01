@@ -1,0 +1,32 @@
+{
+  "dataset": "DHIVAKARNAIDUSUNKARI/mandi-india-daily-prices-2001-2026",
+  "revision": "62ad5b49bc00c60b6303ddf3d74ea0718addb59b",
+  "folder": "data/mandi_daily_by_year",
+  "retrieved": "2026-12-01",
+  "original": "data.gov.in - Variety-wise Daily Market Prices Data of Commodity (Agmarknet)",
+  "originalUrl": "https://www.data.gov.in/resource/variety-wise-daily-market-prices-data-commodity",
+  "licence": "Government Open Data License - India (as stated by the mirror)",
+  "note": "Third-party copy, not verified against the official source.",
+  "files": [
+    {
+      "name": "mandi_daily_2023.parquet",
+      "bytes": 49297458,
+      "sha256": "0b76d03b08f2d3b21bc38e2829a4a5a6c5c58e71cc4aeba4ea1d03b0dd88998f"
+    },
+    {
+      "name": "mandi_daily_2024.parquet",
+      "bytes": 69018866,
+      "sha256": "74430fe70839da147fc316563a48a68b477516ce770a1d5c2597d8d13b3e281c"
+    },
+    {
+      "name": "mandi_daily_2025.parquet",
+      "bytes": 71858358,
+      "sha256": "65a848dfc4be3f84a911e5375abfa5d67481cf547c6a9ae382932d9166bb5e93"
+    },
+    {
+      "name": "mandi_daily_2026.parquet",
+      "bytes": 6551916,
+      "sha256": "3f768db13bf083749611bc12d4766cf04ab4b307e30429f05794552ad6ea8fe2"
+    }
+  ]
+}

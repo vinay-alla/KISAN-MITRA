@@ -47,6 +47,13 @@ def norm(text) -> str:
     return ' '.join(w for w in words if w not in ('apmc', 'market', 'mandi'))
 
 
+def canonical_market(name) -> str:
+    """One spelling per market. The source renamed many markets late in 2025 ("Lasalgaon" became
+    "Lasalgaon APMC"), which would otherwise split each price history into two short ones."""
+    s = re.sub(r'(?i)\bapmc\b', ' ', str(name or ''))
+    return ' '.join(s.split()).strip(' -,')
+
+
 def crop_of(commodity: str):
     n = norm(commodity)
     for crop, names in CROPS.items():
@@ -167,7 +174,7 @@ def clean_rows(rows):
         if lo and hi and not lo * 0.99 <= modal <= hi * 1.01:
             report['modal_outside_min_max'] += 1
             continue
-        market = ' '.join(str(r.get('market') or '').split())
+        market = canonical_market(r.get('market'))
         if not market:
             report['no_market'] += 1
             continue

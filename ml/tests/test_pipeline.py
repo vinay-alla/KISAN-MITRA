@@ -64,6 +64,13 @@ class Parsing(unittest.TestCase):
         self.assertEqual(common.mandi_of('Amarawati'), 'Amravati Mandi')
         self.assertIsNone(common.mandi_of('Mumbai'))
 
+    def test_a_renamed_market_stays_one_series(self):
+        rows = list(fetch_data.records_to_rows([api_row('01/10/2025', 1000, market='Lasalgaon'), api_row('05/12/2025', 1100, market='Lasalgaon APMC'),
+                                                api_row('06/12/2025', 1100, market='Lasalgaon (Niphad) APMC')]))
+        records, _ = common.clean_rows(rows)
+        self.assertEqual(sorted({r['market'] for r in records}), ['Lasalgaon', 'Lasalgaon (Niphad)'])
+        self.assertEqual(common.canonical_market('  Pune  APMC '), 'Pune')
+
     def test_dates_and_prices(self):
         for text in ('05/03/2024', '05-03-2024', '2024-03-05', '05 Mar 2024', '05-Mar-24'):
             self.assertEqual(common.parse_date(text), date(2024, 3, 5), text)

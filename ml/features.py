@@ -6,6 +6,7 @@ are never filled in.
 """
 import bisect
 import math
+from array import array
 from collections import defaultdict
 
 HORIZON = 14
@@ -84,6 +85,22 @@ def baselines(s: Series, i: int, h: int):
 BASELINES = ('naive', 'seasonal', 'ma7')
 
 
+class Sample:
+    """One (origin, horizon) example. Slots and a 4-byte feature array keep millions of them in memory;
+    item access (s['actual']) matches the plain dictionaries used for forecasting."""
+    __slots__ = ('crop', 'market', 'origin', 'target', 'h', 'price', 'actual', 'x', 'y', 'naive', 'seasonal', 'ma7')
+
+    def __init__(self, **values):
+        for name, value in values.items():
+            setattr(self, name, value)
+
+    def __getitem__(self, name):
+        return getattr(self, name)
+
+    def get(self, name, default=None):
+        return getattr(self, name, default)
+
+
 def samples(series_list, horizon=HORIZON):
     """Every (origin, horizon) pair whose target was actually observed."""
     for s in series_list:
@@ -95,5 +112,5 @@ def samples(series_list, horizon=HORIZON):
                 actual = price_on.get(t + h)
                 if actual is None:
                     continue
-                yield {'crop': s.crop, 'market': s.market, 'origin': t, 'target': t + h, 'h': h, 'price': s.prices[i], 'actual': actual,
-                       'x': features(s, i, h), 'y': math.log(actual / s.prices[i]), **baselines(s, i, h)}
+                yield Sample(crop=s.crop, market=s.market, origin=t, target=t + h, h=h, price=s.prices[i], actual=actual,
+                             x=array('f', features(s, i, h)), y=math.log(actual / s.prices[i]), **baselines(s, i, h))
