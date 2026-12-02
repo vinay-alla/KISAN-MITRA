@@ -69,7 +69,7 @@ export function renderCropSuggestions() {
       </div>
     </div>
     <div class="px-4 md:px-6 mt-4 space-y-3" id="csug-list">
-      ${suggestions.length ? suggestions.map(suggestionCard).join('') : `<p class="text-center text-muted-foreground py-8">No suggestions available for this season yet.</p>`}
+      ${suggestions.length ? suggestions.map(suggestionCard).join('') : `<p class="text-center text-muted-foreground py-8">${t('No suggestions available for this season yet.')}</p>`}
     </div>
   `);
 

@@ -145,7 +145,7 @@ export function agentExtrasHtml(msg) {
     ${draft ? `
       <div class="mt-2 rounded-xl border border-primary/40 bg-card p-2.5">
         <div class="text-[11px] font-bold text-muted-foreground">${t('Draft lot — not created yet')}</div>
-        <div class="font-bold text-sm">${esc(draft.crop)} · ${esc(draft.quantity)} qtl · ${esc(draft.grade)}</div>
+        <div class="font-bold text-sm">${esc(t(draft.crop))} · ${esc(draft.quantity)} qtl · ${esc(t(draft.grade))}</div>
         <button type="button" data-draft="${esc(JSON.stringify({ crop: draft.crop, quantity: draft.quantity, grade: draft.grade }))}" class="mt-2 w-full bg-primary text-primary-foreground text-xs font-bold py-2 rounded-lg hover:opacity-90 transition">${t('Review and create')}</button>
       </div>` : ''}
     ${sources.length ? `<div class="mt-2 text-[10px] text-muted-foreground">${t('Sources')}: ${sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" class="underline">${esc(s.title || s.url)}</a>`).join(' · ')}</div>` : ''}`;
@@ -158,12 +158,12 @@ export function renderAssistant() {
     <div class="px-4 md:px-6 pt-4 pb-2 flex items-center gap-3">
       <div class="w-11 h-11 rounded-full bg-primary text-primary-foreground flex items-center justify-center">${icon('leaf', 'w-6 h-6')}</div>
       <div class="flex-1 min-w-0">
-        <h1 class="font-extrabold text-lg">Kisan Mitra AI</h1>
+        <h1 class="font-extrabold text-lg">${t('Kisan Mitra AI')}</h1>
         <div class="text-xs text-primary font-semibold flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>${t('Online · Voice-first, local languages')}</div>
       </div>
-      <button id="voice-mute-toggle" role="switch" aria-label="Spoken replies" class="w-10 h-10 rounded-full border border-border flex items-center justify-center hover:bg-muted transition shrink-0" title="Toggle spoken replies"></button>
+      <button id="voice-mute-toggle" role="switch" aria-label="${esc(t('Spoken replies'))}" class="w-10 h-10 rounded-full border border-border flex items-center justify-center hover:bg-muted transition shrink-0" title="${esc(t('Toggle spoken replies'))}"></button>
     </div>
-    <div id="chat-log" role="log" aria-live="polite" aria-label="Conversation" class="px-4 md:px-6 py-3 space-y-3 min-h-[40vh]"></div>
+    <div id="chat-log" role="log" aria-live="polite" aria-label="${esc(t('Conversation'))}" class="px-4 md:px-6 py-3 space-y-3 min-h-[40vh]"></div>
     <div class="px-4 md:px-6" id="suggestions-wrap">
       <p class="text-xs font-bold text-muted-foreground mb-2">${t('Suggested questions:')}</p>
       <div class="flex flex-col gap-2 mb-3" id="suggestions">

@@ -28,10 +28,10 @@ export function renderLots() {
         ${cropBadge(lot.crop, 'w-12 h-12', 'w-6 h-6', lot.userPhoto)}
         <div class="flex-1 min-w-0">
           <div class="flex items-center justify-between gap-2">
-            <span class="font-bold">${lot.crop}</span>
-            <span class="text-[10px] font-bold px-2 py-1 rounded-full ${statusTone(status)}">${status}</span>
+            <span class="font-bold">${esc(t(lot.crop))}</span>
+            <span class="text-[10px] font-bold px-2 py-1 rounded-full ${statusTone(status)}">${esc(t(status))}</span>
           </div>
-          <div class="text-xs text-muted-foreground">${lot.quantity} ${lot.unit} · ${lot.grade}</div>
+          <div class="text-xs text-muted-foreground">${lot.quantity} ${lot.unit} · ${esc(t(lot.grade))}</div>
           <div class="text-xs text-muted-foreground">${lot.id} · Harvest ${esc(lot.harvestDate)}</div>
         </div>
         ${icon('chevronRight', 'w-4 h-4 text-muted-foreground shrink-0')}
@@ -64,30 +64,30 @@ export function renderLots() {
       openModal(`
         <div class="p-5">
           <h3 class="font-extrabold text-lg mb-3">${t('Create New Lot')}</h3>
-          <label class="text-xs font-bold text-muted-foreground">Crop</label>
+          <label class="text-xs font-bold text-muted-foreground">${t('Crop')}</label>
           <select id="nl-crop" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3">
             ${D.COMMODITIES.map((c) => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('')}
           </select>
-          <label class="text-xs font-bold text-muted-foreground">Quantity (Quintals)</label>
+          <label class="text-xs font-bold text-muted-foreground">${t('Quantity (Quintals)')}</label>
           <input id="nl-qty" type="number" value="10" min="1" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />
-          <label class="text-xs font-bold text-muted-foreground">Grade</label>
+          <label class="text-xs font-bold text-muted-foreground">${t('Grade')}</label>
           <select id="nl-grade" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3">
-            <option>Premium Quality</option><option>Grade A</option><option>Grade B</option>
+            <option>${t('Premium Quality')}</option><option>${t('Grade A')}</option><option>${t('Grade B')}</option>
           </select>
-          <label class="text-xs font-bold text-muted-foreground">Harvest Date</label>
+          <label class="text-xs font-bold text-muted-foreground">${t('Harvest Date')}</label>
           <input id="nl-date" type="date" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />
-          <label class="text-xs font-bold text-muted-foreground">Location</label>
+          <label class="text-xs font-bold text-muted-foreground">${t('Location')}</label>
           <input id="nl-location" value="${esc(currentFarmer().location)}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />
-          <label class="text-xs font-bold text-muted-foreground">Photo (optional)</label>
+          <label class="text-xs font-bold text-muted-foreground">${t('Photo (optional)')}</label>
           <div class="mt-1 mb-4">
-            <button type="button" id="nl-photo-btn" class="w-full flex items-center justify-center gap-1.5 border border-dashed border-border rounded-xl py-3 text-sm font-bold text-muted-foreground hover:border-primary hover:text-primary transition">${icon('camera', 'w-4 h-4')}Add a photo of the produce</button>
+            <button type="button" id="nl-photo-btn" class="w-full flex items-center justify-center gap-1.5 border border-dashed border-border rounded-xl py-3 text-sm font-bold text-muted-foreground hover:border-primary hover:text-primary transition">${icon('camera', 'w-4 h-4')}${t('Add a photo of the produce')}</button>
             <input type="file" accept="image/*" id="nl-photo-input" class="hidden" />
             <img id="nl-photo-preview" class="hidden w-full max-h-32 object-cover rounded-xl mt-2" />
           </div>
           <p class="text-xs text-destructive font-semibold min-h-[1rem] mb-2" data-form-error role="alert"></p>
           <div class="flex gap-2">
-            <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">Cancel</button>
-            <button id="create-lot-submit" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">Create Lot</button>
+            <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Cancel')}</button>
+            <button id="create-lot-submit" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Create Lot')}</button>
           </div>
         </div>`, {
         onMount: (m) => {

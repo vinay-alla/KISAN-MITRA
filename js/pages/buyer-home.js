@@ -18,12 +18,12 @@ export function renderBuyerHome() {
     <div class="relative z-10 px-4 md:px-6 pt-6 flex items-start justify-between">
       <div>
         <h1 class="font-display text-2xl font-extrabold text-white drop-shadow-md">${greet(buyer.name)}</h1>
-        <button id="locate-home-btn" class="inline-flex items-center gap-1.5 text-white/90 text-sm font-semibold mt-0.5 drop-shadow">${icon('pin', 'w-4 h-4')}<span id="locate-home-label">${esc(buyer.location)}</span> <span class="text-[10px] underline underline-offset-2 opacity-90">(update)</span></button>
+        <button id="locate-home-btn" class="inline-flex items-center gap-1.5 text-white/90 text-sm font-semibold mt-0.5 drop-shadow">${icon('pin', 'w-4 h-4')}<span id="locate-home-label">${esc(buyer.location)}</span> <span class="text-[10px] underline underline-offset-2 opacity-90">${t('(update)')}</span></button>
         <div class="text-xs text-white/80 font-semibold mt-0.5 drop-shadow">${esc(buyer.company)}</div>
       </div>
       <div class="text-right bg-white/85 backdrop-blur rounded-xl px-2.5 py-1.5 shadow-soft shrink-0">
         <div class="text-xl font-extrabold text-primary">${buyer.weather}°C</div>
-        <div class="text-[10px] text-muted-foreground font-semibold">Live</div>
+        <div class="text-[10px] text-muted-foreground font-semibold">${t('Live')}</div>
       </div>
     </div>
 
@@ -54,11 +54,11 @@ export function renderBuyerHome() {
           ${cropBadge(l.crop)}
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-bold">${l.crop}</span>
+              <span class="font-bold">${esc(t(l.crop))}</span>
               ${l.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t('Verified')}</span>` : ''}
             </div>
             <div class="text-xs text-muted-foreground">${esc(l.farmer)}${l.fpo ? ` · ${esc(l.fpo)}` : ''}</div>
-            <div class="text-xs text-muted-foreground">${l.quantity} ${l.unit} · ${l.grade} · ${l.distance}</div>
+            <div class="text-xs text-muted-foreground">${l.quantity} ${l.unit} · ${esc(t(l.grade))} · ${l.distance}</div>
           </div>
           <div class="text-right shrink-0">
             <div class="font-extrabold text-primary">${inr(l.askingPrice)}</div>

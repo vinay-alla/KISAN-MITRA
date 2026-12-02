@@ -3,12 +3,12 @@
 import { api } from '../api.js';
 import { hashPassword, verifyPassword } from '../crypto.js';
 import * as D from '../data.js';
-import { t } from '../i18n.js';
+import { t, tf } from '../i18n.js';
 import { icon, kisanMitraMark } from '../icons.js';
 import { remoteLogin, remoteRegister } from '../remote.js';
 import { store } from '../store.js';
 import { toast } from '../ui.js';
-import { isValidIndianMobile } from '../util.js';
+import { esc, isValidIndianMobile } from '../util.js';
 import { navigateTo, wireLocateButton } from './shared.js';
 
 /* ---------------- LOGIN ---------------- */
@@ -19,7 +19,7 @@ export function renderLogin() {
     <div class="min-h-screen flex flex-col page-enter relative">
       <div class="relative z-10 flex flex-col items-center px-4 pt-10 pb-6 shrink-0">
         <div class="w-16 h-16 rounded-2xl bg-white/95 backdrop-blur flex items-center justify-center shadow-soft mb-2">${kisanMitraMark('w-12 h-12')}</div>
-        <h1 class="font-display text-3xl font-extrabold text-white drop-shadow-md">Kisan Mitra</h1>
+        <h1 class="font-display text-3xl font-extrabold text-white drop-shadow-md">${t('Kisan Mitra')}</h1>
         <p class="text-white/90 text-xs font-semibold text-center mt-1 max-w-[280px] drop-shadow">${t('Market intelligence &amp; buyer matching for better price realisation')}</p>
       </div>
 
@@ -88,7 +88,7 @@ export function renderLogin() {
             <label class="text-xs font-bold text-muted-foreground">${t(role === 'farmer' ? 'Village / District' : 'Location')}</label>
             <button type="button" id="locate-btn" class="text-[11px] font-bold text-primary inline-flex items-center gap-1">${icon('pin', 'w-3 h-3')}${t('Use my current location')}</button>
           </div>
-          <input id="lf-location" placeholder="e.g. Nashik, Maharashtra" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" />
+          <input id="lf-location" placeholder="${esc(t('e.g. Nashik, Maharashtra'))}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" />
         </div>`;
 
       if (mode === 'login') {
@@ -100,9 +100,9 @@ export function renderLogin() {
       const namePlaceholder = role === 'farmer' ? 'e.g. Ramesh Patil' : role === 'fpo_operator' ? 'e.g. Vikram Kulkarni' : 'e.g. Anjali Shah';
       const phonePlaceholder = role === 'farmer' ? '+91 98765 43210' : role === 'fpo_operator' ? '+91 99887 66554' : '+91 91234 56789';
       const companyField = role === 'buyer'
-        ? `<div><label class="text-xs font-bold text-muted-foreground">${t('Company / Firm')}</label><input id="lf-company" placeholder="e.g. AgroFresh Exports Pvt Ltd" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" /></div>`
+        ? `<div><label class="text-xs font-bold text-muted-foreground">${t('Company / Firm')}</label><input id="lf-company" placeholder="${esc(t('e.g. AgroFresh Exports Pvt Ltd'))}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" /></div>`
         : role === 'fpo_operator'
-        ? `<div><label class="text-xs font-bold text-muted-foreground">${t('FPO Name')}</label><input id="lf-fpo" placeholder="e.g. Nashik Valley Farmers FPO" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" /></div>`
+        ? `<div><label class="text-xs font-bold text-muted-foreground">${t('FPO Name')}</label><input id="lf-fpo" placeholder="${esc(t('e.g. Nashik Valley Farmers FPO'))}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" /></div>`
         : '';
       return `
         <div><label class="text-xs font-bold text-muted-foreground">${t('Full Name')}</label><input id="lf-name" placeholder="${namePlaceholder}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" /></div>
@@ -159,7 +159,7 @@ export function renderLogin() {
       try {
         const user = await action();
         setBusy(false);
-        toast(`Welcome, ${user.name}!`, { tone: 'success', icon: 'checkCircle' });
+        toast(tf('Welcome, {name}!', { name: user.name }), { tone: 'success', icon: 'checkCircle' });
         navigateTo('#/', true);
       } catch (e) {
         setBusy(false);
@@ -182,7 +182,7 @@ export function renderLogin() {
       // Credentials must never end up in the session object.
       const { password, passwordHash, ...session } = user;
       store.login(session);
-      toast(`Welcome, ${session.name}!`, { tone: 'success', icon: 'checkCircle' });
+      toast(tf('Welcome, {name}!', { name: session.name }), { tone: 'success', icon: 'checkCircle' });
       navigateTo('#/', true);
     }
 

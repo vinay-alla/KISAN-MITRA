@@ -1,7 +1,7 @@
 // @ts-check
 // The grievances page.
 import { api } from '../api.js';
-import { t } from '../i18n.js';
+import { t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { GRIEVANCE_STATUSES, nextGrievanceStatus } from '../logic.js';
 import { isRemote } from '../remote.js';
@@ -87,7 +87,7 @@ export function renderGrievances() {
         const next = g && nextGrievanceStatus(g.status);
         if (!next) return;
         store.updateGrievance(g.id, { status: next, history: [...(g.history || []), { status: next, at: new Date().toISOString() }] });
-        toast(`${g.id}: ${next}`, { tone: 'success', icon: 'shield' });
+        toast(`${g.id}: ${t(next)}`, { tone: 'success', icon: 'shield' });
         render();
       }));
     }

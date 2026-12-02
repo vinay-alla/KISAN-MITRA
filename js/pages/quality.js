@@ -2,7 +2,7 @@
 // The quality page.
 import { api } from '../api.js';
 import * as D from '../data.js';
-import { t } from '../i18n.js';
+import { t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { QUALITY_FACTORS, gradeQualityFactors, overallGradeFrom } from '../logic.js';
 import { isRemote } from '../remote.js';
@@ -58,7 +58,7 @@ export function renderQualityCheck() {
           <img src="${dataUrl}" class="w-full max-h-64 object-cover rounded-xl mb-4" />
           <div class="flex items-center gap-2 text-primary font-semibold text-sm">
             <span class="spinner inline-block w-4 h-4 border-2 border-primary border-t-transparent rounded-full"></span>
-            Grading produce quality...
+            ${t('Grading produce quality...')}
           </div>
         </div>`;
       // Real vision grading when the server has AI enabled; otherwise the labelled demo simulation.
@@ -81,7 +81,7 @@ export function renderQualityCheck() {
             resultArea.innerHTML = `<div class="card p-4"><img src="${dataUrl}" class="w-full max-h-64 object-cover rounded-xl mb-4" /><p class="text-sm font-semibold text-destructive" role="alert">${esc(e.message)}</p></div>`;
             return;
           }
-          toast(`${e.message || 'AI grading failed'} Showing the demo estimate instead.`, { tone: 'error', icon: 'alert' });
+          toast(tf('{message} Showing the demo estimate instead.', { message: e.message || t('AI grading failed') }), { tone: 'error', icon: 'alert' });
         }
       }
       if (!factors) {
@@ -108,7 +108,7 @@ export function renderQualityCheck() {
               ${factors.map(qualityFactorRowHtml).join('')}
             </div>
             <p class="text-xs text-muted-foreground mt-4 mb-3">${t('This grade qualifies your lot for premium buyers. Attach this result when creating a new lot to speed up buyer matching.')}</p>
-            <a href="#/lots" class="w-full inline-flex items-center justify-center border border-primary text-primary font-bold py-2.5 rounded-xl hover:bg-primary-light transition">Create Lot with This Grade</a>
+            <a href="#/lots" class="w-full inline-flex items-center justify-center border border-primary text-primary font-bold py-2.5 rounded-xl hover:bg-primary-light transition">${t('Create Lot with This Grade')}</a>
           </div>`;
         toast('Grading complete', { tone: 'success', icon: 'checkCircle' });
       }

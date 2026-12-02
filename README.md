@@ -36,7 +36,7 @@ Built for Smart India Hackathon 2026, **Problem Statement 26132** (*strengthenin
 | Mandi price cards and 7-day chart | **Sample data**, labelled; live prices only with a data.gov.in key |
 | Buyers, KYC records, transport and storage providers, FPO members | **Sample data** |
 | Farmer-reported prices, "Is this price fair?" and ratings | **Real** with the backend, but only as good as the number of users reporting: a comparison needs reports from 3 farmers. Nothing is shown from invented data |
-| MSP figures (wheat, soybean, cotton) | **Hand-entered** from government announcements with a source link; verify before relying on them. None shown for onion or tomato (no MSP) |
+| MSP figures (wheat, soybean, cotton) | **Hand-entered** and checked against the linked PIB press releases on 2 December 2026; they must be updated by hand each season. None shown for onion or tomato (no MSP) |
 | Payments, OTP, password reset | **Not built** |
 
 ## ✨ What it does
@@ -111,11 +111,11 @@ More: [login](docs/screenshots/login.jpg) · [quality grading](docs/screenshots/
 
 | Suite | Tests |
 |---|---:|
-| Front end (`node --test`) | 173 |
+| Front end (`node --test`) | 178 |
 | API (`unittest`) | 104 |
 | ML pipeline (`unittest`) | 24 |
 | Browser end-to-end (Playwright) | 6 |
-| **Total** | **307** |
+| **Total** | **312** |
 
 Interface languages: 3 (English, हिंदी, मराठी).
 
@@ -225,7 +225,7 @@ CI runs all of these (except the long simulation) and builds the Docker image.
 - The forecasting model does not beat simple baselines overall, and the committed data is out of date; price data after October 2025 is thin in the source copy.
 - The assistant and photo grading have not been evaluated against the live API or labelled photos.
 - Single server with SQLite and in-process events: one instance only. No TLS of its own (use a proxy), OTP, password reset or payments.
-- Parts of the interface are not yet translated into Hindi and Marathi.
+- Hindi and Marathi cover the fixed interface text (tests enforce that no English label sits in a page template untranslated). Still English: the sell/hold advice sentences generated in `js/logic.js`, sample-data names and descriptions, and text written by other users (buyer names, notes). The Hindi/Marathi wording was written by me and has not been reviewed by a native speaker.
 - Without a backend, data stays in the browser and can be edited by whoever uses it. The demand board, ratings, farmer-reported prices and the offline outbox need the backend.
 - Ratings and the fair-price check start empty: they become useful only once enough real users take part. Reputation is shown as "new" until 3 ratings.
 - Payment is confirmed by the farmer's tap; the app does not move money.

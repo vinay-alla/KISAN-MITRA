@@ -26,7 +26,7 @@ export function farmerDemandHtml(d) {
   return card(`
     <div class="flex items-start justify-between gap-2">
       <div>
-        <div class="font-bold">${esc(d.crop)} · ${esc(d.quantity)} qtl${d.grade && d.grade !== 'Any' ? ` · ${esc(d.grade)}` : ''}</div>
+        <div class="font-bold">${esc(d.crop)} · ${esc(d.quantity)} qtl${d.grade && d.grade !== 'Any' ? ` · ${esc(t(d.grade))}` : ''}</div>
         <div class="text-xs text-muted-foreground mt-0.5">${esc(d.buyer)} ${reputationChipHtml(d.buyerReputation)}</div>
       </div>
       <div class="text-right shrink-0"><div class="text-[10px] text-muted-foreground font-semibold">${t('Will pay up to')}</div><div class="font-extrabold text-primary">${inr(d.price)}<span class="text-xs font-semibold text-muted-foreground">/qtl</span></div></div>
@@ -41,7 +41,7 @@ export function buyerDemandHtml(d) {
   return card(`
     <div class="flex items-start justify-between gap-2">
       <div>
-        <div class="font-bold">${esc(d.crop)} · ${esc(d.quantity)} qtl${d.grade && d.grade !== 'Any' ? ` · ${esc(d.grade)}` : ''}</div>
+        <div class="font-bold">${esc(d.crop)} · ${esc(d.quantity)} qtl${d.grade && d.grade !== 'Any' ? ` · ${esc(t(d.grade))}` : ''}</div>
         <div class="text-xs text-muted-foreground mt-0.5">${esc(tf('up to {price} per quintal', { price: inr(d.price) }))}${dateText(d.neededBy) ? ` · ${esc(t('needed by'))} ${esc(dateText(d.neededBy))}` : ''}</div>
       </div>
       <button data-close-demand="${esc(d.id)}" class="text-xs font-bold border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted transition shrink-0">${t('Close')}</button>
@@ -88,9 +88,9 @@ export function renderDemands() {
       openModal(`
         <form class="p-5" id="supply-form">
           <h3 class="font-extrabold text-lg mb-1">${t('Offer a lot for this demand')}</h3>
-          <p class="text-xs text-muted-foreground mb-3">${esc(d.buyer)} · ${esc(d.crop)} ${esc(d.quantity)} qtl · ${t('up to')} ${inr(d.price)}/qtl. ${t('The buyer is told about your lot and can bid on it. Nothing is sold until you accept a bid.')}</p>
+          <p class="text-xs text-muted-foreground mb-3">${esc(d.buyer)} · ${esc(t(d.crop))} ${esc(d.quantity)} qtl · ${t('up to')} ${inr(d.price)}/qtl. ${t('The buyer is told about your lot and can bid on it. Nothing is sold until you accept a bid.')}</p>
           <label for="sd-lot" class="text-xs font-bold text-muted-foreground">${t('Your lot')}</label>
-          <select id="sd-lot" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-2">${lots.map((l) => `<option value="${esc(l.id)}">${esc(l.id)} · ${esc(l.quantity)} ${esc(l.unit)} · ${esc(l.grade)}</option>`).join('')}</select>
+          <select id="sd-lot" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-2">${lots.map((l) => `<option value="${esc(l.id)}">${esc(l.id)} · ${esc(l.quantity)} ${esc(l.unit)} · ${esc(t(l.grade))}</option>`).join('')}</select>
           <p id="sd-error" class="text-xs text-destructive font-semibold min-h-[1rem] mb-2" role="alert"></p>
           <div class="flex gap-2"><button type="button" data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Cancel')}</button>
           <button type="submit" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Send')}</button></div>

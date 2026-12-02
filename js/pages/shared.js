@@ -138,9 +138,9 @@ export function sparkline(trend, days) {
 }
 
 export function trendBadge(dir) {
-  if (dir === 'rising' || dir === 'up') return `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-full bg-primary/10 text-primary">${icon('trending', 'w-3.5 h-3.5')}Rising</span>`;
-  if (dir === 'falling' || dir === 'down') return `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-full bg-destructive/10 text-destructive">${icon('trending', 'w-3.5 h-3.5 rotate-90')}Falling</span>`;
-  return `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-full bg-muted text-muted-foreground">Stable</span>`;
+  if (dir === 'rising' || dir === 'up') return `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-full bg-primary/10 text-primary">${icon('trending', 'w-3.5 h-3.5')}${t('Rising')}</span>`;
+  if (dir === 'falling' || dir === 'down') return `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-full bg-destructive/10 text-destructive">${icon('trending', 'w-3.5 h-3.5 rotate-90')}${t('Falling')}</span>`;
+  return `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-full bg-muted text-muted-foreground">${t('Stable')}</span>`;
 }
 
 export function findLot(id) {
@@ -178,7 +178,7 @@ export function speakOrToast(input) {
     rec.onresult = (e) => {
       const text = e.results[0][0].transcript;
       input.value = text;
-      toast(`Heard: "${text}"`, { tone: 'success', icon: 'mic' });
+      toast(tf('Heard: "{text}"', { text }), { tone: 'success', icon: 'mic' });
     };
     rec.onerror = () => toast('Could not hear you clearly. Try again.', { tone: 'error', icon: 'mic' });
     rec.start();
@@ -333,7 +333,7 @@ export function wireLocateButton(btn, onResolved) {
     btn.innerHTML = `<span class="spinner inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full"></span> Locating…`;
     try {
       const result = await getLiveLocation();
-      toast(`Location set to ${result.location}`, { tone: 'success', icon: 'pin' });
+      toast(tf('Location set to {place}', { place: result.location }), { tone: 'success', icon: 'pin' });
       onResolved(result);
     } catch (e) {
       toast(e.message || 'Could not access your location.', { tone: 'error', icon: 'pin' });
@@ -389,26 +389,26 @@ export function receiptModalHtml(o, farmer) {
           <h3 class="font-extrabold text-lg">${t('Payment Receipt')}</h3>
           <p class="text-xs text-muted-foreground">Kisan Mitra · Receipt #${o.id}-RCPT</p>
         </div>
-        <span class="ml-auto text-[10px] font-bold px-2 py-1 rounded-full bg-primary/10 text-primary shrink-0">PAID</span>
+        <span class="ml-auto text-[10px] font-bold px-2 py-1 rounded-full bg-primary/10 text-primary shrink-0">${t('PAID')}</span>
       </div>
       <div class="border-t border-border my-3"></div>
       <div class="space-y-1.5 text-sm">
-        <div class="flex justify-between"><span class="text-muted-foreground">Order ID</span><span class="font-semibold">${o.id}</span></div>
-        <div class="flex justify-between"><span class="text-muted-foreground">Lot</span><span class="font-semibold">${o.lotId}</span></div>
-        <div class="flex justify-between"><span class="text-muted-foreground">Crop</span><span class="font-semibold">${o.crop} · ${o.quantity} ${o.unit}</span></div>
-        <div class="flex justify-between"><span class="text-muted-foreground">Buyer</span><span class="font-semibold">${esc(o.buyer)}</span></div>
-        <div class="flex justify-between"><span class="text-muted-foreground">Farmer</span><span class="font-semibold">${esc(farmer.fullName)}</span></div>
-        <div class="flex justify-between"><span class="text-muted-foreground">Rate</span><span class="font-semibold">${inr(o.rate)}/qtl</span></div>
-        <div class="flex justify-between"><span class="text-muted-foreground">Order Date</span><span class="font-semibold">${o.date}</span></div>
+        <div class="flex justify-between"><span class="text-muted-foreground">${t('Order ID')}</span><span class="font-semibold">${o.id}</span></div>
+        <div class="flex justify-between"><span class="text-muted-foreground">${t('Lot')}</span><span class="font-semibold">${o.lotId}</span></div>
+        <div class="flex justify-between"><span class="text-muted-foreground">${t('Crop')}</span><span class="font-semibold">${esc(t(o.crop))} · ${o.quantity} ${o.unit}</span></div>
+        <div class="flex justify-between"><span class="text-muted-foreground">${t('Buyer')}</span><span class="font-semibold">${esc(o.buyer)}</span></div>
+        <div class="flex justify-between"><span class="text-muted-foreground">${t('Farmer')}</span><span class="font-semibold">${esc(farmer.fullName)}</span></div>
+        <div class="flex justify-between"><span class="text-muted-foreground">${t('Rate')}</span><span class="font-semibold">${inr(o.rate)}/qtl</span></div>
+        <div class="flex justify-between"><span class="text-muted-foreground">${t('Order Date')}</span><span class="font-semibold">${o.date}</span></div>
       </div>
       <div class="border-t border-dashed border-border my-3"></div>
       <div class="flex justify-between items-baseline">
-        <span class="font-bold">Total Paid</span>
+        <span class="font-bold">${t('Total Paid')}</span>
         <span class="text-2xl font-extrabold text-primary">${inr(o.amount)}</span>
       </div>
       <p class="text-[10px] text-muted-foreground mt-3">Generated ${new Date().toLocaleString('en-IN')} · Digitally generated receipt from Kisan Mitra.</p>
       <div class="flex gap-2 mt-4">
-        <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">Close</button>
+        <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Close')}</button>
         <button id="print-receipt" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold flex items-center justify-center gap-1.5">${icon('receipt', 'w-4 h-4')}Print / Save PDF</button>
       </div>
     </div>`;
@@ -429,16 +429,16 @@ export function openPrintableReceipt(o, farmer) {
       .paid{display:inline-block;background:#dcfce7;color:#166b2b;font-weight:700;padding:2px 10px;border-radius:999px;font-size:12px;margin-left:8px}
       .footer{font-size:11px;color:#888;margin-top:28px}
     </style></head><body>
-    <h1>Kisan Mitra — Payment Receipt</h1>
-    <p>Receipt #${o.id}-RCPT<span class="paid">PAID</span></p>
-    <div class="row"><span>Order ID</span><b>${o.id}</b></div>
-    <div class="row"><span>Lot</span><b>${o.lotId}</b></div>
-    <div class="row"><span>Crop</span><b>${o.crop} · ${o.quantity} ${o.unit}</b></div>
-    <div class="row"><span>Buyer</span><b>${esc(o.buyer)}</b></div>
-    <div class="row"><span>Farmer</span><b>${esc(farmer.fullName)}</b></div>
-    <div class="row"><span>Rate</span><b>${inr(o.rate)}/qtl</b></div>
-    <div class="row"><span>Order Date</span><b>${o.date}</b></div>
-    <div class="total"><span>Total Paid</span><span>${inr(o.amount)}</span></div>
+    <h1>${t('Kisan Mitra — Payment Receipt')}</h1>
+    <p>Receipt #${o.id}-RCPT<span class="paid">${t('PAID')}</span></p>
+    <div class="row"><span>${t('Order ID')}</span><b>${o.id}</b></div>
+    <div class="row"><span>${t('Lot')}</span><b>${o.lotId}</b></div>
+    <div class="row"><span>${t('Crop')}</span><b>${esc(t(o.crop))} · ${o.quantity} ${o.unit}</b></div>
+    <div class="row"><span>${t('Buyer')}</span><b>${esc(o.buyer)}</b></div>
+    <div class="row"><span>${t('Farmer')}</span><b>${esc(farmer.fullName)}</b></div>
+    <div class="row"><span>${t('Rate')}</span><b>${inr(o.rate)}/qtl</b></div>
+    <div class="row"><span>${t('Order Date')}</span><b>${o.date}</b></div>
+    <div class="total"><span>${t('Total Paid')}</span><span>${inr(o.amount)}</span></div>
     <p class="footer">Generated ${new Date().toLocaleString('en-IN')} · Digitally generated receipt from Kisan Mitra.</p>
     </body></html>`);
   win.document.close();
@@ -485,11 +485,11 @@ function buyerVerificationHtml(b) {
     <div class="p-5">
       <div class="flex items-center gap-2 flex-wrap mb-1">
         <h3 class="font-extrabold text-lg">${esc(b.name)}</h3>
-        ${b.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}Verified Buyer</span>` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">Unverified Buyer</span>`}
+        ${b.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t('Verified Buyer')}</span>` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">${t('Unverified Buyer')}</span>`}
       </div>
       <p class="text-xs text-muted-foreground mb-3">${b.type} · ${t('Verify the full offer, not just the quoted price')}</p>
 
-      <h4 class="text-xs font-extrabold text-muted-foreground uppercase tracking-wide mb-1">Business &amp; KYC</h4>
+      <h4 class="text-xs font-extrabold text-muted-foreground uppercase tracking-wide mb-1">${t('Business &amp; KYC')}</h4>
       <div class="card p-3 mb-3">
         ${verifyRow('Business KYC', k.businessKyc)}
         ${verifyRow('GSTIN Verification', k.gstin, k.gstinNumber)}
@@ -500,26 +500,26 @@ function buyerVerificationHtml(b) {
         ${verifyRow('Buyer Capacity Verification', k.capacity, k.capacityNote)}
       </div>
 
-      <h4 class="text-xs font-extrabold text-muted-foreground uppercase tracking-wide mb-1">Track Record</h4>
+      <h4 class="text-xs font-extrabold text-muted-foreground uppercase tracking-wide mb-1">${t('Track Record')}</h4>
       <div class="card p-3 mb-4 space-y-3">
         <div class="flex items-center justify-between text-sm">
-          <span class="text-muted-foreground">Historical Transaction Record</span>
+          <span class="text-muted-foreground">${t('Historical Transaction Record')}</span>
           <span class="font-bold">${k.transactions ?? 0} orders · ${k.transactionVolume || '—'}</span>
         </div>
         <div>
-          <div class="flex items-center justify-between text-sm"><span class="text-muted-foreground">Payment-Performance Score</span><span class="font-bold">${k.paymentScore ?? '—'}/100</span></div>
+          <div class="flex items-center justify-between text-sm"><span class="text-muted-foreground">${t('Payment-Performance Score')}</span><span class="font-bold">${k.paymentScore ?? '—'}/100</span></div>
           ${scoreBar(k.paymentScore || 0)}
         </div>
         <div>
-          <div class="flex items-center justify-between text-sm"><span class="text-muted-foreground">Order-Fulfilment Rate</span><span class="font-bold">${k.fulfilmentRate ?? '—'}%</span></div>
+          <div class="flex items-center justify-between text-sm"><span class="text-muted-foreground">${t('Order-Fulfilment Rate')}</span><span class="font-bold">${k.fulfilmentRate ?? '—'}%</span></div>
           ${scoreBar(k.fulfilmentRate || 0)}
         </div>
         <div class="flex items-center justify-between text-sm">
-          <span class="text-muted-foreground">Dispute History</span>
+          <span class="text-muted-foreground">${t('Dispute History')}</span>
           <span class="font-bold ${k.disputes ? 'text-accent-foreground' : 'text-primary'}">${k.disputes ? `${k.disputes} raised · ${k.disputesResolved ?? 0} resolved` : 'None on record'}</span>
         </div>
       </div>
-      <button data-close class="w-full border border-border rounded-xl py-2.5 font-semibold">Close</button>
+      <button data-close class="w-full border border-border rounded-xl py-2.5 font-semibold">${t('Close')}</button>
     </div>`;
 }
 
@@ -552,7 +552,7 @@ export function openEditProfileModal(fields) {
         <input id="ep-${f.key}" value="${esc(f.value)}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />
       `).join('')}
       <div class="flex gap-2">
-        <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">Cancel</button>
+        <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Cancel')}</button>
         <button id="save-profile" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Save')}</button>
       </div>
     </div>`, {
@@ -633,7 +633,7 @@ export function renderFpoOperatorProfile() {
   function mount(root) {
     root.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => {
       store.setLanguage(b.dataset.lang);
-      toast(`Language set to ${b.dataset.lang}`, { tone: 'success', icon: 'languages' });
+      toast(tf('Language set to {lang}', { lang: b.dataset.lang }), { tone: 'success', icon: 'languages' });
       navigateTo('#/profile', true);
     }));
     root.querySelector('#voice-toggle').addEventListener('click', () => {
@@ -748,7 +748,7 @@ export function renderBuyerProfile() {
   function mount(root) {
     root.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => {
       store.setLanguage(b.dataset.lang);
-      toast(`Language set to ${b.dataset.lang}`, { tone: 'success', icon: 'languages' });
+      toast(tf('Language set to {lang}', { lang: b.dataset.lang }), { tone: 'success', icon: 'languages' });
       navigateTo('#/profile', true);
     }));
     const voiceBtn = root.querySelector('#voice-toggle');
@@ -785,7 +785,7 @@ export function validLotDraft(d) {
 export function grievanceOwner() { return phoneKey(store.get().user?.phone); }
 function grievanceReferences() {
   const map = new Map();
-  allOrders().forEach((o) => { if (!map.has(o.id)) map.set(o.id, `${o.id} · ${o.crop} · ${o.buyer || ''}`.replace(/ · $/, '')); });
+  allOrders().forEach((o) => { if (!map.has(o.id)) map.set(o.id, `${o.id} · ${esc(t(o.crop))} · ${o.buyer || ''}`.replace(/ · $/, '')); });
   return [...map];
 }
 
@@ -838,7 +838,7 @@ export function openGrievanceModal({ orderId = '', onSaved } = {}) {
         };
         store.addGrievance(g);
         closeModal();
-        toast(`Grievance ${g.id} submitted. Track it under Grievances.`, { tone: 'success', icon: 'shield' });
+        toast(tf('Grievance {id} submitted. Track it under Grievances.', { id: g.id }), { tone: 'success', icon: 'shield' });
         if (onSaved) onSaved(g);
       });
     },
@@ -872,7 +872,7 @@ export function openRatingModal({ order, asFarmer, onDone }) {
   openModal(`
     <form class="p-5" id="rate-form" novalidate>
       <h3 class="font-extrabold text-lg mb-1">${t(asFarmer ? 'Rate this buyer' : 'Rate this farmer')}</h3>
-      <p class="text-xs text-muted-foreground mb-3">${esc(order.crop)} · ${esc(order.quantity)} ${esc(order.unit)} · ${esc(order.id)}</p>
+      <p class="text-xs text-muted-foreground mb-3">${esc(t(order.crop))} · ${esc(order.quantity)} ${esc(order.unit)} · ${esc(order.id)}</p>
       <div class="flex gap-1 mb-3" role="radiogroup" aria-label="${t('Rating')}">
         ${[1, 2, 3, 4, 5].map((n) => `<button type="button" role="radio" aria-checked="false" data-star="${n}" aria-label="${n}" class="w-10 h-10 rounded-xl border border-border font-extrabold text-lg text-muted-foreground transition">${n}</button>`).join('')}
       </div>
@@ -945,7 +945,7 @@ export function priceCheckHtml({ crop, price, reports }) {
   }
   return `<div class="card p-4" id="price-check">
     <div class="flex items-center gap-2 mb-2"><span class="text-primary">${icon('scale', 'w-4 h-4')}</span><h3 class="font-extrabold text-sm">${t('Is this price fair?')}</h3></div>
-    ${Number(price) > 0 ? `<div class="text-xs mb-1">${t('Best bid')}: <b>${inr(price)}</b>/qtl ${esc(crop)}</div>` : ''}
+    ${Number(price) > 0 ? `<div class="text-xs mb-1">${t('Best bid')}: <b>${inr(price)}</b>/qtl ${esc(t(crop))}</div>` : ''}
     ${lines.join('')}
     <div class="mt-2">${mspLineHtml(crop, price)}</div>
   </div>`;

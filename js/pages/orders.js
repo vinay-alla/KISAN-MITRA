@@ -1,7 +1,7 @@
 // @ts-check
 // The orders page.
 import * as D from '../data.js';
-import { t } from '../i18n.js';
+import { t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { allOrders, isRemote } from '../remote.js';
 import { store } from '../store.js';
@@ -33,7 +33,7 @@ export function renderOrders() {
       <div class="card p-4">
         <div class="flex items-center justify-between">
           <div>
-            <div class="font-bold">${o.crop} · ${o.quantity} ${o.unit}</div>
+            <div class="font-bold">${esc(t(o.crop))} · ${o.quantity} ${o.unit}</div>
             <div class="text-xs text-muted-foreground">${o.id} · ${o.lotId} · ${o.date}</div>
           </div>
           <div class="text-right">
@@ -46,15 +46,15 @@ export function renderOrders() {
             <div class="flex-1 flex flex-col items-center relative">
               ${i > 0 ? `<div class="absolute right-1/2 top-3 w-full h-0.5 ${i <= stage ? 'bg-primary' : 'bg-border'}" style="left:-50%"></div>` : ''}
               <div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold z-10 ${i <= stage ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}">${i < stage ? icon('check', 'w-3.5 h-3.5') : i + 1}</div>
-              <span class="text-[9px] font-semibold text-center mt-1 ${i <= stage ? 'text-foreground' : 'text-muted-foreground'}">${s}</span>
+              <span class="text-[9px] font-semibold text-center mt-1 ${i <= stage ? 'text-foreground' : 'text-muted-foreground'}">${esc(t(s))}</span>
             </div>`).join('')}
         </div>
-        ${stage === 0 ? `<a href="#/logistics" class="mt-3 flex items-center gap-1.5 text-xs font-bold text-primary">${icon('truck', 'w-3.5 h-3.5')}Arrange transport or storage</a>` : ''}
+        ${stage === 0 ? `<a href="#/logistics" class="mt-3 flex items-center gap-1.5 text-xs font-bold text-primary">${icon('truck', 'w-3.5 h-3.5')}${t('Arrange transport or storage')}</a>` : ''}
         ${rateButtonHtml(o)}
         ${stage === D.ORDER_STAGES.length - 1 ? `<button data-receipt="${o.id}" class="mt-3 w-full flex items-center justify-center gap-1.5 bg-primary/10 text-primary text-sm font-bold py-2.5 rounded-lg hover:bg-primary/15 transition">${icon('receipt', 'w-4 h-4')}${t('View Payment Receipt')}</button>` : ''}
         <div class="flex gap-2 mt-4">
-          ${stage < D.ORDER_STAGES.length - 1 ? `<button data-advance="${o.id}" data-stage="${stage + 1}" class="flex-1 bg-primary text-primary-foreground text-sm font-bold py-2 rounded-lg hover:opacity-90 transition">Mark "${D.ORDER_STAGES[stage + 1]}"</button>` : `<span class="flex-1 text-center bg-primary/10 text-primary text-sm font-bold py-2 rounded-lg">Completed ✓</span>`}
-          <button data-record="${o.id}" aria-label="View transaction record" title="View transaction record" class="border border-border text-sm font-bold px-3 py-2 rounded-lg hover:bg-muted transition">${icon('clipboard', 'w-4 h-4')}</button>
+          ${stage < D.ORDER_STAGES.length - 1 ? `<button data-advance="${o.id}" data-stage="${stage + 1}" class="flex-1 bg-primary text-primary-foreground text-sm font-bold py-2 rounded-lg hover:opacity-90 transition">${esc(tf('Mark "{stage}"', { stage: t(D.ORDER_STAGES[stage + 1]) }))}</button>` : `<span class="flex-1 text-center bg-primary/10 text-primary text-sm font-bold py-2 rounded-lg">${t('Completed ✓')}</span>`}
+          <button data-record="${o.id}" aria-label="${esc(t('View transaction record'))}" title="${esc(t('View transaction record'))}" class="border border-border text-sm font-bold px-3 py-2 rounded-lg hover:bg-muted transition">${icon('clipboard', 'w-4 h-4')}</button>
           <button data-dispute="${o.id}" aria-label="${t('Raise a Grievance')}" title="${t('Raise a Grievance')}" class="border border-destructive/40 text-destructive text-sm font-bold px-3 py-2 rounded-lg hover:bg-destructive/10 transition">${icon('alert', 'w-4 h-4')}</button>
         </div>
       </div>`;
@@ -64,13 +64,13 @@ export function renderOrders() {
     const list = root.querySelector('#orders-list');
     function render() {
       const orders = allOrders();
-      list.innerHTML = orders.length ? orders.map(orderHtml).join('') : `<p class="text-center text-muted-foreground py-10">No orders yet. Accept an offer from a lot to see it here.</p>`;
+      list.innerHTML = orders.length ? orders.map(orderHtml).join('') : `<p class="text-center text-muted-foreground py-10">${t('No orders yet. Accept an offer from a lot to see it here.')}</p>`;
       list.querySelectorAll('[data-rate]').forEach((btn) => btn.addEventListener('click', () => {
         openRatingModal({ order: orders.find((x) => x.id === btn.dataset.rate), asFarmer: true, onDone: render });
       }));
       list.querySelectorAll('[data-advance]').forEach((btn) => btn.addEventListener('click', () => {
         store.updateOrderStage(btn.dataset.advance, Number(btn.dataset.stage));
-        toast(`Order updated: ${D.ORDER_STAGES[Number(btn.dataset.stage)]}`, { tone: 'success', icon: 'truck' });
+        toast(tf('Order updated: {stage}', { stage: t(D.ORDER_STAGES[Number(btn.dataset.stage)]) }), { tone: 'success', icon: 'truck' });
         render();
       }));
       list.querySelectorAll('[data-receipt]').forEach((btn) => btn.addEventListener('click', () => {
@@ -81,14 +81,14 @@ export function renderOrders() {
       }));
       list.querySelectorAll('[data-record]').forEach((btn) => btn.addEventListener('click', () => {
         const o = orders.find((x) => x.id === btn.dataset.record);
-        const text = `Order ${o.id}\nLot: ${o.lotId}\nCrop: ${o.crop} (${o.quantity} ${o.unit})\nBuyer: ${esc(o.buyer)}\nRate: ${inr(o.rate)}/qtl\nAmount: ${inr(o.amount)}\nDate: ${o.date}`;
+        const text = `Order ${o.id}\nLot: ${o.lotId}\nCrop: ${esc(t(o.crop))} (${o.quantity} ${o.unit})\nBuyer: ${esc(o.buyer)}\nRate: ${inr(o.rate)}/qtl\nAmount: ${inr(o.amount)}\nDate: ${o.date}`;
         openModal(`
           <div class="p-5">
-            <h3 class="font-extrabold text-lg mb-3">Digital Transaction Record</h3>
+            <h3 class="font-extrabold text-lg mb-3">${t('Digital Transaction Record')}</h3>
             <pre class="text-xs bg-muted rounded-xl p-3 whitespace-pre-wrap font-sans">${text}</pre>
             <div class="flex gap-2 mt-4">
-              <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">Close</button>
-              <button id="copy-record" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">Copy</button>
+              <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Close')}</button>
+              <button id="copy-record" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Copy')}</button>
             </div>
           </div>`, {
           onMount: (m) => m.querySelector('#copy-record').addEventListener('click', async () => {

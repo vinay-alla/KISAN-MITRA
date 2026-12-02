@@ -18,7 +18,7 @@ function mandiRowHtml(m, i) {
   return `
     <div class="card p-3 flex items-center justify-between ${i === 0 ? 'border-primary/40' : ''}">
       <div>
-        <div class="font-bold text-sm flex items-center gap-2">${esc(m.name)} ${i === 0 ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">TOP</span>` : ''}</div>
+        <div class="font-bold text-sm flex items-center gap-2">${esc(m.name)} ${i === 0 ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">${t('TOP')}</span>` : ''}</div>
         <div class="text-xs text-muted-foreground">${m.arrivals} · ${m.distance}</div>
       </div>
       <div class="text-right">
@@ -29,9 +29,9 @@ function mandiRowHtml(m, i) {
 }
 
 function liveBadgeHtml(state) {
-  if (state === 'loading') return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-muted text-muted-foreground"><span class="spinner inline-block w-2.5 h-2.5 border-2 border-current border-t-transparent rounded-full"></span>Checking eNAM…</span>`;
-  if (state === 'live') return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-primary/10 text-primary"><span class="relative flex w-1.5 h-1.5"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span><span class="relative inline-flex rounded-full w-1.5 h-1.5 bg-primary"></span></span>LIVE · eNAM/Agmarknet</span>`;
-  return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-muted text-muted-foreground">${icon('clipboard', 'w-3 h-3')}Recent mandi data</span>`;
+  if (state === 'loading') return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-muted text-muted-foreground"><span class="spinner inline-block w-2.5 h-2.5 border-2 border-current border-t-transparent rounded-full"></span>${t('Checking eNAM…')}</span>`;
+  if (state === 'live') return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-primary/10 text-primary"><span class="relative flex w-1.5 h-1.5"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span><span class="relative inline-flex rounded-full w-1.5 h-1.5 bg-primary"></span></span>${t('LIVE · eNAM/Agmarknet')}</span>`;
+  return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-muted text-muted-foreground">${icon('clipboard', 'w-3 h-3')}${t('Recent mandi data')}</span>`;
 }
 
 /* ---------------- PRICE FORECAST ---------------- */
@@ -98,7 +98,7 @@ export function renderMarket(initialId) {
         ${cropBadge(commodity.name, 'w-11 h-11', 'w-6 h-6')}
         <div>
           <div class="font-extrabold text-lg">${esc(commodity.name)}</div>
-          <div class="text-xs text-muted-foreground">Best price today: <b class="text-foreground" id="today-price">${inr(todayPrice)}</b>/${commodity.unit}</div>
+          <div class="text-xs text-muted-foreground">${t('Best price today:')} <b class="text-foreground" id="today-price">${inr(todayPrice)}</b>/${commodity.unit}</div>
         </div>
         <div class="ml-auto">${forecastFor(commodity.name) ? '' : trendBadge(commodity.forecast)}</div>
       </div>
@@ -109,10 +109,10 @@ export function renderMarket(initialId) {
       <div id="reports-slot">${farmerReportsHtml(commodity.name, reportsFor(commodity.name), canReport())}</div>
       <div class="mt-3">${mspLineHtml(commodity.name)}</div>
       <div class="flex items-center justify-between mt-6 mb-3">
-        <h3 class="font-extrabold">Mandi-wise Prices &amp; Arrivals</h3>
+        <h3 class="font-extrabold">${t('Mandi-wise Prices &amp; Arrivals')}</h3>
         <div class="flex items-center gap-1.5">
           <span id="live-badge">${liveBadgeHtml('fallback')}</span>
-          <button id="mandi-refresh" title="Refresh live prices" aria-label="Refresh live prices" class="w-6 h-6 rounded-full border border-border flex items-center justify-center hover:bg-muted transition">${icon('trending', 'w-3 h-3')}</button>
+          <button id="mandi-refresh" title="${esc(t('Refresh live prices'))}" aria-label="${esc(t('Refresh live prices'))}" class="w-6 h-6 rounded-full border border-border flex items-center justify-center hover:bg-muted transition">${icon('trending', 'w-3 h-3')}</button>
         </div>
       </div>
       <div class="space-y-2" id="mandi-list">

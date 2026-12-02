@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import './helpers/env.js';
+
+const { DICT } = await import('../js/i18n.js');
+const { store } = await import('../js/store.js');
+
+const ROOT = path.resolve(import.meta.dirname, '..', 'js');
+const sources = [];
+(function walk(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full);
+    else if (full.endsWith('.js') && !/i18n\.js$/.test(full)) sources.push(full);
+  }
+})(ROOT);
+
+// Every string passed straight to t(), tf(), toast() (which translates), label() or placeholder().
+const CALL = /\b(?:t|tf|toast|label|placeholder)\(\s*(['"`])((?:\\.|(?!\1).)+?)\1/g;
+const PLAIN = /[A-Za-z]{3}/;
+
+test('every literal interface string has a Hindi and a Marathi translation', () => {
+  const missing = [];
+  for (const file of sources) {
+    const text = fs.readFileSync(file, 'utf8');
+    for (const match of text.matchAll(CALL)) {
+      const key = match[2].replace(/\\'/g, "'");
+      if (match[1] === '`' && key.includes('${')) continue; // built at run time; those call sites use tf()
+      if (!PLAIN.test(key)) continue;
+      const entry = DICT[key];
+      if (!entry || !entry.hi || !entry.mr) missing.push(`${path.relative(ROOT, file)}: ${key}`);
+    }
+  }
+  assert.deepEqual(missing, [], `${missing.length} strings have no translation:\n${missing.join('\n')}`);
+});
+
+test('translations keep the placeholders and markup tags of the English text', () => {
+  const holes = (text) => (text.match(/\{\w+\}/g) || []).sort().join();
+  const tags = (text) => (text.match(/<\/?[a-z]+/gi) || []).sort().join();
+  const problems = [];
+  for (const [key, entry] of Object.entries(DICT)) {
+    for (const lang of ['hi', 'mr']) {
+      if (!entry[lang]) continue;
+      if (holes(entry[lang]) !== holes(key)) problems.push(`${lang} placeholders: ${key}`);
+      if (tags(entry[lang]) !== tags(key)) problems.push(`${lang} markup: ${key}`);
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
+test('toast() translates its message, and leaves already-translated text alone', async () => {
+  const { toast } = await import('../js/ui.js');
+  const root = { children: [], appendChild(el) { this.children.push(el); }, get firstElementChild() { return this.children[0]; } };
+  const realDocument = globalThis.document;
+  const fake = { id: '', className: '', style: {}, setAttribute() {}, remove() {} };
+  globalThis.document = { getElementById: () => root, createElement: () => ({ ...fake }) };
+  try {
+    store.set({ language: 'हिंदी' });
+    toast('Profile updated');
+    assert.match(root.children.at(-1).innerHTML, new RegExp(DICT['Profile updated'].hi));
+    toast('कुछ और');
+    assert.match(root.children.at(-1).innerHTML, /कुछ और/);
+  } finally {
+    store.set({ language: 'English' });
+    globalThis.document = realDocument;
+  }
+});
+
+test('no page template contains English text between tags outside t()', () => {
+  const TEXT = />([^<>`{}$]*?[A-Za-z]{3}[^<>`{}$]*?)</g;
+  const allowed = (text) => /^[\s\d.,%₹/·—-]*(qtl|km|kg|day)?[\s\d.,%₹/·—-]*$/i.test(text) || /^\s*&times;\s*$/.test(text) || text.includes('\\');
+  const offenders = [];
+  for (const file of sources) {
+    if (!file.includes(`${path.sep}pages${path.sep}`) && !file.endsWith('app.js')) continue;
+    // sentences passed to t()/tf() are translated, even when they carry <b> tags; code like `a > b < c` is not markup
+    const text = fs.readFileSync(file, 'utf8').replace(/\btf?\(\s*'(?:\\.|[^'\\])*'/g, "t('')");
+    for (const match of text.matchAll(TEXT)) {
+      const inner = match[1].trim();
+      if (/\w\.\w|\w\(/.test(inner)) continue;
+      if (inner && !allowed(inner) && /^[A-Za-z(🌾]/.test(inner)) offenders.push(`${path.relative(ROOT, file)}: ${inner}`);
+    }
+  }
+  assert.deepEqual([...new Set(offenders)], []);
+});
+
+test('no page template has a bare English label right after an interpolation (such as an icon)', () => {
+  const AFTER = /\}([A-Za-z][A-Za-z ,.&;'’!?—-]{2,60})</g;
+  const offenders = [];
+  for (const file of sources) {
+    if (!file.includes(`${path.sep}pages${path.sep}`) && !file.endsWith('app.js')) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    for (const match of text.matchAll(AFTER)) {
+      if (/^(else|catch|finally)\b/.test(match[1])) continue;
+      offenders.push(`${path.relative(ROOT, file)}: ${match[1]}`);
+    }
+  }
+  assert.deepEqual([...new Set(offenders)], []);
+});

@@ -563,6 +563,7 @@ export const PEST_TIPS = [
 /* ---------------- MINIMUM SUPPORT PRICES (official, per quintal) ---------------- */
 // Announced by the Cabinet Committee on Economic Affairs (PIB press releases). `from` is the first day of the
 // marketing season the price applies to (kharif: 1 October, rabi: 1 April). Tomato and onion have no MSP.
+// Checked against each linked PIB press release on 2 December 2026 (wheat 2585 and 2610, soybean 5708, cotton medium staple 8267).
 // MSP is what government agencies may pay when they procure a crop: it is not a guaranteed price for every sale.
 export const MSP = {
   Wheat: [

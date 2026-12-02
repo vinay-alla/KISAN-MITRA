@@ -29,13 +29,13 @@ export function renderWeather() {
           <div class="text-primary">${icon(w.conditionIcon, 'w-16 h-16')}</div>
         </div>
         <div class="grid grid-cols-3 gap-2 mt-4">
-          <div class="bg-muted rounded-xl p-2.5 text-center"><div class="text-[10px] text-muted-foreground font-semibold">Humidity</div><div class="font-bold text-sm mt-0.5">${w.humidity}%</div></div>
-          <div class="bg-muted rounded-xl p-2.5 text-center"><div class="text-[10px] text-muted-foreground font-semibold">Wind</div><div class="font-bold text-sm mt-0.5">${w.wind} km/h</div></div>
-          <div class="bg-sky-light rounded-xl p-2.5 text-center"><div class="text-[10px] text-sky font-semibold">Rain Chance</div><div class="font-bold text-sm mt-0.5 text-sky">${w.rainChance}%</div></div>
+          <div class="bg-muted rounded-xl p-2.5 text-center"><div class="text-[10px] text-muted-foreground font-semibold">${t('Humidity')}</div><div class="font-bold text-sm mt-0.5">${w.humidity}%</div></div>
+          <div class="bg-muted rounded-xl p-2.5 text-center"><div class="text-[10px] text-muted-foreground font-semibold">${t('Wind')}</div><div class="font-bold text-sm mt-0.5">${w.wind} km/h</div></div>
+          <div class="bg-sky-light rounded-xl p-2.5 text-center"><div class="text-[10px] text-sky font-semibold">${t('Rain Chance')}</div><div class="font-bold text-sm mt-0.5 text-sky">${w.rainChance}%</div></div>
         </div>
       `)}
 
-      <h3 class="font-extrabold mt-6 mb-3">5-Day Forecast</h3>
+      <h3 class="font-extrabold mt-6 mb-3">${t('5-Day Forecast')}</h3>
       <div class="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0">
         ${w.daily.map((d) => `
           <div class="card p-3 text-center shrink-0 w-[92px]">
@@ -47,7 +47,7 @@ export function renderWeather() {
           </div>`).join('')}
       </div>
 
-      <h3 class="font-extrabold mt-6 mb-3">Weather Alerts</h3>
+      <h3 class="font-extrabold mt-6 mb-3">${t('Weather Alerts')}</h3>
       <div class="space-y-2">
         ${(w.alerts || D.WEATHER_FALLBACK.alerts).map((a) => card(`
           <div class="flex items-start gap-2.5">
@@ -59,7 +59,7 @@ export function renderWeather() {
           </div>`, 'p-3')).join('')}
       </div>
 
-      <h3 class="font-extrabold mt-6 mb-3">🌾 Farming Tips</h3>
+      <h3 class="font-extrabold mt-6 mb-3">${t('🌾 Farming Tips')}</h3>
       <div class="space-y-2">
         ${D.WEATHER_FALLBACK.tips.map((tp) => card(`
           <div class="flex items-start gap-3">

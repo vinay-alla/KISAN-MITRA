@@ -20,7 +20,7 @@ export function renderFpoOperatorHome() {
       </div>
       <div class="text-right bg-white/85 backdrop-blur rounded-xl px-2.5 py-1.5 shadow-soft shrink-0">
         <div class="text-xl font-extrabold text-primary">${op.weather}°C</div>
-        <div class="text-[10px] text-muted-foreground font-semibold">Live</div>
+        <div class="text-[10px] text-muted-foreground font-semibold">${t('Live')}</div>
       </div>
     </div>
 
@@ -52,9 +52,9 @@ export function renderFpoOperatorHome() {
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-bold">${esc(m.farmer)}</span>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${fpoLotStatusTone(m.status)}">${m.status}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${fpoLotStatusTone(m.status)}">${esc(t(m.status))}</span>
             </div>
-            <div class="text-xs text-muted-foreground">${m.crop} · ${m.quantity} ${m.unit} · ${m.grade}</div>
+            <div class="text-xs text-muted-foreground">${esc(t(m.crop))} · ${m.quantity} ${m.unit} · ${esc(t(m.grade))}</div>
           </div>
         </div>`).join('')}
     </div>

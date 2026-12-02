@@ -1,4 +1,5 @@
 // @ts-check
+import { t } from './i18n.js';
 import { icon } from './icons.js';
 import { esc } from './util.js';
 
@@ -19,7 +20,7 @@ export function toast(message, opts = {}) {
     : 'bg-foreground text-background';
   el.className = `toast pointer-events-auto max-w-sm w-full sm:w-auto ${toneClasses} rounded-xl shadow-lg px-4 py-3 text-sm font-semibold flex items-center gap-2`;
   el.setAttribute('role', tone === 'error' ? 'alert' : 'status');
-  el.innerHTML = `${opts.icon ? icon(opts.icon, 'w-4 h-4 shrink-0') : ''}<span>${esc(message)}</span>`;
+  el.innerHTML = `${opts.icon ? icon(opts.icon, 'w-4 h-4 shrink-0') : ''}<span>${esc(t(message))}</span>`;
   root.appendChild(el);
   setTimeout(() => {
     el.style.transition = 'opacity .25s ease';

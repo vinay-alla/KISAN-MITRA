@@ -1,7 +1,7 @@
 // @ts-check
 // The fpo page.
 import * as D from '../data.js';
-import { t } from '../i18n.js';
+import { t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { poolStatus } from '../logic.js';
 import { allLots, livePools } from '../remote.js';
@@ -38,17 +38,17 @@ function poolCardHtml(pool, joinedFpo) {
   const nextLine = st.filled
     ? `<span class="text-primary font-bold">${t('Pool is full — best price unlocked.')}</span>`
     : st.next
-      ? `${t('Add')} <b>${st.toNext} qtl</b> ${t('more to unlock')} <b class="text-primary">+${money(st.next.uplift)}/qtl</b> ${t('for everyone')}.`
+      ? tf('Add <b>{qty} qtl</b> more to unlock <b class="text-primary">+{uplift}/qtl</b> for everyone.', { qty: st.toNext, uplift: money(st.next.uplift) })
       : '';
   let action;
   if (!joinedFpo) {
     action = `<p class="text-xs text-muted-foreground mt-3">${t('Join the FPO above to contribute to pools.')}</p>`;
   } else if (available <= 0 && !mine) {
-    action = `<a href="#/lots" class="mt-3 flex items-center justify-center gap-1.5 border border-border text-sm font-bold py-2 rounded-lg hover:bg-muted transition">${icon('package', 'w-4 h-4')}${t('List a')} ${esc(pool.crop)} ${t('lot to join')}</a>`;
+    action = `<a href="#/lots" class="mt-3 flex items-center justify-center gap-1.5 border border-border text-sm font-bold py-2 rounded-lg hover:bg-muted transition">${icon('package', 'w-4 h-4')}${esc(tf('List a {crop} lot to join', { crop: pool.crop }))}</a>`;
   } else {
     action = `
       <div class="mt-3 flex gap-2 items-end">
-        <div class="flex-1"><label for="pool-qty-${esc(pool.id)}" class="text-[11px] font-bold text-muted-foreground">${t('Your quantity (quintals)')} · ${t('max')} ${available || mine}</label>
+        <div class="flex-1"><label for="pool-qty-${esc(pool.id)}" class="text-[11px] font-bold text-muted-foreground">${t('Your quantity (quintals)')} · ${esc(tf('max {n}', { n: available || mine }))}</label>
           <input id="pool-qty-${esc(pool.id)}" data-pool-qty type="number" inputmode="decimal" min="1" max="${available || mine}" step="1" value="${mine || Math.min(available, 20) || ''}" class="w-full border border-border rounded-xl px-3 py-2 bg-background mt-1"></div>
         <button data-pool-save="${esc(pool.id)}" class="bg-primary text-primary-foreground text-sm font-bold px-4 py-2.5 rounded-xl hover:opacity-90 transition">${mine ? t('Update') : t('Join pool')}</button>
         ${mine ? `<button data-pool-leave="${esc(pool.id)}" class="border border-border text-sm font-bold px-3 py-2.5 rounded-xl hover:bg-muted transition">${t('Leave')}</button>` : ''}
@@ -60,14 +60,14 @@ function poolCardHtml(pool, joinedFpo) {
       <div class="flex items-start gap-3">
         ${cropBadge(pool.crop, 'w-12 h-12', 'w-6 h-6')}
         <div class="flex-1 min-w-0">
-          <div class="flex items-center justify-between gap-2"><div class="font-bold">${esc(pool.crop)} · ${esc(pool.grade)}</div><span class="text-[10px] font-bold text-muted-foreground shrink-0">${t('Closes')} ${esc(pool.closes)}</span></div>
+          <div class="flex items-center justify-between gap-2"><div class="font-bold">${esc(t(pool.crop))} · ${esc(t(pool.grade))}</div><span class="text-[10px] font-bold text-muted-foreground shrink-0">${esc(tf('Closes {date}', { date: t(pool.closes) }))}</span></div>
           <div class="text-xs text-muted-foreground truncate">${esc(pool.buyer)}</div>
         </div>
       </div>
       <div class="flex items-end justify-between mt-3">
         <div><div class="text-[10px] font-semibold text-muted-foreground">${t('Pool price')}</div>
           <div class="text-xl font-extrabold text-primary">${money(st.pricePerQtl)}<span class="text-xs font-bold text-muted-foreground">/qtl</span></div></div>
-        <div class="text-right"><div class="text-[10px] font-semibold text-muted-foreground">${t('Base')} ${money(pool.basePrice)}</div>
+        <div class="text-right"><div class="text-[10px] font-semibold text-muted-foreground">${esc(tf('Base {price}', { price: money(pool.basePrice) }))}</div>
           <div class="text-xs font-bold ${st.uplift ? 'text-primary' : 'text-muted-foreground'}">${st.uplift ? `+${money(st.uplift)} ${t('tier bonus')}` : t('No bonus yet')}</div></div>
       </div>
       <div class="relative mt-3 h-3 rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="${pool.targetQty}" aria-valuenow="${Math.min(st.total, pool.targetQty)}" aria-label="${t('Pool filled')}">
@@ -75,7 +75,7 @@ function poolCardHtml(pool, joinedFpo) {
       </div>
       <div class="flex justify-between text-[10px] text-muted-foreground mt-1"><span>${st.total} / ${pool.targetQty} qtl</span><span>${pool.tiers.map((tr) => `${tr.minQty} qtl: +${money(tr.uplift)}`).join(' · ')}</span></div>
       <p class="text-xs mt-2">${nextLine}</p>
-      ${mine ? `<div class="mt-2 rounded-xl bg-primary/10 text-primary p-2.5 text-xs font-semibold">${t('You have pooled')} ${mine} qtl${st.myExtraEarnings > 0 ? ` · ${t('worth')} <b>${inr(st.myExtraEarnings)}</b> ${t('extra vs the base price')}` : ''}${st.upliftUnlockedByMe > 0 ? ` · ${t('your quantity unlocked the')} +${money(st.upliftUnlockedByMe)}/qtl ${t('tier for the whole pool')}` : ''}.</div>` : ''}
+      ${mine ? `<div class="mt-2 rounded-xl bg-primary/10 text-primary p-2.5 text-xs font-semibold">${tf('You have pooled {qty} qtl', { qty: mine })}${st.myExtraEarnings > 0 ? ` · ${tf('worth <b>{amount}</b> extra vs the base price', { amount: inr(st.myExtraEarnings) })}` : ''}${st.upliftUnlockedByMe > 0 ? ` · ${tf('your quantity unlocked the +{uplift}/qtl tier for the whole pool', { uplift: money(st.upliftUnlockedByMe) })}` : ''}.</div>` : ''}
       ${action}
     </div>`;
 }
@@ -99,14 +99,14 @@ function wirePools(root, joinedFpo) {
       const mine = Math.max(0, Number(store.get().poolContributions[pool.id]) || 0);
       const max = poolableQty(pool.crop) || mine;
       if (!(qty > 0)) { errEl.textContent = t('Enter a quantity above zero.'); return; }
-      if (qty > max) { errEl.textContent = `${t('You only have')} ${max} qtl ${t('of')} ${pool.crop} ${t('listed.')}`; return; }
+      if (qty > max) { errEl.textContent = tf('You only have {qty} qtl of {crop} listed.', { qty: max, crop: pool.crop }); return; }
       store.setPoolContribution(pool.id, qty);
-      toast(`${qty} qtl pooled for ${pool.crop}`, { tone: 'success', icon: 'users' });
+      toast(tf('{qty} qtl pooled for {crop}', { qty, crop: pool.crop }), { tone: 'success', icon: 'users' });
       rerender();
     });
     cardEl.querySelector('[data-pool-leave]')?.addEventListener('click', () => {
       store.clearPoolContribution(pool.id);
-      toast(`Left the ${pool.crop} pool`, { icon: 'users' });
+      toast(tf('Left the {crop} pool', { crop: pool.crop }), { icon: 'users' });
       rerender();
     });
   });
@@ -126,14 +126,14 @@ export function renderFPO() {
           <div class="w-12 h-12 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0">${icon('users', 'w-6 h-6')}</div>
           <div>
             <div class="font-extrabold">${esc(F.name)}</div>
-            <div class="text-xs text-muted-foreground">${F.members} members</div>
+            <div class="text-xs text-muted-foreground">${esc(tf('{n} members', { n: F.members }))}</div>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3 mb-3">
-          <div class="bg-muted rounded-xl p-3 text-center"><div class="text-[10px] text-muted-foreground font-semibold">Pooled This Week</div><div class="font-bold text-sm mt-1">${F.pooled}</div></div>
-          <div class="bg-primary-light rounded-xl p-3 text-center"><div class="text-[10px] text-primary font-semibold">Bargain Gain</div><div class="font-bold text-sm mt-1 text-primary">${F.bargainGain}</div></div>
+          <div class="bg-muted rounded-xl p-3 text-center"><div class="text-[10px] text-muted-foreground font-semibold">${t('Pooled This Week')}</div><div class="font-bold text-sm mt-1">${esc(t(F.pooled))}</div></div>
+          <div class="bg-primary-light rounded-xl p-3 text-center"><div class="text-[10px] text-primary font-semibold">${t('Bargain Gain')}</div><div class="font-bold text-sm mt-1 text-primary">${esc(t(F.bargainGain))}</div></div>
         </div>
-        <button id="fpo-toggle" class="w-full font-bold py-2.5 rounded-xl transition ${joined ? 'bg-primary/10 text-primary' : 'bg-primary text-primary-foreground'}">${joined ? '✓ You are a member' : 'Join this FPO'}</button>
+        <button id="fpo-toggle" class="w-full font-bold py-2.5 rounded-xl transition ${joined ? 'bg-primary/10 text-primary' : 'bg-primary text-primary-foreground'}">${t(joined ? '✓ You are a member' : 'Join this FPO')}</button>
       `)}
     </div>
     <div class="px-4 md:px-6 mt-6" id="pools-section">${poolsSectionHtml(joined)}</div>

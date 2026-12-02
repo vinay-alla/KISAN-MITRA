@@ -32,9 +32,9 @@ export function renderFpoMembers() {
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="font-bold">${esc(m.farmer)}</span>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${fpoLotStatusTone(m.status)}">${m.status}</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${fpoLotStatusTone(m.status)}">${esc(t(m.status))}</span>
           </div>
-          <div class="text-xs text-muted-foreground">${m.crop} · ${m.quantity} ${m.unit} · ${m.grade}</div>
+          <div class="text-xs text-muted-foreground">${esc(t(m.crop))} · ${m.quantity} ${m.unit} · ${esc(t(m.grade))}</div>
           <div class="text-xs text-muted-foreground">${m.id} · Pooled ${m.pooledDate}</div>
         </div>
       </div>`;
@@ -45,7 +45,7 @@ export function renderFpoMembers() {
     const list = root.querySelector('#members-list');
     function render() {
       const items = D.FPO_MEMBER_LOTS.filter((m) => crop === 'All' || m.crop === crop);
-      list.innerHTML = items.map(memberHtml).join('') || `<p class="text-center text-muted-foreground py-8">No pooled lots for this crop yet.</p>`;
+      list.innerHTML = items.map(memberHtml).join('') || `<p class="text-center text-muted-foreground py-8">${t('No pooled lots for this crop yet.')}</p>`;
     }
     root.querySelectorAll('.crop-btn').forEach((b) => b.addEventListener('click', () => {
       crop = b.dataset.crop;

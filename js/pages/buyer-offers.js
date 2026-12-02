@@ -27,7 +27,7 @@ export function renderMyOffers() {
   function rateFarmerHtml(o) {
     const order = orderFor(o);
     if (!isRemote() || !order) return '';
-    const stages = `<div class="text-xs text-muted-foreground mt-2">${t('Order')} ${esc(order.id)} · ${esc(D.ORDER_STAGES[order.stage] || '')}</div>`;
+    const stages = `<div class="text-xs text-muted-foreground mt-2">${t('Order')} ${esc(order.id)} · ${esc(t(D.ORDER_STAGES[order.stage]) || '')}</div>`;
     if (order.stage < 3) return stages;
     if (store.get().remote.ratedOrders.includes(order.id)) return `${stages}<div class="mt-2 text-xs font-bold text-primary flex items-center gap-1">${icon('check', 'w-3.5 h-3.5')}${t('You rated this farmer')}</div>`;
     return `${stages}<button data-rate-farmer="${esc(order.id)}" class="mt-2 w-full flex items-center justify-center gap-1.5 border border-accent text-accent-foreground text-sm font-bold py-2.5 rounded-lg hover:bg-accent/10 transition">${icon('star', 'w-4 h-4')}${t('Rate this farmer')}</button>`;
@@ -38,19 +38,19 @@ export function renderMyOffers() {
       <div class="card p-4">
         <div class="flex items-center justify-between">
           <div>
-            <div class="font-bold">${o.crop} · ${o.quantity} ${o.unit}</div>
+            <div class="font-bold">${esc(t(o.crop))} · ${o.quantity} ${o.unit}</div>
             <div class="text-xs text-muted-foreground">${o.id} · ${esc(o.farmer)} · ${o.date}</div>
           </div>
-          <span class="text-[10px] font-bold px-2 py-1 rounded-full ${offerStatusTone(o.status)}">${o.status}</span>
+          <span class="text-[10px] font-bold px-2 py-1 rounded-full ${offerStatusTone(o.status)}">${esc(t(o.status))}</span>
         </div>
         <div class="flex items-center justify-between text-sm mt-2">
-          <span class="text-muted-foreground">Offer: <b class="text-foreground">${inr(o.price)}/qtl</b></span>
+          <span class="text-muted-foreground">${t('Offer:')} <b class="text-foreground">${inr(o.price)}/qtl</b></span>
           <span class="font-extrabold text-primary">${inr(o.amount)}</span>
         </div>
         ${rateFarmerHtml(o)}
         ${o.status === 'Pending' ? (isRemote()
-          ? `<div class="flex gap-2 mt-3"><button data-refresh class="flex-1 border border-primary text-primary text-sm font-bold py-2 rounded-lg hover:bg-primary-light transition">Refresh status</button><button data-withdraw="${o.id}" class="flex-1 border border-border text-sm font-bold py-2 rounded-lg hover:bg-muted transition">Withdraw offer</button></div>`
-          : `<button data-check="${o.id}" class="w-full mt-3 border border-primary text-primary text-sm font-bold py-2 rounded-lg hover:bg-primary-light transition">Simulate farmer response</button>`) : ''}
+          ? `<div class="flex gap-2 mt-3"><button data-refresh class="flex-1 border border-primary text-primary text-sm font-bold py-2 rounded-lg hover:bg-primary-light transition">${t('Refresh status')}</button><button data-withdraw="${o.id}" class="flex-1 border border-border text-sm font-bold py-2 rounded-lg hover:bg-muted transition">${t('Withdraw offer')}</button></div>`
+          : `<button data-check="${o.id}" class="w-full mt-3 border border-primary text-primary text-sm font-bold py-2 rounded-lg hover:bg-primary-light transition">${t('Simulate farmer response')}</button>`) : ''}
       </div>`;
   }
 
@@ -58,7 +58,7 @@ export function renderMyOffers() {
     const list = root.querySelector('#offers-list');
     function render() {
       const offers = store.get().offers;
-      list.innerHTML = offers.length ? offers.map(offerHtml).join('') : `<p class="text-center text-muted-foreground py-10">No offers sent yet. Browse Lots to make your first offer.</p>`;
+      list.innerHTML = offers.length ? offers.map(offerHtml).join('') : `<p class="text-center text-muted-foreground py-10">${t('No offers sent yet. Browse Lots to make your first offer.')}</p>`;
       list.querySelectorAll('[data-rate-farmer]').forEach((btn) => btn.addEventListener('click', () => {
         openRatingModal({ order: store.get().orders.find((x) => x.id === btn.dataset.rateFarmer), asFarmer: false, onDone: render });
       }));

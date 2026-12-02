@@ -1,6 +1,7 @@
 // @ts-check
 // The history page.
 import * as D from '../data.js';
+import { t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { allLots, allOrders } from '../remote.js';
 import { store } from '../store.js';
@@ -36,19 +37,19 @@ export function renderHistory() {
     const entries = [];
 
     if (isBuyer) {
-      store.get().offers.forEach((o) => entries.push({ sort: 3, html: row('package', 'bg-primary/10 text-primary', `Offer: ${o.crop}`, `${o.lotId} · ${o.status}`, inr(o.amount), o.date) }));
-      allOrders().forEach((o) => entries.push({ sort: 2, html: row('truck', 'bg-accent/20 text-accent-foreground', `${o.crop} · ${o.quantity} ${o.unit}`, `${o.id} · ${D.ORDER_STAGES[o.stage]}`, inr(o.amount), o.date) }));
+      store.get().offers.forEach((o) => entries.push({ sort: 3, html: row('package', 'bg-primary/10 text-primary', `${t('Offer:')} ${esc(t(o.crop))}`, `${o.lotId} · ${t(o.status)}`, inr(o.amount), o.date) }));
+      allOrders().forEach((o) => entries.push({ sort: 2, html: row('truck', 'bg-accent/20 text-accent-foreground', `${esc(t(o.crop))} · ${o.quantity} ${o.unit}`, `${o.id} · ${t(D.ORDER_STAGES[o.stage])}`, inr(o.amount), o.date) }));
     } else {
-      allLots().forEach((l) => entries.push({ sort: 1, html: row('package', 'bg-primary/10 text-primary', `${l.crop} Lot Created`, `${l.id} · ${l.quantity} ${l.unit} · ${l.grade}`, '', l.harvestDate) }));
+      allLots().forEach((l) => entries.push({ sort: 1, html: row('package', 'bg-primary/10 text-primary', tf('{crop} Lot Created', { crop: t(l.crop) }), `${l.id} · ${l.quantity} ${l.unit} · ${esc(t(l.grade))}`, '', l.harvestDate) }));
       allOrders().forEach((o) => {
         const paid = o.stage >= D.ORDER_STAGES.length - 1;
-        entries.push({ sort: 3, html: row(paid ? 'checkCircle' : 'truck', paid ? 'bg-primary/10 text-primary' : 'bg-accent/20 text-accent-foreground', `${o.crop} · ${o.quantity} ${o.unit}`, `${o.id} · ${esc(o.buyer)}`, inr(o.amount), D.ORDER_STAGES[o.stage]) });
+        entries.push({ sort: 3, html: row(paid ? 'checkCircle' : 'truck', paid ? 'bg-primary/10 text-primary' : 'bg-accent/20 text-accent-foreground', `${esc(t(o.crop))} · ${o.quantity} ${o.unit}`, `${o.id} · ${esc(o.buyer)}`, inr(o.amount), t(D.ORDER_STAGES[o.stage])) });
       });
     }
 
     list.innerHTML = entries.length
       ? entries.map((e) => e.html).join('')
-      : `<p class="text-center text-muted-foreground py-10">No history yet.</p>`;
+      : `<p class="text-center text-muted-foreground py-10">${t('No history yet.')}</p>`;
   }
 
   return { html, mount };

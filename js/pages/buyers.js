@@ -1,7 +1,7 @@
 // @ts-check
 // The buyers page.
 import * as D from '../data.js';
-import { t } from '../i18n.js';
+import { t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { toast } from '../ui.js';
 import { esc } from '../util.js';
@@ -29,17 +29,17 @@ export function renderBuyers() {
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-bold">${esc(b.name)}</span>
-              ${b.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}Verified</span>` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">Unverified</span>`}
+              ${b.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t('Verified')}</span>` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">${t('Unverified')}</span>`}
             </div>
             <div class="text-xs text-muted-foreground mt-0.5">${b.type} · ${b.distance}</div>
-            <div class="mt-1">${stars(b.reliability)} <span class="text-xs text-muted-foreground">reliability</span></div>
+            <div class="mt-1">${stars(b.reliability)} <span class="text-xs text-muted-foreground">${t('reliability')}</span></div>
           </div>
           <span class="text-[10px] font-bold px-2 py-1 rounded-full bg-accent/20 text-accent-foreground shrink-0">${b.tag}</span>
         </div>
         <div class="flex gap-1.5 flex-wrap mt-2">${b.crops.map((c) => `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">${c}</span>`).join('')}</div>
         <div class="flex items-center justify-between text-xs text-muted-foreground mt-2">
-          <span>Volume: <b class="text-foreground">${b.volume}</b></span>
-          <span>Payment: <b class="text-foreground">${b.payment}</b></span>
+          <span>${t('Volume:')} <b class="text-foreground">${b.volume}</b></span>
+          <span>${t('Payment:')} <b class="text-foreground">${b.payment}</b></span>
         </div>
         ${b.type === 'Processor' ? `
         <div class="flex items-center gap-1.5 text-[11px] font-semibold text-sky mt-2">
@@ -57,8 +57,8 @@ export function renderBuyers() {
     const list = root.querySelector('#buyers-list');
     function render() {
       const items = D.BUYERS.filter((b) => crop === 'All' || b.crops.includes(crop));
-      list.innerHTML = items.map(buyerHtml).join('') || `<p class="text-center text-muted-foreground py-8">No buyers for this crop yet.</p>`;
-      list.querySelectorAll('[data-quote]').forEach((btn) => btn.addEventListener('click', () => toast(`Quote request sent to ${btn.dataset.quote}`, { tone: 'success', icon: 'checkCircle' })));
+      list.innerHTML = items.map(buyerHtml).join('') || `<p class="text-center text-muted-foreground py-8">${t('No buyers for this crop yet.')}</p>`;
+      list.querySelectorAll('[data-quote]').forEach((btn) => btn.addEventListener('click', () => toast(tf('Quote request sent to {name}', { name: btn.dataset.quote }), { tone: 'success', icon: 'checkCircle' })));
       list.querySelectorAll('[data-verify]').forEach((btn) => btn.addEventListener('click', () => openBuyerVerification(D.BUYERS.find((b) => b.id === btn.dataset.verify))));
     }
     root.querySelectorAll('.crop-btn').forEach((b) => b.addEventListener('click', () => {

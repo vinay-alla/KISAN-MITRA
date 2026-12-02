@@ -47,13 +47,13 @@ function renderHeader(path) {
   const moreActive = more.some((n) => isActive(path, n.path));
   headerEl.innerHTML = `
     <div class="max-w-5xl mx-auto flex items-center justify-between gap-3 px-4 md:px-6 py-3">
-      <a href="#/" aria-label="Kisan Mitra — home" class="flex items-center gap-2.5 shrink-0">
+      <a href="#/" aria-label="${esc(t('Kisan Mitra — home'))}" class="flex items-center gap-2.5 shrink-0">
         <div class="w-9 h-9 rounded-full bg-white border border-border flex items-center justify-center shadow-soft">${kisanMitraMark('w-6 h-6')}</div>
-        <span class="font-display font-extrabold text-lg tracking-tight">Kisan Mitra</span>
+        <span class="font-display font-extrabold text-lg tracking-tight">${t('Kisan Mitra')}</span>
         ${ROLE_BADGE[user?.role] ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-secondary/15 text-secondary">${ROLE_BADGE[user.role]}</span>` : ''}
       </a>
 
-      <nav aria-label="Main" class="hidden lg:flex items-center gap-1">
+      <nav aria-label="${esc(t('Main'))}" class="hidden lg:flex items-center gap-1">
         ${bottom.map((n) => `
           <a href="${n.path}" ${isActive(path, n.path) ? 'aria-current="page"' : ''} class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition ${isActive(path, n.path) ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}">
             ${navIcon(n.icon, 'w-5 h-5')} ${t(n.label)}
@@ -75,7 +75,7 @@ function renderHeader(path) {
       <div class="flex items-center gap-2 shrink-0">
         <span id="sync-badge" role="status" class="${isRemote() && outboxSize() ? '' : 'hidden'} items-center gap-1 text-[10px] font-bold text-accent-foreground bg-accent/30 rounded-full px-2 py-1 inline-flex">${icon('cloud', 'w-3 h-3')}<span id="sync-count">${syncText(outboxSize())}</span></span>
         <span id="live-badge" title="${t('Live updates connected')}" class="${isRemote() && isLive() ? '' : 'hidden'} items-center gap-1 text-[10px] font-bold text-primary bg-primary/10 rounded-full px-2 py-1 hidden sm:inline-flex"><span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>${t('Live')}</span>
-        <button id="bell-toggle" aria-label="Market alerts" class="relative w-10 h-10 rounded-full border border-border flex items-center justify-center hover:bg-muted transition">
+        <button id="bell-toggle" aria-label="${esc(t('Market alerts'))}" class="relative w-10 h-10 rounded-full border border-border flex items-center justify-center hover:bg-muted transition">
           ${iconFilled('bell', 'w-5 h-5')}
           ${!isRemote() || store.get().remote.unread > 0 ? '<span class="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-destructive"></span>' : ''}
         </button>
@@ -132,7 +132,7 @@ function renderHeader(path) {
               </div>
             </div>`).join('')}
         </div>
-        <button data-close class="w-full mt-4 border border-border rounded-xl py-2.5 font-semibold">Close</button>
+        <button data-close class="w-full mt-4 border border-border rounded-xl py-2.5 font-semibold">${t('Close')}</button>
       </div>`);
   });
 }
@@ -145,7 +145,7 @@ function renderOverlay(path) {
   const items = bottom.concat(more);
   overlayEl.innerHTML = `
     <div class="absolute inset-0 bg-black/40" data-close-menu></div>
-    <div role="dialog" aria-label="Menu" class="absolute top-0 inset-x-0 bg-background border-b border-border shadow-xl max-h-[80vh] overflow-y-auto">
+    <div role="dialog" aria-label="${esc(t('Menu'))}" class="absolute top-0 inset-x-0 bg-background border-b border-border shadow-xl max-h-[80vh] overflow-y-auto">
       <div class="max-w-5xl mx-auto px-4 md:px-6 py-4 pt-[64px]">
         <div class="grid grid-cols-2 gap-2.5">
           ${items.map((n) => `
@@ -184,13 +184,13 @@ function errorPageHtml() {
     <div class="page-enter px-4 md:px-6 pt-10">
       <div class="card p-6 text-center max-w-md mx-auto">
         <div class="mx-auto w-14 h-14 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-3">${icon('alert', 'w-7 h-7')}</div>
-        <h1 class="font-display text-xl font-extrabold">Something went wrong</h1>
-        <p class="text-sm text-muted-foreground mt-1">This page hit an unexpected problem. Your data is safe — try again, or head back home.</p>
+        <h1 class="font-display text-xl font-extrabold">${t('Something went wrong')}</h1>
+        <p class="text-sm text-muted-foreground mt-1">${t('This page hit an unexpected problem. Your data is safe — try again, or head back home.')}</p>
         <div class="flex gap-2 mt-5">
-          <button id="err-retry" class="flex-1 bg-primary text-primary-foreground font-bold py-2.5 rounded-xl">Try again</button>
-          <a href="#/" class="flex-1 border border-border font-bold py-2.5 rounded-xl text-center">Go home</a>
+          <button id="err-retry" class="flex-1 bg-primary text-primary-foreground font-bold py-2.5 rounded-xl">${t('Try again')}</button>
+          <a href="#/" class="flex-1 border border-border font-bold py-2.5 rounded-xl text-center">${t('Go home')}</a>
         </div>
-        <button id="err-reset" class="mt-4 text-xs font-semibold text-muted-foreground underline underline-offset-2">Still broken? Reset saved data</button>
+        <button id="err-reset" class="mt-4 text-xs font-semibold text-muted-foreground underline underline-offset-2">${t('Still broken? Reset saved data')}</button>
       </div>
     </div>`;
 }

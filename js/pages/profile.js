@@ -1,6 +1,6 @@
 // @ts-check
 // The profile page.
-import { t } from '../i18n.js';
+import { t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { allLots, allOrders, endSession } from '../remote.js';
 import { store } from '../store.js';
@@ -83,7 +83,7 @@ function renderFarmerProfile() {
   function mount(root) {
     root.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => {
       store.setLanguage(b.dataset.lang);
-      toast(`Language set to ${b.dataset.lang}`, { tone: 'success', icon: 'languages' });
+      toast(tf('Language set to {lang}', { lang: b.dataset.lang }), { tone: 'success', icon: 'languages' });
       navigateTo('#/profile', true);
     }));
     root.querySelector('#voice-toggle').addEventListener('click', () => {

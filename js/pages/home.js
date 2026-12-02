@@ -1,7 +1,7 @@
 // @ts-check
 // The home page.
 import * as D from '../data.js';
-import { greet, t } from '../i18n.js';
+import { t, greet, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { getOptions, offerCancelWindow } from '../logic.js';
 import { allLots, allOrders } from '../remote.js';
@@ -57,11 +57,11 @@ export function renderHome() {
     <div class="relative z-10 px-4 md:px-6 pt-6 flex items-start justify-between">
       <div>
         <h1 class="font-display text-2xl font-extrabold text-white drop-shadow-md">${greet(farmer.name)}</h1>
-        <button id="locate-home-btn" class="inline-flex items-center gap-1.5 text-white/90 text-sm font-semibold mt-0.5 drop-shadow">${icon('pin', 'w-4 h-4')}<span id="locate-home-label">${esc(farmer.location)}</span> <span class="text-[10px] underline underline-offset-2 opacity-90">(update)</span></button>
+        <button id="locate-home-btn" class="inline-flex items-center gap-1.5 text-white/90 text-sm font-semibold mt-0.5 drop-shadow">${icon('pin', 'w-4 h-4')}<span id="locate-home-label">${esc(farmer.location)}</span> <span class="text-[10px] underline underline-offset-2 opacity-90">${t('(update)')}</span></button>
       </div>
       <div class="text-right bg-white/85 backdrop-blur rounded-xl px-2.5 py-1.5 shadow-soft shrink-0">
         <div class="text-xl font-extrabold text-primary">${farmer.weather}°C</div>
-        <div class="text-[10px] text-muted-foreground font-semibold">Live</div>
+        <div class="text-[10px] text-muted-foreground font-semibold">${t('Live')}</div>
       </div>
     </div>
 
@@ -81,8 +81,8 @@ export function renderHome() {
         <div class="flex items-center gap-3">
           ${cropBadge(lot.crop, 'w-14 h-14', 'w-7 h-7')}
           <div class="min-w-0">
-            <div class="font-extrabold text-lg">${lot.crop}</div>
-            <div class="text-sm text-muted-foreground">${lot.quantity} ${lot.unit} · ${lot.grade}</div>
+            <div class="font-extrabold text-lg">${esc(t(lot.crop))}</div>
+            <div class="text-sm text-muted-foreground">${lot.quantity} ${lot.unit} · ${esc(t(lot.grade))}</div>
             <div class="text-xs text-muted-foreground mt-0.5">Harvest: ${esc(lot.harvestDate)} · ${esc(lot.location)}</div>
           </div>
         </div>
@@ -156,9 +156,9 @@ export function renderHome() {
       openModal(`
         <div class="p-5">
           <h3 class="font-extrabold text-lg mb-1">${t('Cancel Offer')}</h3>
-          <p class="text-sm text-muted-foreground mb-4">Cancel your accepted offer for ${lot.crop}? This is only possible within 24 hours of accepting, before the buyer arranges pickup. The lot will go back to "Recommendation Ready".</p>
+          <p class="text-sm text-muted-foreground mb-4">${tf('Cancel your accepted offer for {crop}? This is only possible within 24 hours of accepting, before the buyer arranges pickup. The lot will go back to "Recommendation Ready".', { crop: esc(t(lot.crop)) })}</p>
           <div class="flex gap-2">
-            <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">Keep Offer</button>
+            <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Keep Offer')}</button>
             <button id="confirm-cancel-offer" class="flex-1 bg-destructive text-destructive-foreground rounded-xl py-2.5 font-semibold">${t('Cancel Offer')}</button>
           </div>
         </div>`, {
@@ -175,12 +175,12 @@ export function renderHome() {
     root.querySelector('#voice-search-btn').addEventListener('click', () => {
       openModal(`
         <div class="p-5">
-          <h3 class="font-extrabold text-lg mb-3">Tap &amp; Speak</h3>
+          <h3 class="font-extrabold text-lg mb-3">${t('Tap &amp; Speak')}</h3>
           <div class="flex items-center gap-2">
-            <input id="vq-input" placeholder="Ask e.g. 'When should I sell tomato?'" class="flex-1 border border-border rounded-xl px-3 py-2.5 bg-background" />
+            <input id="vq-input" placeholder="${esc(t('Ask e.g. \'When should I sell tomato?\''))}" class="flex-1 border border-border rounded-xl px-3 py-2.5 bg-background" />
             <button id="vq-mic" aria-label="${t('Speak your question')}" class="w-11 h-11 shrink-0 rounded-full bg-primary text-primary-foreground flex items-center justify-center">${icon('mic', 'w-5 h-5')}</button>
           </div>
-          <button id="vq-go" class="w-full mt-4 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">Ask KisanMitra AI</button>
+          <button id="vq-go" class="w-full mt-4 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Ask KisanMitra AI')}</button>
         </div>`, {
         onMount: (m) => {
           const inp = m.querySelector('#vq-input');
@@ -198,19 +198,19 @@ export function renderHome() {
     root.querySelector('#edit-lot').addEventListener('click', () => {
       openModal(`
         <div class="p-5">
-          <h3 class="font-extrabold text-lg mb-3">Edit Produce Lot</h3>
+          <h3 class="font-extrabold text-lg mb-3">${t('Edit Produce Lot')}</h3>
           <label class="text-xs font-bold text-muted-foreground">Quantity (${lot.unit})</label>
           <input id="el-qty" type="number" min="1" value="${esc(lot.quantity)}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />
-          <label class="text-xs font-bold text-muted-foreground">Grade</label>
+          <label class="text-xs font-bold text-muted-foreground">${t('Grade')}</label>
           <select id="el-grade" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-4">
-            <option ${lot.grade === 'Premium Quality' ? 'selected' : ''}>Premium Quality</option>
-            <option ${lot.grade === 'Grade A' ? 'selected' : ''}>Grade A</option>
-            <option ${lot.grade === 'Grade B' ? 'selected' : ''}>Grade B</option>
+            <option ${lot.grade === 'Premium Quality' ? 'selected' : ''}>${t('Premium Quality')}</option>
+            <option ${lot.grade === 'Grade A' ? 'selected' : ''}>${t('Grade A')}</option>
+            <option ${lot.grade === 'Grade B' ? 'selected' : ''}>${t('Grade B')}</option>
           </select>
           <p class="text-xs text-destructive font-semibold min-h-[1rem] mb-2" data-form-error role="alert"></p>
           <div class="flex gap-2">
-            <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">Cancel</button>
-            <button id="save-lot" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">Save</button>
+            <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Cancel')}</button>
+            <button id="save-lot" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Save')}</button>
           </div>
         </div>`, {
         onMount: (m) => m.querySelector('#save-lot').addEventListener('click', () => {
