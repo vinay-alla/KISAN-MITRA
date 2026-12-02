@@ -33,7 +33,7 @@ Built for Smart India Hackathon 2026, **Problem Statement 26132** (*strengthenin
 | Price forecasts and their error figures | **Real** model and real historical prices ([Results](#-results)). The committed data ends in April 2026, so the app shows that forecast as **out of date** and gives rule-of-thumb advice until the data is refreshed |
 | AI assistant and photo grading | **Real Claude calls when `ANTHROPIC_API_KEY` is set**; tested against a mock, not yet verified against the live API. Grading accuracy has **not** been measured. Without a key: a rule-based assistant and a clearly labelled demo estimate |
 | Weather and place names | **Real** (Open-Meteo, OpenStreetMap), with fallbacks |
-| Mandi price cards and 7-day chart | **Sample data**, labelled; live prices only with a data.gov.in key |
+| Mandi price cards and 7-day chart | **Live Agmarknet prices when `DATA_GOV_IN_API_KEY` is set** (cards from today's list, chart = median of the modal prices reported each day); **labelled sample data** without a key or if the service fails. Tested against a stand-in service only, not yet against the real API |
 | Buyers, KYC records, transport and storage providers, FPO members | **Sample data** |
 | Farmer-reported prices, "Is this price fair?" and ratings | **Real** with the backend, but only as good as the number of users reporting: a comparison needs reports from 3 farmers. Nothing is shown from invented data |
 | MSP figures (wheat, soybean, cotton) | **Hand-entered** and checked against the linked PIB press releases on 2 December 2026; they must be updated by hand each season. None shown for onion or tomato (no MSP) |
@@ -94,6 +94,19 @@ More: [login](docs/screenshots/login.jpg) · [quality grading](docs/screenshots/
 | Wheat | 3.51 | 3.24 | 3.8 | **3.15** | 3.2 |
 | All crops | 10.12 | **10.06** | 11.47 | 10.33 | 10.26 |
 
+#### LightGBM against last week's price
+
+The naive baseline is the price on the same weekday a week before the day being forecast. MAPE in %; a negative change means LightGBM had the smaller error.
+
+| Crop | Last week's price | LightGBM | Change | Verdict | Best simple method | LightGBM beats it? |
+|---|---:|---:|---:|---|---|---|
+| Cotton | 1.71 | 1.49 | -0.22 pp (-12.9%) | LightGBM better | last price (1.4) | no |
+| Onion | 14.58 | 13.18 | -1.40 pp (-9.6%) | LightGBM better | last price (12.58) | no |
+| Soybean | 3.6 | 2.97 | -0.63 pp (-17.5%) | LightGBM better | 7-day average (3.04) | yes |
+| Tomato | 26.85 | 24.74 | -2.11 pp (-7.9%) | LightGBM better | 7-day average (23.7) | no |
+| Wheat | 3.8 | 3.15 | -0.65 pp (-17.1%) | LightGBM better | 7-day average (3.24) | yes |
+| All crops | 11.47 | 10.33 | -1.14 pp (-9.9%) | LightGBM better | 7-day average (10.06) | no |
+
 **Overall the model does not beat the best simple baseline** (10.33% against 10.06% for the 7-day average). It is the best method for: Soybean, Wheat. The 80% error band held the true price 78.3% of the time. Full tables: [ml/results.md](ml/results.md).
 
 ### Load test
@@ -111,11 +124,11 @@ More: [login](docs/screenshots/login.jpg) · [quality grading](docs/screenshots/
 
 | Suite | Tests |
 |---|---:|
-| Front end (`node --test`) | 178 |
-| API (`unittest`) | 104 |
-| ML pipeline (`unittest`) | 24 |
+| Front end (`node --test`) | 184 |
+| API (`unittest`) | 115 |
+| ML pipeline (`unittest`) | 36 |
 | Browser end-to-end (Playwright) | 6 |
-| **Total** | **312** |
+| **Total** | **341** |
 
 Interface languages: 3 (English, हिंदी, मराठी).
 

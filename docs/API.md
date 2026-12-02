@@ -31,6 +31,7 @@ python -m unittest discover -s server/tests -t .     # API tests
 | GET | `/health` | `{status, features: {ai, livePrices, forecast, realtime, demoAccounts}, forecastDataThrough, …}` — the front end uses it to detect a backend |
 | GET | `/catalog` | commodities, transport providers, storage facilities, buyers, order stages |
 | GET | `/mandi?commodity=&state=` | proxy for live mandi prices (503 unless `DATA_GOV_IN_API_KEY` is set), cached 5 min |
+| GET | `/mandi/trend?commodity=&state=` | last 7 days for the market chart: the median modal price reported each day across that state's mandis (days with no reports are left out). 503 without a key, 502 if the service is down; cached 6 h. Field names follow the historical resource that `ml/fetch_data.py` reads; tested against a stand-in, not yet against the live service |
 | GET | `/forecast?crop=&mandi=` | precomputed 1–14 day price forecasts with an 80% band (see below) |
 
 ### Accounts

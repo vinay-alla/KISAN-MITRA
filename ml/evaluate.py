@@ -38,6 +38,41 @@ def evaluate(rows, run):
     }
 
 
+TIE_PP = 0.05          # differences smaller than this many percentage points are called a tie
+SIMPLE = (('naive', 'last price'), ('seasonal', "last week's price"), ('ma7', '7-day average'))
+
+
+def versus(res, baseline='seasonal'):
+    """Per crop: the LightGBM model against one baseline (default: the price on the same weekday a week earlier).
+
+    The verdicts are computed from the scores, never written by hand, so a refresh cannot leave stale wording."""
+    out = []
+    for name, s in [*res['byCrop'].items(), ('All crops', res['overall'])]:
+        base, model = s[baseline]['mape'], s['model']['mape']
+        diff = round(model - base, 2)
+        best_key, best_label = min(SIMPLE, key=lambda kv: s[kv[0]]['mape'])
+        out.append({
+            'crop': name, 'baselineMape': base, 'modelMape': model, 'changePp': diff,
+            'changePct': round(100 * diff / base, 1) if base else 0.0,
+            'verdict': 'model' if diff < -TIE_PP else 'baseline' if diff > TIE_PP else 'tie',
+            'bestSimple': best_label, 'bestSimpleMape': s[best_key]['mape'],
+            'beatsBestSimple': s['model']['mape'] < s[best_key]['mape'] - TIE_PP,
+        })
+    return out
+
+
+VERDICT_TEXT = {'model': "LightGBM better", 'baseline': "last week's price better", 'tie': 'about equal'}
+
+
+def versus_table(rows):
+    lines = ["| Crop | Last week's price | LightGBM | Change | Verdict | Best simple method | LightGBM beats it? |", '|---|---:|---:|---:|---|---|---|']
+    for r in rows:
+        change = f"{r['changePp']:+.2f} pp ({r['changePct']:+.1f}%)"
+        lines.append(f"| {r['crop']} | {r['baselineMape']} | {r['modelMape']} | {change} | {VERDICT_TEXT[r['verdict']]} | "
+                     f"{r['bestSimple']} ({r['bestSimpleMape']}) | {'yes' if r['beatsBestSimple'] else 'no'} |")
+    return lines
+
+
 def markdown(res):
     run = res['run']
     lines = ['# Forecast backtest results', '']
@@ -56,6 +91,13 @@ def markdown(res):
                 cells = [f"**{s[k][metric]}**" if s[k][metric] == best else str(s[k][metric]) for k, _ in METHODS]
                 lines.append(f"| {name} | " + ' | '.join(cells) + f" | {s['n']} |")
             lines.append('')
+    rows = versus(res)
+    lost = [r['crop'] for r in rows[:-1] if not r['beatsBestSimple']]
+    lines += ["## LightGBM against last week's price (MAPE %)", '',
+              "\"Last week's price\" is the price on the same weekday one week before the day being forecast: a simple rule of thumb. "
+              "A negative change means LightGBM had the smaller error. The last two columns compare against the best of the three simple methods.", '',
+              *versus_table(rows), '',
+              ("LightGBM does **not** beat the best simple method for: " + ', '.join(lost) + '.') if lost else 'LightGBM beats the best simple method for every crop.', '']
     lines += [f"The 80% error band contained the actual price {res['overall']['bandCoveragePct']}% of the time in testing.", '']
     return '\n'.join(lines)
 

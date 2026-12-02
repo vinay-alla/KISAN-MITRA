@@ -42,4 +42,19 @@ Walk-forward test: 5 folds of 90 days (2025-01-26 to 2026-04-20), horizons 1-14 
 | 4-7 days | 165.8 | 178.0 | **162.1** | 163.0 | **162.1** | 112106 |
 | 8-14 days | 202.5 | 221.5 | **198.1** | 200.9 | 199.9 | 187721 |
 
+## LightGBM against last week's price (MAPE %)
+
+"Last week's price" is the price on the same weekday one week before the day being forecast: the naive baseline most farmers use. A negative change means LightGBM had the smaller error. The last two columns compare against the best of the three simple methods.
+
+| Crop | Last week's price | LightGBM | Change | Verdict | Best simple method | LightGBM beats it? |
+|---|---:|---:|---:|---|---|---|
+| Cotton | 1.71 | 1.49 | -0.22 pp (-12.9%) | LightGBM better | last price (1.4) | no |
+| Onion | 14.58 | 13.18 | -1.40 pp (-9.6%) | LightGBM better | last price (12.58) | no |
+| Soybean | 3.6 | 2.97 | -0.63 pp (-17.5%) | LightGBM better | 7-day average (3.04) | yes |
+| Tomato | 26.85 | 24.74 | -2.11 pp (-7.9%) | LightGBM better | 7-day average (23.7) | no |
+| Wheat | 3.8 | 3.15 | -0.65 pp (-17.1%) | LightGBM better | 7-day average (3.24) | yes |
+| All crops | 11.47 | 10.33 | -1.14 pp (-9.9%) | LightGBM better | 7-day average (10.06) | no |
+
+LightGBM does **not** beat the best simple method for: Cotton, Onion, Tomato.
+
 The 80% error band contained the actual price 78.3% of the time in testing.

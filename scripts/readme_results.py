@@ -2,6 +2,7 @@
 
     python scripts/readme_results.py            # run every test suite, then rewrite the section
     python scripts/readme_results.py --check    # exit 1 if the README's figures are out of date
+    python scripts/readme_results.py --keep-test-counts   # refresh forecast/load figures only (used by the weekly workflow)
 
 Forecast figures come from ml/results.json (python -m ml.evaluate), load figures from
 docs/PERFORMANCE.json (python -m server.loadtest --write docs/PERFORMANCE.md), test counts from running
@@ -16,6 +17,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from ml.evaluate import VERDICT_TEXT, versus, versus_table   # noqa: E402
+
 START, END = '<!-- results:start -->', '<!-- results:end -->'
 
 
@@ -43,6 +47,15 @@ def test_counts():
     }
 
 
+def existing_counts(text):
+    """The test counts already in the README's results table (so a forecast refresh need not rerun every suite)."""
+    block = text[text.index(START):text.index(END)]
+    found = {m.group(1): int(m.group(2)) for m in re.finditer(r'^\| (?!\*\*Total)([^|]+?) \| (\d+) \|$', block, re.M)}
+    if not found:
+        raise SystemExit('no test counts in the README to keep; run without --keep-test-counts')
+    return found
+
+
 def section(tests):
     res = json.loads((ROOT / 'ml' / 'results.json').read_text(encoding='utf-8'))
     perf = json.loads((ROOT / 'docs' / 'PERFORMANCE.json').read_text(encoding='utf-8'))
@@ -60,7 +73,11 @@ def section(tests):
     best_simple = min(('naive', 'ma7', 'seasonal'), key=lambda k: o[k]['mape'])
     verdict = 'beats' if o['model']['mape'] < o[best_simple]['mape'] else 'does not beat'
     better = [c for c, s in res['byCrop'].items() if s['model']['mape'] < min(s[k]['mape'] for k in ('naive', 'ma7', 'seasonal'))]
-    lines += ['', f"**Overall the model {verdict} the best simple baseline** ({o['model']['mape']}% against {o[best_simple]['mape']}% for the "
+    rows = versus(res)
+    lines += ['', "#### LightGBM against last week's price", '',
+              "The naive baseline is the price on the same weekday a week before the day being forecast. MAPE in %; a negative change means LightGBM had the smaller error.", '',
+              *versus_table(rows), '']
+    lines += [f"**Overall the model {verdict} the best simple baseline** ({o['model']['mape']}% against {o[best_simple]['mape']}% for the "
               f"{dict(columns)[best_simple].lower()}). It is the best method for: {', '.join(better) if better else 'no crop'}. "
               f"The 80% error band held the true price {o['bandCoveragePct']}% of the time. Full tables: [ml/results.md](ml/results.md).", '',
               '### Load test', '',
@@ -79,12 +96,13 @@ def section(tests):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--check', action='store_true', help='do not write; fail if the section is out of date')
+    ap.add_argument('--keep-test-counts', action='store_true', help='reuse the test counts already in the README instead of running every suite')
     args = ap.parse_args(argv)
     readme = ROOT / 'README.md'
     text = readme.read_text(encoding='utf-8')
     if START not in text or END not in text:
         raise SystemExit('README.md is missing the results markers')
-    updated = text[:text.index(START)] + section(test_counts()) + text[text.index(END) + len(END):]
+    updated = text[:text.index(START)] + section(existing_counts(text) if args.keep_test_counts else test_counts()) + text[text.index(END) + len(END):]
     if args.check:
         if updated != text:
             raise SystemExit('README.md results are out of date: run python scripts/readme_results.py')

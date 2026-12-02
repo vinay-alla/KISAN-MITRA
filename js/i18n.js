@@ -409,6 +409,9 @@ export const DICT = {
   'View buyer verification': { hi: 'खरीदार का सत्यापन देखें', mr: 'खरेदीदाराची पडताळणी पहा' },
   'View full offer verification': { hi: 'पूरे ऑफ़र का सत्यापन देखें', mr: 'संपूर्ण ऑफरची पडताळणी पहा' },
 
+  // live 7-day chart
+  'Live prices: median reported each day across {state} mandis, up to {date}. Source: Agmarknet via data.gov.in.': { hi: 'लाइव भाव: {state} की मंडियों में हर दिन बताए गए भावों का माध्य, {date} तक। स्रोत: Agmarknet, data.gov.in के ज़रिए।', mr: 'थेट भाव: {state} मधील मंडयांमध्ये दररोज नोंदवलेल्या भावांचा मध्य, {date} पर्यंत. स्रोत: Agmarknet, data.gov.in मार्फत.' },
+
   // grievances
   'Grievances': { hi: 'शिकायतें', mr: 'तक्रारी' },
   'Raise an issue with an order, payment or buyer and track it to resolution': { hi: 'ऑर्डर, भुगतान या खरीदार की समस्या दर्ज करें और समाधान तक ट्रैक करें', mr: 'ऑर्डर, पेमेंट किंवा खरेदीदाराची समस्या नोंदवा आणि निराकरणापर्यंत मागोवा घ्या' },

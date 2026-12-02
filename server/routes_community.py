@@ -383,7 +383,7 @@ def mandi_proxy(ctx):
     params = {'api-key': ctx.cfg.mandi_api_key, 'format': 'json', 'limit': '12', 'filters[commodity]': commodity}
     if state:
         params['filters[state]'] = state
-    url = f'https://api.data.gov.in/resource/{MANDI_RESOURCE}?' + urllib.parse.urlencode(params)
+    url = f'{ctx.cfg.mandi_base_url}/resource/{MANDI_RESOURCE}?' + urllib.parse.urlencode(params)
     try:
         with urllib.request.urlopen(url, timeout=5) as resp:
             body = resp.read()

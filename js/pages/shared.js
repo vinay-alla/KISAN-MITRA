@@ -318,10 +318,36 @@ export async function fetchLiveMandiPrices(commodityName, stateName) {
       maxPrice: Number(r.max_price) || null,
       arrivals: r.district ? `${r.district} dist.` : '—',
       distance: '—',
-      trend: 'flat',
+      trend: null,            // one day of data says nothing about direction: show no badge rather than a made-up "Stable"
       arrivalDate: r.arrival_date || null,
     }))
     .filter((m) => m.price > 0);
+}
+
+// The last 7 days of prices from the server's trend endpoint (median modal price across the state's mandis,
+// from data.gov.in). Throws unless at least 3 days came back, so a thin answer never replaces the sample chart.
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export async function fetchLiveTrend(commodityName, stateName) {
+  const url = `./api/mandi/trend?commodity=${encodeURIComponent(commodityName)}` + (stateName ? `&state=${encodeURIComponent(stateName)}` : '');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  let res;
+  try {
+    res = await fetch(url, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!res.ok) throw new Error('7-day price trend unavailable');
+  const data = await res.json();
+  const days = (Array.isArray(data?.days) ? data.days : []).filter((d) => Number(d?.price) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(String(d?.date)));
+  if (days.length < 3) throw new Error('Not enough live days to draw a trend');
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    prices: days.map((d) => Number(d.price)),
+    labels: days.map((d) => (d.date === today ? 'Today' : WEEKDAYS[new Date(`${d.date}T12:00:00Z`).getUTCDay()])),
+    state: String(data.state || stateName || ''),
+    through: days[days.length - 1].date,
+  };
 }
 
 // Wires a "use my location" button: shows a locating state, resolves real GPS + live

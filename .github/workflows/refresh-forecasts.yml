@@ -1,7 +1,9 @@
 name: Refresh forecasts
 
-# Fetches new mandi prices, retrains, re-evaluates and commits the forecast the server serves.
-# Needs the repository secret DATA_GOV_IN_API_KEY; without it the job does nothing.
+# Every Monday: fetch new mandi prices, retrain, re-run the walk-forward backtest, check the result is sound,
+# then commit the forecast the server serves plus the results tables and the README figures.
+# Needs the repository secret DATA_GOV_IN_API_KEY. Without it the run is green but shows a warning, because
+# there is nothing to refresh with. Not yet run against the live API: check the first run by hand.
 on:
   workflow_dispatch:
   schedule:
@@ -16,33 +18,56 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     env:
       DATA_GOV_IN_API_KEY: ${{ secrets.DATA_GOV_IN_API_KEY }}
     steps:
       - name: Check for the API key
         id: key
         run: |
-          if [ -n "$DATA_GOV_IN_API_KEY" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "No DATA_GOV_IN_API_KEY secret; skipping."; fi
+          if [ -n "$DATA_GOV_IN_API_KEY" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No DATA_GOV_IN_API_KEY repository secret, so nothing was refreshed. Add it under Settings > Secrets and variables > Actions."
+            echo "### Forecasts were not refreshed" >> "$GITHUB_STEP_SUMMARY"
+            echo "The \`DATA_GOV_IN_API_KEY\` secret is not set. See docs/DEPLOY.md." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/checkout@v4
         if: steps.key.outputs.present
       - uses: actions/setup-python@v5
         if: steps.key.outputs.present
         with:
           python-version: '3.12'
-      - if: steps.key.outputs.present
+      - name: Install the ML requirements
+        if: steps.key.outputs.present
         run: pip install -r ml/requirements.txt
-      - if: steps.key.outputs.present
+      - name: Fetch prices from data.gov.in
+        if: steps.key.outputs.present
         run: python -m ml.fetch_data --since "$(date -d '3 years ago' +%F)"
-      - if: steps.key.outputs.present
+      - name: Train and run the walk-forward backtest
+        if: steps.key.outputs.present
         run: |
           python -m ml.train_forecast --source "Agmarknet daily mandi prices via the data.gov.in API"
           python -m ml.evaluate
-      - if: steps.key.outputs.present
+      - name: Check the refresh is not worse than what is committed
+        if: steps.key.outputs.present
+        run: python scripts/check_refresh.py
+      - name: ML tests
+        if: steps.key.outputs.present
         run: python -m unittest discover -s ml/tests -t .
+      - name: Update the README figures
+        if: steps.key.outputs.present
+        run: python scripts/readme_results.py --keep-test-counts
       - name: Commit if changed
         if: steps.key.outputs.present
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add server/forecasts.json ml/results.json ml/results.md
-          git diff --cached --quiet || (git commit -m 'Refresh price forecasts and backtest results' && git push)
+          git add server/forecasts.json ml/results.json ml/results.md README.md
+          if git diff --cached --quiet; then
+            echo "No change in forecasts or results."
+          else
+            git commit -m 'Refresh price forecasts and backtest results'
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push
+          fi

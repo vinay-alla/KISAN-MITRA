@@ -57,8 +57,13 @@ Forecasts older than seven days are shown as out of date. With a data.gov.in key
 2. **Actions → Refresh forecasts → Run workflow** (it also runs weekly). It fetches, trains, evaluates and
    commits `server/forecasts.json` and the results; Render redeploys on the commit.
 
+Before committing, `scripts/check_refresh.py` refuses a refresh that lost crops, lost most of the series, or
+whose data is more than 14 days old, so a bad API day cannot overwrite good forecasts. Without the secret the
+run is green but shows a warning and changes nothing.
+
 This workflow has not been run yet: the historical API's fields are only tested against a mock until a key
-exists. If it fails, nothing is committed.
+exists, so check the first run by hand. The same key, set on the web service, also switches the market page's
+price cards and 7-day chart from labelled sample data to live prices.
 
 ## GitHub Pages (static demo)
 

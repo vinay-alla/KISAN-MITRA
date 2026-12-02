@@ -8,13 +8,13 @@ import { forecastFor, outdatedForecastFor } from '../forecast.js';
 import { t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { esc, inr, stateFromLocation } from '../util.js';
-import { cropBadge, cropThumb, currentFarmer, farmerReportsHtml, fetchLiveMandiPrices, mspLineHtml, openReportPriceModal, pageWrap, sellHoldCardHtml, sparkline, trendBadge } from './shared.js';
+import { cropBadge, cropThumb, currentFarmer, farmerReportsHtml, fetchLiveMandiPrices, fetchLiveTrend, mspLineHtml, openReportPriceModal, pageWrap, sellHoldCardHtml, sparkline, trendBadge } from './shared.js';
 
 /* ---------------- MARKET INTELLIGENCE ---------------- */
 
 const canReport = () => isRemote() && ['farmer', 'fpo_operator'].includes(store.get().user?.role);
 
-function mandiRowHtml(m, i) {
+export function mandiRowHtml(m, i) {
   return `
     <div class="card p-3 flex items-center justify-between ${i === 0 ? 'border-primary/40' : ''}">
       <div>
@@ -23,7 +23,7 @@ function mandiRowHtml(m, i) {
       </div>
       <div class="text-right">
         <div class="font-extrabold">${inr(m.price)}</div>
-        ${trendBadge(m.trend)}
+        ${m.trend ? trendBadge(m.trend) : ''}
       </div>
     </div>`;
 }
@@ -102,8 +102,8 @@ export function renderMarket(initialId) {
         </div>
         <div class="ml-auto">${forecastFor(commodity.name) ? '' : trendBadge(commodity.forecast)}</div>
       </div>
-      ${sparkline(commodity.trend, commodity.days)}
-      <p class="text-[10px] text-muted-foreground mt-1">${t('Sample 7-day prices (illustrative)')}</p>
+      <div id="trend-chart">${sparkline(commodity.trend, commodity.days)}</div>
+      <p id="trend-note" class="text-[10px] text-muted-foreground mt-1">${t('Sample 7-day prices (illustrative)')}</p>
       ${forecastPanelHtml(commodity)}
       <div class="mt-3">${sellHoldCardHtml(commodity)}</div>
       <div id="reports-slot">${farmerReportsHtml(commodity.name, reportsFor(commodity.name), canReport())}</div>
@@ -140,6 +140,22 @@ export function renderMarket(initialId) {
     const bodyEl = root.querySelector('#market-body');
     let current = selected;
 
+    // The 7-day chart: live when the server has a data.gov.in key, otherwise the labelled sample chart stays.
+    async function loadTrend(commodity) {
+      const chart = bodyEl.querySelector('#trend-chart');
+      const note = bodyEl.querySelector('#trend-note');
+      if (!chart || !note) return;
+      try {
+        const live = await fetchLiveTrend(commodity.name, stateFromLocation(currentFarmer().location));
+        if (current !== commodity) return;
+        chart.innerHTML = sparkline(live.prices, live.labels);
+        note.textContent = tf('Live prices: median reported each day across {state} mandis, up to {date}. Source: Agmarknet via data.gov.in.', { state: live.state, date: live.through });
+      } catch {
+        if (current !== commodity) return;
+        note.textContent = t('Sample 7-day prices (illustrative)');
+      }
+    }
+
     async function loadLive(commodity) {
       const badge = bodyEl.querySelector('#live-badge');
       const note = bodyEl.querySelector('#live-note');
@@ -152,6 +168,8 @@ export function renderMarket(initialId) {
         if (current !== commodity) return; // user switched crops while this was in flight
         list.innerHTML = [...liveMandis].sort((a, b) => b.price - a.price).map(mandiRowHtml).join('');
         badge.innerHTML = liveBadgeHtml('live');
+        const best = bodyEl.querySelector('#today-price');
+        if (best) best.textContent = inr(Math.max(...liveMandis.map((m) => m.price)));
         note.textContent = `Source: eNAM / Agmarknet, data.gov.in — arrival date ${liveMandis[0]?.arrivalDate || 'today'}.`;
       } catch (e) {
         if (current !== commodity) return;
@@ -180,11 +198,13 @@ export function renderMarket(initialId) {
       bodyEl.innerHTML = body(c);
       bodyEl.querySelector('#mandi-refresh').addEventListener('click', () => loadLive(current));
       loadLive(c);
+      loadTrend(c);
       loadFarmerReports(c);
     }));
 
     bodyEl.querySelector('#mandi-refresh').addEventListener('click', () => loadLive(current));
     loadLive(current);
+    loadTrend(current);
     loadFarmerReports(current);
   }
 
