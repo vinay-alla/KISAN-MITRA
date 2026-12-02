@@ -1,14 +1,16 @@
 // @ts-check
 // Helpers used by more than one page.
+import { loadReports } from '../reports.js';
+import { api } from '../api.js';
 import * as D from '../data.js';
 import { forecastFor } from '../forecast.js';
 import { currentLangCode, t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
-import { GRIEVANCE_TYPES, sellOrHoldAnalysis, validateGrievance } from '../logic.js';
-import { allLots, allOrders, endSession } from '../remote.js';
+import { GRIEVANCE_TYPES, currentMsp, mspGap, priceCheck, sellOrHoldAnalysis, validateGrievance } from '../logic.js';
+import { allLots, allOrders, endSession, isRemote, pull as pullNow } from '../remote.js';
 import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
-import { esc, initials, inr, newId, phoneKey } from '../util.js';
+import { esc, initials, inr, newId, phoneKey, toNumber } from '../util.js';
 
 /* ---------------- helpers ---------------- */
 
@@ -848,3 +850,156 @@ export function openGrievanceModal({ orderId = '', onSaved } = {}) {
 export let navigateTo = (hash) => { location.hash = hash; };
 /** @param {(hash: string) => void} fn */
 export function setNavigator(fn) { navigateTo = fn; }
+
+/* ---------------- REPUTATION (from ratings left after real trades) ---------------- */
+
+// `rep` comes from the server: {count, average, paidOnTimePct, provisional}, or null for someone never rated.
+export function reputationChipHtml(rep) {
+  const count = Number(rep?.count);
+  if (!rep || !(count > 0) || !Number.isFinite(Number(rep.average))) {
+    return `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">${t('New — no ratings yet')}</span>`;
+  }
+  const paid = Number.isFinite(Number(rep.paidOnTimePct)) && rep.paidOnTimePct !== null ? ` · ${esc(tf('paid on time {pct}%', { pct: Math.round(Number(rep.paidOnTimePct)) }))}` : '';
+  const few = rep.provisional ? ` · ${t('only a few ratings')}` : '';
+  return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-accent/20 text-accent-foreground" title="${t('Ratings from completed trades')}">${icon('star', 'w-3 h-3')}${esc(Number(rep.average).toFixed(1))} · ${esc(tf('{n} ratings', { n: count }))}${paid}${few}</span>`;
+}
+
+// Rate the other side of a delivered order. The farmer can also say whether payment arrived on time.
+export function openRatingModal({ order, asFarmer, onDone }) {
+  let stars = 0;
+  let onTime = null;
+  const askPaid = asFarmer && order.stage === D.ORDER_STAGES.length - 1;
+  openModal(`
+    <form class="p-5" id="rate-form" novalidate>
+      <h3 class="font-extrabold text-lg mb-1">${t(asFarmer ? 'Rate this buyer' : 'Rate this farmer')}</h3>
+      <p class="text-xs text-muted-foreground mb-3">${esc(order.crop)} · ${esc(order.quantity)} ${esc(order.unit)} · ${esc(order.id)}</p>
+      <div class="flex gap-1 mb-3" role="radiogroup" aria-label="${t('Rating')}">
+        ${[1, 2, 3, 4, 5].map((n) => `<button type="button" role="radio" aria-checked="false" data-star="${n}" aria-label="${n}" class="w-10 h-10 rounded-xl border border-border font-extrabold text-lg text-muted-foreground transition">${n}</button>`).join('')}
+      </div>
+      ${askPaid ? `
+        <div class="text-xs font-bold text-muted-foreground mb-1">${t('Was payment made on time?')}</div>
+        <div class="flex gap-2 mb-3">
+          <button type="button" data-paid="1" class="flex-1 border border-border rounded-xl py-2 text-sm font-bold">${t('Yes')}</button>
+          <button type="button" data-paid="0" class="flex-1 border border-border rounded-xl py-2 text-sm font-bold">${t('No')}</button>
+        </div>` : ''}
+      <label for="rate-comment" class="text-xs font-bold text-muted-foreground">${t('Comment (optional)')}</label>
+      <textarea id="rate-comment" rows="3" maxlength="300" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1"></textarea>
+      <p id="rate-error" class="text-xs text-destructive font-semibold min-h-[1rem] mt-1 mb-2" role="alert"></p>
+      <div class="flex gap-2">
+        <button type="button" data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Cancel')}</button>
+        <button type="submit" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Submit')}</button>
+      </div>
+    </form>`, {
+    onMount: (m) => {
+      const mark = (selector, picked, isOn) => m.querySelectorAll(selector).forEach((b) => {
+        const on = isOn(b);
+        b.setAttribute('aria-checked', String(on));
+        b.className = b.className.replace(/bg-primary text-primary-foreground border-primary|border-border text-muted-foreground/g, '').trim() + (on ? ' bg-primary text-primary-foreground border-primary' : ' border-border text-muted-foreground');
+      });
+      m.querySelectorAll('[data-star]').forEach((b) => b.addEventListener('click', () => { stars = Number(b.dataset.star); mark('[data-star]', stars, (x) => Number(x.dataset.star) <= stars); }));
+      m.querySelectorAll('[data-paid]').forEach((b) => b.addEventListener('click', () => { onTime = b.dataset.paid === '1'; mark('[data-paid]', onTime, (x) => (x.dataset.paid === '1') === onTime); }));
+      m.querySelector('#rate-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const err = m.querySelector('#rate-error');
+        if (!stars) { err.textContent = t('Please pick a rating from 1 to 5.'); return; }
+        try {
+          await api.post(`api/orders/${encodeURIComponent(order.id)}/rating`, { stars, comment: m.querySelector('#rate-comment').value.trim(), ...(askPaid && onTime !== null ? { paidOnTime: onTime } : {}) });
+          closeModal();
+          toast('Thank you — your rating was saved.', { tone: 'success', icon: 'star' });
+          await pullNow();
+          if (onDone) onDone();
+        } catch (error) { err.textContent = error.message; }
+      });
+    },
+  });
+}
+
+/* ---------------- PRICE DISCOVERY: MSP, farmer reports, "is this fair?" ---------------- */
+
+export function mspLineHtml(crop, price = null) {
+  const msp = currentMsp(crop);
+  if (!msp) {
+    return `<div class="text-[11px] text-muted-foreground">${t('No government support price (MSP) for this crop.')}</div>`;
+  }
+  const gap = mspGap(price, msp);
+  const verdict = !gap ? '' : gap.below
+    ? `<span class="font-bold text-destructive"> · ${esc(tf('{amount} below MSP', { amount: inr(Math.abs(gap.diff)) }))}</span>`
+    : `<span class="font-bold text-primary"> · ${esc(tf('{amount} above MSP', { amount: inr(gap.diff) }))}</span>`;
+  return `<div class="text-[11px] text-muted-foreground">${t('Support price (MSP)')}: <b class="text-foreground">${inr(msp.price)}</b>/qtl · ${esc(msp.season)}${verdict}
+    · <a href="${esc(msp.url)}" target="_blank" rel="noopener noreferrer" class="underline">${t('source')}</a></div>`;
+}
+
+// What other farmers reported, and how a given price compares. `reports` is the server's aggregate (or null).
+export function priceCheckHtml({ crop, price, reports }) {
+  const check = priceCheck({ price, reports });
+  const o = reports && reports.overall;
+  const lines = [];
+  if (check.verdict === 'unknown') {
+    lines.push(`<p class="text-xs text-muted-foreground">${t(isRemote() ? 'Not enough farmer-reported prices yet to compare. Reports from 3 farmers are needed.' : 'Farmer-reported prices appear when you are connected to the Kisan Mitra server.')}</p>`);
+  } else {
+    const text = { below: '{pct}% below the typical price farmers reported (₹{ref} per quintal). Other bids may pay more.',
+      inline: 'Close to the typical price farmers reported (₹{ref} per quintal).', above: '{pct}% above the typical price farmers reported (₹{ref} per quintal).' }[check.verdict];
+    const tone = check.verdict === 'below' ? 'text-destructive' : check.verdict === 'above' ? 'text-primary' : 'text-foreground';
+    lines.push(`<p class="text-sm font-semibold ${tone}">${esc(tf(text, { pct: Math.abs(check.gapPct).toFixed(0), ref: Math.round(check.reference).toLocaleString('en-IN') }))}</p>
+      <p class="text-[11px] text-muted-foreground">${esc(tf('Median of {n} reports from {r} farmers in the last {d} days.', { n: o.reports, r: o.reporters, d: reports.days }))}</p>`);
+  }
+  return `<div class="card p-4" id="price-check">
+    <div class="flex items-center gap-2 mb-2"><span class="text-primary">${icon('scale', 'w-4 h-4')}</span><h3 class="font-extrabold text-sm">${t('Is this price fair?')}</h3></div>
+    ${Number(price) > 0 ? `<div class="text-xs mb-1">${t('Best bid')}: <b>${inr(price)}</b>/qtl ${esc(crop)}</div>` : ''}
+    ${lines.join('')}
+    <div class="mt-2">${mspLineHtml(crop, price)}</div>
+  </div>`;
+}
+
+export function farmerReportsHtml(crop, reports, canReport) {
+  const rows = reports && reports.mandis && reports.mandis.length
+    ? `<div class="space-y-1.5">${reports.mandis.slice(0, 6).map((m) => `
+        <div class="flex items-center justify-between text-sm"><span class="font-semibold">${esc(m.mandi)}</span>
+        <span><b>${inr(m.median)}</b> <span class="text-[10px] text-muted-foreground">${esc(tf('{n} reports · {lo}–{hi}', { n: m.reports, lo: inr(m.low), hi: inr(m.high) }))}</span></span></div>`).join('')}</div>`
+    : `<p class="text-xs text-muted-foreground">${t(isRemote() ? 'No prices reported yet. Be the first: tell other farmers what you got.' : 'Farmer-reported prices appear when you are connected to the Kisan Mitra server.')}</p>`;
+  return `<div class="mt-5 rounded-xl bg-muted p-3" id="farmer-reports">
+    <div class="flex items-center justify-between gap-2 mb-2">
+      <div class="flex items-center gap-1.5 text-xs font-bold">${icon('users', 'w-3.5 h-3.5')}${t('Prices farmers reported')}</div>
+      ${canReport ? `<button type="button" data-report-price class="text-[11px] font-bold text-primary border border-primary/40 rounded-full px-2.5 py-1 hover:bg-primary-light transition">${t('Report my price')}</button>` : ''}
+    </div>
+    ${rows}
+    <p class="text-[10px] text-muted-foreground mt-2">${t('Reported by farmers on Kisan Mitra, last 3 days. Not official data.')}</p>
+  </div>`;
+}
+
+export function openReportPriceModal(commodity, onDone) {
+  openModal(`
+    <form class="p-5" id="report-form" novalidate>
+      <h3 class="font-extrabold text-lg mb-1">${t('Report the price you got')}</h3>
+      <p class="text-xs text-muted-foreground mb-3">${t('Helps other farmers see what buyers really pay. Your name is never shown.')}</p>
+      <label for="rp-mandi" class="text-xs font-bold text-muted-foreground">${t('Market')}</label>
+      <input id="rp-mandi" list="rp-mandis" maxlength="40" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" placeholder="${t('e.g. Lasalgaon')}" />
+      <datalist id="rp-mandis">${commodity.mandis.map((m) => `<option value="${esc(m.name)}"></option>`).join('')}</datalist>
+      <label for="rp-price" class="text-xs font-bold text-muted-foreground">${esc(commodity.name)} — ${t('price per quintal (₹)')}</label>
+      <input id="rp-price" type="number" inputmode="decimal" min="1" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />
+      <label for="rp-qty" class="text-xs font-bold text-muted-foreground">${t('Quantity sold (quintals, optional)')}</label>
+      <input id="rp-qty" type="number" inputmode="decimal" min="0" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" />
+      <p id="rp-error" class="text-xs text-destructive font-semibold min-h-[1rem] mt-1 mb-2" role="alert"></p>
+      <div class="flex gap-2">
+        <button type="button" data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Cancel')}</button>
+        <button type="submit" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Submit')}</button>
+      </div>
+    </form>`, {
+    onMount: (m) => m.querySelector('#report-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = m.querySelector('#rp-error');
+      const mandi = m.querySelector('#rp-mandi').value.trim();
+      const price = toNumber(m.querySelector('#rp-price').value, 0);
+      const qty = toNumber(m.querySelector('#rp-qty').value, 0);
+      if (mandi.length < 2) { err.textContent = t('Enter the market name.'); return; }
+      if (!(price > 0)) { err.textContent = t('Enter a price above zero.'); return; }
+      try {
+        await api.post('api/price-reports', { crop: commodity.name, mandi, price, ...(qty > 0 ? { quantity: qty } : {}) });
+        closeModal();
+        toast('Thank you — your price was added.', { tone: 'success', icon: 'checkCircle' });
+        await loadReports(commodity.name, { force: true });
+        if (onDone) onDone();
+      } catch (error) { err.textContent = error.message; }
+    }),
+  });
+}

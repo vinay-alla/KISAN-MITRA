@@ -345,3 +345,33 @@ export function overallGradeFrom(factors) {
   if (avg >= 78) return 'Grade A';
   return 'Grade B';
 }
+
+/* ---------------- is this price fair? ---------------- */
+
+/** The MSP in force on `today` for a crop, or null (tomato, onion, or before the first listed season). */
+export function currentMsp(crop, today = new Date().toISOString().slice(0, 10)) {
+  const list = (D.MSP && D.MSP[crop]) || [];
+  const live = list.filter((m) => m.from <= today).sort((a, b) => b.from.localeCompare(a.from));
+  return live[0] || null;
+}
+
+/** How a price compares with an MSP: {diff, pct, below}, or null when there is nothing to compare. */
+export function mspGap(price, msp) {
+  if (!msp || !(Number(price) > 0)) return null;
+  const diff = Number(price) - msp.price;
+  return { diff, pct: (diff / msp.price) * 100, below: diff < 0 };
+}
+
+const FAIR_BAND_PCT = 5;
+
+/**
+ * Compare one price with what other farmers reported. Needs reports from at least 3 different people
+ * (reports.overall.reliable); otherwise the honest answer is "unknown", not a guess.
+ */
+export function priceCheck({ price, reports }) {
+  const o = reports && reports.overall;
+  if (!(Number(price) > 0) || !o || !o.reliable || !(Number(o.median) > 0)) return { verdict: 'unknown', reference: null, gapPct: null, reporters: o ? o.reporters || 0 : 0 };
+  const gapPct = (Number(price) / Number(o.median) - 1) * 100;
+  const verdict = gapPct < -FAIR_BAND_PCT ? 'below' : gapPct > FAIR_BAND_PCT ? 'above' : 'inline';
+  return { verdict, reference: Number(o.median), gapPct, reporters: o.reporters };
+}

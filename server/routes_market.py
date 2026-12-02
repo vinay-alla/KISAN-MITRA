@@ -1,8 +1,10 @@
-"""Marketplace: lots, offers/bids and orders."""
-from .core import audit, lot_dict, notify, offer_dict, order_dict, route, require_role
+"""Marketplace: lots, buyer demands, offers/bids and orders."""
+from datetime import date, timedelta
+
+from .core import audit, lot_dict, notify, offer_dict, order_dict, reputations, route, require_role
 from .routes_auth import market_lot
 from .seed import catalogue
-from .util import ApiError, bad, client_id, conflict, display_date, forbidden, new_id, not_found, now_ms, number, text
+from .util import ApiError, bad, client_id, conflict, display_date, forbidden, iso, new_id, not_found, now_ms, number, text
 
 GRADES = ('Premium Quality', 'Grade A', 'Grade B')
 LOT_STATUSES = ('Recommendation Ready', 'Offer Accepted', 'Pending Pickup', 'Payment Received', 'Sold')
@@ -85,6 +87,10 @@ def create_lot(ctx):
             " VALUES (?,?,?,?, 'Quintals', ?,?,?,?,?,?,?)",
             (lot_id, ctx.user['id'], f['crop'], f['quantity'], f['grade'], f.get('harvest_date', 'Not set'),
              f.get('location') or ctx.user['location'], f.get('asking_price'), f.get('photo'), now, now))
+        # buyers who asked for this crop are told straight away
+        since = now - DEMAND_DAYS * 86400 * 1000
+        for buyer in c.execute("SELECT DISTINCT buyer_id FROM demands WHERE crop = ? AND status = 'Open' AND created_at >= ? LIMIT ?", (f['crop'], since, NOTIFY_LIMIT)).fetchall():
+            notify(c, buyer['buyer_id'], 'demand', f"New {f['crop']} lot matches your demand", f"{f['quantity']:g} qtl, {f['grade']}.", '#/browse')
     audit(ctx, 'lot_create', 'lot', lot_id)
     return 201, {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (lot_id,)))}
 
@@ -138,7 +144,124 @@ def market_lots(ctx):
     if q:
         rows = [r for r in rows if q in r['crop'].lower() or q in r['owner_name'].lower() or q in (r['location'] or '').lower()]
     limit, offset = ctx.q_int('limit', 50, 1, 100), ctx.q_int('offset', 0, 0, 10_000)
-    return {'lots': [market_lot(r) for r in rows[offset:offset + limit]], 'total': len(rows)}
+    page = rows[offset:offset + limit]
+    reps = reputations(ctx.db, [r['user_id'] for r in page])
+    return {'lots': [market_lot(r, reps) for r in page], 'total': len(rows)}
+
+
+# ------------------------------------------------------------------ buyer demands (the demand board)
+
+DEMAND_DAYS = 30           # a demand stays on the board this long unless the buyer closes it
+NOTIFY_LIMIT = 25          # people told about one new demand / lot
+
+
+def _demand_rows(db, where, args):
+    since = now_ms() - DEMAND_DAYS * 86400 * 1000
+    return db.all(
+        "SELECT d.*, u.company, u.full_name FROM demands d JOIN users u ON u.id = d.buyer_id"
+        f" WHERE d.status = 'Open' AND d.created_at >= ? {where} ORDER BY d.created_at DESC LIMIT 100", (since, *args))
+
+
+def _demand_dict(row, reps, mine=None, responded=None, responses=0):
+    out = {'id': row['id'], 'crop': row['crop'], 'quantity': row['quantity'], 'grade': row['grade'], 'price': row['price'],
+           'neededBy': row['needed_by'], 'note': row['note'], 'buyer': row['company'] or row['full_name'], 'createdAt': iso(row['created_at']),
+           'buyerReputation': reps.get(row['buyer_id']), 'responses': responses}
+    if mine is not None:
+        out['myLots'] = mine
+        out['respondedLots'] = responded or []
+    return out
+
+
+@route('POST', '/api/demands', roles=('buyer',))
+def post_demand(ctx):
+    if ctx.user['is_demo']:
+        raise ApiError(403, 'demo_locked', 'This is a shared demo account, so it cannot post demands. Create your own account to try it.')
+    b = ctx.body()
+    crop = text(b.get('crop'), 'Crop', min_len=1, max_len=40)
+    if crop not in _crops():
+        raise bad('Unknown crop.', 'invalid_crop')
+    quantity = number(b.get('quantity'), 'Quantity', minimum=1, maximum=MAX_QTY)
+    price = number(b.get('price'), 'Price', minimum=1, maximum=1_000_000)
+    grade = b.get('grade') if b.get('grade') in (*GRADES, 'Any') else 'Any' if b.get('grade') in (None, '') else None
+    if grade is None:
+        raise bad('grade must be one of: Any, ' + ', '.join(GRADES))
+    needed = b.get('neededBy')
+    if needed not in (None, ''):
+        try:
+            when = date.fromisoformat(str(needed))
+        except ValueError:
+            raise bad('neededBy must be a date like 2026-12-31.')
+        if not date.today() <= when <= date.today() + timedelta(days=180):
+            raise bad('neededBy must be within the next 180 days.')
+        needed = when.isoformat()
+    else:
+        needed = None
+    note = text(b.get('note'), 'Note', max_len=200, required=False)
+    now = now_ms()
+    with ctx.db.transaction() as c:
+        if c.execute("SELECT COUNT(*) AS n FROM demands WHERE buyer_id = ? AND status = 'Open'", (ctx.user['id'],)).fetchone()['n'] >= 10:
+            raise conflict('You already have 10 open demands. Close one first.', 'too_many_demands')
+        did = _unique_id(c, 'demands', 'DEM', client_id(b.get('id'), 'DEM'))
+        c.execute('INSERT INTO demands(id, buyer_id, crop, quantity, grade, price, needed_by, note, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
+                  (did, ctx.user['id'], crop, quantity, grade, price, needed, note, now))
+        name = ctx.user['company'] or ctx.user['full_name']
+        for f in c.execute("SELECT DISTINCT user_id FROM lots WHERE crop = ? AND status NOT IN ('Offer Accepted','Pending Pickup','Payment Received','Sold') AND user_id != ? LIMIT ?",
+                           (crop, ctx.user['id'], NOTIFY_LIMIT)).fetchall():
+            notify(c, f['user_id'], 'demand', f'A buyer wants {quantity:g} qtl of {crop}', f'{name} will pay up to ₹{price:g}/qtl.', '#/demands')
+    audit(ctx, 'demand_post', 'demand', did)
+    row = _demand_rows(ctx.db, 'AND d.id = ?', (did,))[0]
+    return 201, {'demand': _demand_dict(row, {})}
+
+
+@route('GET', '/api/demands', roles=('buyer', 'farmer', 'fpo_operator'))
+def list_demands(ctx):
+    crop = ctx.q('crop')
+    extra, args = ('AND d.crop = ?', (crop,)) if crop else ('', ())
+    if ctx.user['role'] == 'buyer':
+        rows = _demand_rows(ctx.db, 'AND d.buyer_id = ?' + (' ' + extra if extra else ''), (ctx.user['id'], *args))
+    else:
+        rows = _demand_rows(ctx.db, extra, args)
+    ids = [r['id'] for r in rows]
+    counts = {r['demand_id']: r['n'] for r in ctx.db.all(f"SELECT demand_id, COUNT(*) AS n FROM demand_responses WHERE demand_id IN ({','.join('?' * len(ids)) or 'NULL'}) GROUP BY demand_id", ids)}
+    reps = reputations(ctx.db, [r['buyer_id'] for r in rows])
+    out = []
+    for r in rows:
+        if ctx.user['role'] == 'buyer':
+            out.append(_demand_dict(r, reps, responses=counts.get(r['id'], 0)))
+            continue
+        lots = ctx.db.all("SELECT id, quantity, unit, grade FROM lots WHERE user_id = ? AND crop = ? AND status NOT IN ('Offer Accepted','Pending Pickup','Payment Received','Sold') ORDER BY created_at DESC LIMIT 20",
+                          (ctx.user['id'], r['crop']))
+        done = [x['lot_id'] for x in ctx.db.all('SELECT lot_id FROM demand_responses WHERE demand_id = ? AND farmer_id = ?', (r['id'], ctx.user['id']))]
+        out.append(_demand_dict(r, reps, [{'id': l['id'], 'quantity': l['quantity'], 'unit': l['unit'], 'grade': l['grade']} for l in lots], done, counts.get(r['id'], 0)))
+    return {'demands': out}
+
+
+@route('POST', '/api/demands/<did>/respond', roles=('farmer',))
+def respond_to_demand(ctx):
+    """"I can supply this": tells the buyer which lot to look at. The sale itself still goes through a normal bid."""
+    lot_id = text(ctx.body().get('lotId'), 'lotId', min_len=3, max_len=24)
+    with ctx.db.transaction() as c:
+        d = c.execute("SELECT * FROM demands WHERE id = ? AND status = 'Open' AND created_at >= ?", (ctx.params['did'], now_ms() - DEMAND_DAYS * 86400 * 1000)).fetchone()
+        if not d:
+            raise not_found('Demand')
+        lot = _own_lot(ctx, lot_id, c)
+        if lot['crop'] != d['crop']:
+            raise conflict(f"This demand is for {d['crop']}, but that lot is {lot['crop']}.", 'wrong_crop')
+        if lot['status'] in CLOSED_STATUSES:
+            raise conflict('That lot is no longer open.', 'lot_closed')
+        if c.execute('SELECT 1 FROM demand_responses WHERE demand_id = ? AND lot_id = ?', (d['id'], lot['id'])).fetchone():
+            raise conflict('You already offered this lot for this demand.', 'already_responded')
+        c.execute('INSERT INTO demand_responses(demand_id, lot_id, farmer_id, created_at) VALUES (?,?,?,?)', (d['id'], lot['id'], ctx.user['id'], now_ms()))
+        notify(c, d['buyer_id'], 'demand', f"A farmer can supply your {d['crop']} demand", f"{lot['quantity']:g} qtl, {lot['grade']}. Open Browse Lots to bid.", '#/browse')
+    return 201, {'ok': True}
+
+
+@route('POST', '/api/demands/<did>/close', roles=('buyer',))
+def close_demand(ctx):
+    cur = ctx.db.write("UPDATE demands SET status = 'Closed' WHERE id = ? AND buyer_id = ? AND status = 'Open'", (ctx.params['did'], ctx.user['id']))
+    if cur.rowcount == 0:
+        raise not_found('Demand')
+    return {'ok': True}
 
 
 # ------------------------------------------------------------------ offers / bids
@@ -188,7 +311,8 @@ def create_offer(ctx):
 def list_offers(ctx):
     col = 'buyer_id' if ctx.user['role'] == 'buyer' else 'farmer_id'
     rows = ctx.db.all(f'SELECT * FROM offers WHERE {col} = ? ORDER BY created_at DESC LIMIT 200', (ctx.user['id'],))
-    return {'offers': [offer_dict(r) for r in rows]}
+    reps = reputations(ctx.db, [r['buyer_id'] for r in rows])
+    return {'offers': [{**offer_dict(r), 'buyerReputation': reps.get(r['buyer_id'])} for r in rows]}
 
 
 @route('POST', '/api/offers/<offer_id>/withdraw', roles=('buyer',))
@@ -285,6 +409,47 @@ def cancel_accept(ctx):
     return {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (ctx.params['lot_id'],)))}
 
 
+# ------------------------------------------------------------------ ratings
+
+@route('POST', '/api/orders/<order_id>/rating', roles=('farmer', 'buyer'))
+def rate_order(ctx):
+    """Rate the other side of a delivered order, once. Farmers may also say whether they were paid on time."""
+    b = ctx.body()
+    stars = number(b.get('stars'), 'stars', minimum=1, maximum=5, integer=True)
+    comment = text(b.get('comment'), 'Comment', max_len=300, required=False, collapse=False)
+    on_time = b.get('paidOnTime')
+    if on_time is not None and not isinstance(on_time, bool):
+        raise bad('paidOnTime must be true or false.')
+    if ctx.user['is_demo']:
+        raise ApiError(403, 'demo_locked', 'This is a shared demo account, so it cannot leave ratings. Create your own account to try it.')
+    with ctx.db.transaction() as c:
+        o = _order_for_party(ctx, ctx.params['order_id'], c)
+        if o['stage'] < 3:
+            raise conflict('You can rate once the order has been delivered.', 'not_delivered')
+        farmer_rating = ctx.user['id'] == o['farmer_id']
+        ratee = o['buyer_id'] if farmer_rating else o['farmer_id']
+        if not ratee:
+            raise conflict('This order was not placed through a registered buyer, so there is no one to rate.', 'no_counterparty')
+        if on_time is not None and not (farmer_rating and o['stage'] == 4):
+            raise conflict('"Paid on time" can only be answered by the farmer, after payment.', 'invalid_rating')
+        if c.execute('SELECT 1 FROM ratings WHERE order_id = ? AND rater_id = ?', (o['id'], ctx.user['id'])).fetchone():
+            raise conflict('You have already rated this order.', 'already_rated')
+        c.execute('INSERT INTO ratings(order_id, rater_id, ratee_id, stars, paid_on_time, comment, created_at) VALUES (?,?,?,?,?,?,?)',
+                  (o['id'], ctx.user['id'], ratee, stars, None if on_time is None else int(on_time), comment, now_ms()))
+        notify(c, ratee, 'rating', f"New {stars}-star rating for order {o['id']}", comment[:120], '#/profile')
+    audit(ctx, 'rating', 'order', ctx.params['order_id'])
+    return 201, {'reputation': reputations(ctx.db, [ratee]).get(ratee)}
+
+
+@route('GET', '/api/users/<uid>/reputation')
+def get_reputation(ctx):
+    try:
+        uid = int(ctx.params['uid'])
+    except ValueError:
+        raise not_found('User')
+    return {'reputation': reputations(ctx.db, [uid]).get(uid, {'count': 0, 'average': None, 'provisional': True, 'paidOnTimePct': None})}
+
+
 # ------------------------------------------------------------------ orders
 
 def _order_for_party(ctx, order_id, conn=None):
@@ -318,6 +483,9 @@ def advance_order(ctx):
     now = now_ms()
     with ctx.db.transaction() as c:
         o = _order_for_party(ctx, ctx.params['order_id'], c)
+        if target == len(stages) - 1 and ctx.user['id'] != o['farmer_id']:
+            # Only the person being paid can say the money arrived; otherwise a buyer could close the sale unpaid.
+            raise ApiError(403, 'payment_confirmation', 'Only the farmer can confirm that payment was received.')
         if target != o['stage'] + 1:
             raise conflict(f"Order is at '{stages[o['stage']]}'; the next step is '{stages[min(o['stage'] + 1, len(stages) - 1)]}'.", 'invalid_stage')
         c.execute('UPDATE orders SET stage = ?, updated_at = ? WHERE id = ?', (target, now, o['id']))

@@ -1,5 +1,6 @@
 // @ts-check
 // The lot detail page.
+import { loadReports, reportsFor } from '../reports.js';
 import { isRemote } from '../remote.js';
 import * as D from '../data.js';
 import { t } from '../i18n.js';
@@ -8,7 +9,7 @@ import { getOptions } from '../logic.js';
 import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
 import { esc, inr, newId } from '../util.js';
-import { effectiveStatus, findLot, navigateTo, openBuyerVerification, pageWrap, sellHoldCardHtml, stars, statusTone } from './shared.js';
+import { effectiveStatus, findLot, mspLineHtml, navigateTo, openBuyerVerification, pageWrap, priceCheckHtml, reputationChipHtml, sellHoldCardHtml, stars, statusTone } from './shared.js';
 
 /* ---------------- LOT DETAIL / COMPARE OPTIONS ---------------- */
 
@@ -28,7 +29,7 @@ export function renderLotDetail(id) {
   const liveBids = store.get().offers.filter((o) => o.farmerLotId === lot.id && o.status !== 'Declined');
   const bids = [
     ...((isRemote() ? [] : D.SEED_BIDS[lot.id]) || []).map((s) => ({ ...s, quantity: lot.quantity, unit: lot.unit, live: false })),
-    ...liveBids.map((o) => ({ id: o.id, buyerId: o.buyerId, buyer: o.buyer || o.farmer, price: o.price, quantity: o.quantity, unit: o.unit, time: o.date, live: true })),
+    ...liveBids.map((o) => ({ id: o.id, buyerId: o.buyerId, buyer: o.buyer || o.farmer, price: o.price, quantity: o.quantity, unit: o.unit, time: o.date, live: true, rep: o.buyerReputation, repKnown: isRemote() })),
   ].sort((a, b) => b.price - a.price);
 
   function bidCard(bid, idx) {
@@ -42,6 +43,7 @@ export function renderLotDetail(id) {
               <span class="font-bold">${esc(bid.buyer)}</span>
               ${idx === 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">${t('Best Bid')}</span>` : ''}
               ${bid.live ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky/15 text-sky">${t('Live')}</span>` : ''}
+              ${bid.repKnown ? reputationChipHtml(bid.rep) : ''}
             </div>
             <div class="text-xs text-muted-foreground mt-1">${bid.quantity} ${bid.unit} · ${bid.time}</div>
           </div>
@@ -50,6 +52,7 @@ export function renderLotDetail(id) {
             <div class="text-xl font-extrabold text-primary">${inr(bid.price)}<span class="text-xs font-semibold text-muted-foreground">/qtl</span></div>
           </div>
         </div>
+        <div class="mt-2">${mspLineHtml(lot.crop, bid.price)}</div>
         ${buyer ? `<button data-verify-offer="${buyer.id}" class="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary">${icon('shield', 'w-3.5 h-3.5')}View buyer verification</button>` : ''}
         ${accepted
           ? `<div class="mt-3 w-full text-center bg-primary/10 text-primary font-bold py-2.5 rounded-xl flex items-center justify-center gap-1.5">${icon('checkCircle', 'w-4 h-4')}Offer Accepted</div>`
@@ -116,6 +119,7 @@ export function renderLotDetail(id) {
       <span class="ml-auto text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${hasHero ? 'bg-white/90 backdrop-blur text-foreground' : statusTone(status)}">${status}</span>
     </div>
     ${showSellHold ? `<div class="px-4 md:px-6 mt-3">${sellHoldCardHtml(commodity, lot)}</div>` : ''}
+    ${commodity ? `<div class="px-4 md:px-6 mt-3" id="price-check-slot">${priceCheckHtml({ crop: lot.crop, price: bids[0]?.price, reports: reportsFor(lot.crop) })}</div>` : ''}
     ${bids.length ? `
     <div class="px-4 md:px-6 mt-3">
       <h3 class="font-extrabold mb-1 ${hasHero ? 'text-white drop-shadow-md' : ''}">${t('Live Bids from Buyers')}</h3>
@@ -133,6 +137,10 @@ export function renderLotDetail(id) {
   `);
 
   function mount(root) {
+    loadReports(lot.crop).then((reports) => {
+      const slot = root.querySelector('#price-check-slot');
+      if (reports && slot) slot.innerHTML = priceCheckHtml({ crop: lot.crop, price: bids[0]?.price, reports });
+    });
     root.querySelectorAll('[data-verify-offer]').forEach((btn) => btn.addEventListener('click', () => openBuyerVerification(D.BUYERS.find((b) => b.id === btn.dataset.verifyOffer))));
     root.querySelectorAll('[data-accept-bid]').forEach((btn) => btn.addEventListener('click', () => {
       const bid = bids.find((b) => b.id === btn.dataset.acceptBid);

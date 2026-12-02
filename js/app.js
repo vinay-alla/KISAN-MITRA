@@ -7,12 +7,12 @@ import {
 import { ROUTES, renderDynamic, setNavigator } from './pages.js';
 import { closeModal, openModal, toast } from './ui.js';
 import { store } from './store.js';
-import { t, currentLangCode } from './i18n.js';
+import { t, tf, currentLangCode } from './i18n.js';
 import { esc } from './util.js';
 import { api } from './api.js';
 import { canAccess } from './logic.js';
 import { loadForecasts } from './forecast.js';
-import { initRemote, isRemote, isLive, fetchNotifications, markNotificationsRead } from './remote.js';
+import { initRemote, isRemote, isLive, outboxSize, fetchNotifications, markNotificationsRead } from './remote.js';
 
 const headerEl = document.getElementById('app-header');
 const mainEl = document.getElementById('app-main');
@@ -73,6 +73,7 @@ function renderHeader(path) {
       </nav>
 
       <div class="flex items-center gap-2 shrink-0">
+        <span id="sync-badge" role="status" class="${isRemote() && outboxSize() ? '' : 'hidden'} items-center gap-1 text-[10px] font-bold text-accent-foreground bg-accent/30 rounded-full px-2 py-1 inline-flex">${icon('cloud', 'w-3 h-3')}<span id="sync-count">${syncText(outboxSize())}</span></span>
         <span id="live-badge" title="${t('Live updates connected')}" class="${isRemote() && isLive() ? '' : 'hidden'} items-center gap-1 text-[10px] font-bold text-primary bg-primary/10 rounded-full px-2 py-1 hidden sm:inline-flex"><span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>${t('Live')}</span>
         <button id="bell-toggle" aria-label="Market alerts" class="relative w-10 h-10 rounded-full border border-border flex items-center justify-center hover:bg-muted transition">
           ${iconFilled('bell', 'w-5 h-5')}
@@ -306,6 +307,14 @@ setNavigator((hash) => {
   location.hash = hash;
 });
 
+const syncText = (n) => tf('{n} changes waiting to sync', { n });
+window.addEventListener('km:outbox', (e) => {
+  const badge = document.getElementById('sync-badge');
+  if (!badge) return;
+  badge.classList.toggle('hidden', !e.detail);
+  const count = document.getElementById('sync-count');
+  if (count) count.textContent = syncText(e.detail);
+});
 window.addEventListener('km:live', (e) => {
   const badge = document.getElementById('live-badge');
   if (badge) badge.classList.toggle('hidden', !e.detail);

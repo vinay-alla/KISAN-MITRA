@@ -7,7 +7,7 @@ import { marketLots } from '../remote.js';
 import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
 import { esc, inr, newId, toNumber } from '../util.js';
-import { cropBadge, currentBuyer, navigateTo, pageWrap, sectionHead } from './shared.js';
+import { cropBadge, currentBuyer, navigateTo, pageWrap, reputationChipHtml, sectionHead } from './shared.js';
 
 /* ---------------- BUYER: BROWSE LOTS ---------------- */
 
@@ -37,6 +37,7 @@ export function renderBrowseLots() {
                 ${l.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}Verified</span>` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">Unverified</span>`}
               </div>
               <div class="text-xs text-muted-foreground">${esc(l.farmer)}${l.fpo ? ` · ${esc(l.fpo)}` : ''}</div>
+              ${l.farmerLotId && 'farmerReputation' in l ? `<div class="mt-1">${reputationChipHtml(l.farmerReputation)}</div>` : ''}
             </div>
           </div>
           <div class="text-right shrink-0">

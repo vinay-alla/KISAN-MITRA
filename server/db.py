@@ -198,6 +198,58 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read_at);
 
+-- What buyers are looking for. Farmers see open demands for the crops they grow and are told when one is posted.
+CREATE TABLE IF NOT EXISTS demands (
+  id         TEXT PRIMARY KEY,
+  buyer_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  crop       TEXT NOT NULL,
+  quantity   REAL NOT NULL CHECK (quantity > 0),
+  grade      TEXT NOT NULL DEFAULT 'Any',
+  price      REAL NOT NULL CHECK (price > 0),       -- the most the buyer will pay per quintal
+  needed_by  TEXT,
+  note       TEXT NOT NULL DEFAULT '',
+  status     TEXT NOT NULL DEFAULT 'Open' CHECK (status IN ('Open','Closed')),
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_demands_open ON demands(crop, status, created_at);
+
+CREATE TABLE IF NOT EXISTS demand_responses (
+  demand_id  TEXT NOT NULL REFERENCES demands(id) ON DELETE CASCADE,
+  lot_id     TEXT NOT NULL REFERENCES lots(id) ON DELETE CASCADE,
+  farmer_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (demand_id, lot_id)
+);
+
+-- One rating per person per order, written after delivery. This is where a buyer's or farmer's reputation
+-- comes from: what real trading partners said, not a hand-entered score.
+CREATE TABLE IF NOT EXISTS ratings (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id     TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  rater_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ratee_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stars        INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  paid_on_time INTEGER,                 -- only a farmer rating a buyer after payment: 1 yes, 0 no
+  comment      TEXT NOT NULL DEFAULT '',
+  created_at   INTEGER NOT NULL,
+  UNIQUE (order_id, rater_id)
+);
+CREATE INDEX IF NOT EXISTS idx_ratings_ratee ON ratings(ratee_id);
+
+-- Prices farmers say they actually got. One per person, crop, market and day (a new report replaces it).
+CREATE TABLE IF NOT EXISTS price_reports (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  crop       TEXT NOT NULL,
+  mandi      TEXT NOT NULL,
+  price      REAL NOT NULL CHECK (price > 0),
+  quantity   REAL,
+  report_day TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  UNIQUE (user_id, crop, mandi, report_day)
+);
+CREATE INDEX IF NOT EXISTS idx_price_reports_crop ON price_reports(crop, report_day);
+
 CREATE TABLE IF NOT EXISTS feedback (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,

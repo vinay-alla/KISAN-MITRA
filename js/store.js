@@ -32,7 +32,7 @@ export function defaultState() {
     poolContributions: {},
     sharedTripBookings: {},
     // Mirror of server-side data other people's actions change (see remote.js). Empty when offline.
-    remote: { poolOthers: {}, tripOthers: {}, marketLots: [], unread: 0 },
+    remote: { poolOthers: {}, tripOthers: {}, marketLots: [], unread: 0, ratedOrders: [], reputation: null },
   };
 }
 
@@ -238,6 +238,8 @@ export const store = {
         tripOthers: snap.tripOthers || {},
         marketLots: snap.marketLots || [],
         unread: snap.unreadNotifications || 0,
+        ratedOrders: snap.ratedOrders || [],
+        reputation: snap.reputation || null,
       },
     };
     persist();

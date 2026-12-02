@@ -1,10 +1,13 @@
 // @ts-check
 // The buyer offers page.
+import * as D from '../data.js';
+import { t } from '../i18n.js';
+import { icon } from '../icons.js';
 import { isRemote, pull as pullNow } from '../remote.js';
 import { store } from '../store.js';
 import { toast } from '../ui.js';
 import { esc, inr } from '../util.js';
-import { pageWrap, sectionHead } from './shared.js';
+import { openRatingModal, pageWrap, sectionHead } from './shared.js';
 
 /* ---------------- BUYER: MY OFFERS ---------------- */
 
@@ -20,6 +23,16 @@ export function renderMyOffers() {
     <div class="px-4 md:px-6 space-y-3" id="offers-list"></div>
   `);
 
+  const orderFor = (o) => store.get().orders.find((x) => x.offerId === o.id);
+  function rateFarmerHtml(o) {
+    const order = orderFor(o);
+    if (!isRemote() || !order) return '';
+    const stages = `<div class="text-xs text-muted-foreground mt-2">${t('Order')} ${esc(order.id)} · ${esc(D.ORDER_STAGES[order.stage] || '')}</div>`;
+    if (order.stage < 3) return stages;
+    if (store.get().remote.ratedOrders.includes(order.id)) return `${stages}<div class="mt-2 text-xs font-bold text-primary flex items-center gap-1">${icon('check', 'w-3.5 h-3.5')}${t('You rated this farmer')}</div>`;
+    return `${stages}<button data-rate-farmer="${esc(order.id)}" class="mt-2 w-full flex items-center justify-center gap-1.5 border border-accent text-accent-foreground text-sm font-bold py-2.5 rounded-lg hover:bg-accent/10 transition">${icon('star', 'w-4 h-4')}${t('Rate this farmer')}</button>`;
+  }
+
   function offerHtml(o) {
     return `
       <div class="card p-4">
@@ -34,6 +47,7 @@ export function renderMyOffers() {
           <span class="text-muted-foreground">Offer: <b class="text-foreground">${inr(o.price)}/qtl</b></span>
           <span class="font-extrabold text-primary">${inr(o.amount)}</span>
         </div>
+        ${rateFarmerHtml(o)}
         ${o.status === 'Pending' ? (isRemote()
           ? `<div class="flex gap-2 mt-3"><button data-refresh class="flex-1 border border-primary text-primary text-sm font-bold py-2 rounded-lg hover:bg-primary-light transition">Refresh status</button><button data-withdraw="${o.id}" class="flex-1 border border-border text-sm font-bold py-2 rounded-lg hover:bg-muted transition">Withdraw offer</button></div>`
           : `<button data-check="${o.id}" class="w-full mt-3 border border-primary text-primary text-sm font-bold py-2 rounded-lg hover:bg-primary-light transition">Simulate farmer response</button>`) : ''}
@@ -45,6 +59,9 @@ export function renderMyOffers() {
     function render() {
       const offers = store.get().offers;
       list.innerHTML = offers.length ? offers.map(offerHtml).join('') : `<p class="text-center text-muted-foreground py-10">No offers sent yet. Browse Lots to make your first offer.</p>`;
+      list.querySelectorAll('[data-rate-farmer]').forEach((btn) => btn.addEventListener('click', () => {
+        openRatingModal({ order: store.get().orders.find((x) => x.id === btn.dataset.rateFarmer), asFarmer: false, onDone: render });
+      }));
       list.querySelectorAll('[data-refresh]').forEach((btn) => btn.addEventListener('click', async () => {
         try { await pullNow(); toast('Status refreshed', { icon: 'checkCircle' }); } catch (e) { toast(e.message || 'Could not refresh.', { tone: 'error' }); }
         render();

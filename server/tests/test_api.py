@@ -1,3 +1,4 @@
+import json
 import re
 import time
 import unittest
@@ -271,7 +272,9 @@ class Trading(ApiTestCase):
         self.err('POST', '/api/orders/ORD-60002/stage', {'stage': 0}, self.farmer)
         for s in (1, 2, 3):
             self.ok('POST', '/api/orders/ORD-60002/stage', {'stage': s}, self.farmer if s % 2 else self.buyer)
-        self.ok('POST', '/api/orders/ORD-60002/stage', {'stage': 4}, self.buyer)
+        d = self.err('POST', '/api/orders/ORD-60002/stage', {'stage': 4}, self.buyer, status=403, code='payment_confirmation')
+        self.assertEqual(self.ok('GET', '/api/orders/ORD-60002', token=self.buyer)['order']['stage'], 3)
+        self.ok('POST', '/api/orders/ORD-60002/stage', {'stage': 4}, self.farmer)
         self.assertEqual(self.ok('GET', '/api/lots/' + self.lot['id'], token=self.farmer)['lot']['status'], 'Payment Received')
         detail = self.ok('GET', '/api/orders/ORD-60002', token=self.farmer)
         self.assertEqual([e['stage'] for e in detail['events']], ['Offer Accepted', 'Picked Up', 'In Transit', 'Delivered', 'Payment Received'])
@@ -286,6 +289,192 @@ class Trading(ApiTestCase):
         b = self.ok('GET', '/api/sync', token=self.buyer)
         self.assertEqual(b['lots'], [])
         self.assertIn(self.lot['id'], [l['id'] for l in b['marketLots']])
+
+
+class DemandBoard(ApiTestCase):
+    def post(self, tok, **extra):
+        return self.call('POST', '/api/demands', {'crop': 'Cotton', 'quantity': 50, 'price': 6800, **extra}, tok)
+
+    def test_validation_and_roles(self):
+        buyer, _, _ = self.register('buyer', company='Board Co')
+        farmer, _, _ = self.register('farmer')
+        for body in [{}, {'crop': 'Moon', 'quantity': 5, 'price': 100}, {'crop': 'Cotton', 'quantity': 0, 'price': 100}, {'crop': 'Cotton', 'quantity': 5, 'price': -1},
+                     {'crop': 'Cotton', 'quantity': 5, 'price': 100, 'grade': 'Gold'}, {'crop': 'Cotton', 'quantity': 5, 'price': 100, 'neededBy': 'soon'},
+                     {'crop': 'Cotton', 'quantity': 5, 'price': 100, 'neededBy': '2001-01-01'}, {'crop': 'Cotton', 'quantity': 5, 'price': 100, 'note': 'x' * 201}]:
+            self.err('POST', '/api/demands', body, buyer)
+        self.err('POST', '/api/demands', {'crop': 'Cotton', 'quantity': 5, 'price': 100}, farmer, status=403)
+        self.assertEqual(self.post(self.demo('buyer'))[0], 403)
+        self.assertEqual(self.post(buyer, grade='Grade A', neededBy='2999-01-01')[0], 400)
+
+    def test_demand_to_notification_to_response_to_bid(self):
+        farmer, fuser, _ = self.register('farmer')
+        other, _, _ = self.register('farmer')
+        buyer, _, _ = self.register('buyer', company='Kapoor Mills')
+        cotton = self.ok('POST', '/api/lots', {'crop': 'Cotton', 'quantity': 30, 'grade': 'Grade A'}, farmer, status=201)['lot']
+        onion = self.ok('POST', '/api/lots', {'crop': 'Onion', 'quantity': 30, 'grade': 'Grade A'}, other, status=201)['lot']
+        s, d, _ = self.post(buyer, note='Delivery at our mill')
+        self.assertEqual(s, 201)
+        did = d['demand']['id']
+        titles = lambda tok: [n['title'] for n in self.ok('GET', '/api/notifications', token=tok)['notifications']]
+        self.assertTrue(any('wants 50 qtl of Cotton' in t for t in titles(farmer)))     # the farmer growing cotton is told
+        self.assertFalse(any('wants' in t for t in titles(other)))                      # the onion farmer is not
+        seen = self.ok('GET', '/api/demands', token=farmer)['demands'][0]
+        self.assertEqual((seen['id'], seen['buyer'], seen['price'], [l['id'] for l in seen['myLots']]), (did, 'Kapoor Mills', 6800, [cotton['id']]))
+        self.assertEqual(self.ok('GET', '/api/demands', token=other)['demands'][0]['myLots'], [])
+        self.err('POST', f'/api/demands/{did}/respond', {'lotId': onion['id']}, other, status=409, code='wrong_crop')
+        self.err('POST', f'/api/demands/{did}/respond', {'lotId': cotton['id']}, other, status=404)          # not their lot
+        self.ok('POST', f'/api/demands/{did}/respond', {'lotId': cotton['id']}, farmer, status=201)
+        self.err('POST', f'/api/demands/{did}/respond', {'lotId': cotton['id']}, farmer, status=409, code='already_responded')
+        self.assertTrue(any('can supply' in t for t in titles(buyer)))
+        mine = self.ok('GET', '/api/demands', token=buyer)['demands'][0]
+        self.assertEqual(mine['responses'], 1)
+        self.assertEqual(self.ok('GET', '/api/demands', token=farmer)['demands'][0]['respondedLots'], [cotton['id']])
+        # the sale itself is the ordinary bid, then accept
+        self.ok('POST', '/api/offers', {'lotId': cotton['id'], 'farmerLotId': cotton['id'], 'price': 6800, 'quantity': 30}, buyer, status=201)
+
+    def test_a_new_lot_tells_buyers_who_asked_for_it(self):
+        buyer, _, _ = self.register('buyer', company='Waiting Co')
+        self.post(buyer, crop='Wheat', price=2300)
+        farmer, _, _ = self.register('farmer')
+        self.ok('POST', '/api/lots', {'crop': 'Wheat', 'quantity': 40, 'grade': 'Grade A'}, farmer, status=201)
+        self.assertTrue(any('New Wheat lot matches your demand' in n['title'] for n in self.ok('GET', '/api/notifications', token=buyer)['notifications']))
+
+    def test_closing_limits_and_ownership(self):
+        buyer, _, _ = self.register('buyer')
+        rival, _, _ = self.register('buyer')
+        farmer, _, _ = self.register('farmer')
+        ids = [self.post(buyer, crop='Soybean', price=5600 + i)[1]['demand']['id'] for i in range(10)]
+        self.assertEqual(self.post(buyer, crop='Soybean')[0], 409)                         # at most 10 open
+        self.err('POST', f'/api/demands/{ids[0]}/close', {}, rival, status=404)
+        self.err('POST', f'/api/demands/{ids[0]}/close', {}, farmer, status=403)
+        self.ok('POST', f'/api/demands/{ids[0]}/close', {}, buyer)
+        self.assertNotIn(ids[0], [d['id'] for d in self.ok('GET', '/api/demands', token=farmer)['demands']])
+        self.assertEqual(self.post(buyer, crop='Soybean')[0], 201)
+        self.assertEqual(self.ok('GET', '/api/demands', token=rival)['demands'], [])        # buyers only see their own
+
+    def test_old_demands_leave_the_board(self):
+        buyer, _, _ = self.register('buyer')
+        farmer, _, _ = self.register('farmer')
+        did = self.post(buyer, crop='Tomato', price=1500)[1]['demand']['id']
+        self.httpd.app.db.write('UPDATE demands SET created_at = ? WHERE id = ?', (int(time.time() * 1000) - 31 * 86400 * 1000, did))
+        self.assertNotIn(did, [d['id'] for d in self.ok('GET', '/api/demands', token=farmer)['demands']])
+
+
+class Ratings(ApiTestCase):
+    def delivered_order(self, farmer, buyer, stage=3, lot_id=None):
+        lot = self.ok('POST', '/api/lots', {'crop': 'Wheat', 'quantity': 40, 'grade': 'Grade A'}, farmer, status=201)['lot']
+        offer = self.ok('POST', '/api/offers', {'lotId': lot['id'], 'farmerLotId': lot['id'], 'price': 2300, 'quantity': 40}, buyer, status=201)['offer']
+        order = self.ok('POST', f"/api/lots/{lot['id']}/accept", {'optionId': offer['id'], 'offerId': offer['id']}, farmer, status=201)['order']
+        for s in range(1, stage + 1):
+            self.ok('POST', f"/api/orders/{order['id']}/stage", {'stage': s}, farmer)
+        return order['id'], lot['id']
+
+    def test_rating_rules(self):
+        farmer, _, _ = self.register('farmer')
+        buyer, _, _ = self.register('buyer', company='Rated Co')
+        oid, _ = self.delivered_order(farmer, buyer, stage=2)
+        self.err('POST', f'/api/orders/{oid}/rating', {'stars': 5}, farmer, status=409, code='not_delivered')
+        self.ok('POST', f'/api/orders/{oid}/stage', {'stage': 3}, farmer)
+        for bad in [{}, {'stars': 0}, {'stars': 6}, {'stars': 'five'}, {'stars': 4.5}, {'stars': True}, {'stars': 4, 'comment': 'x' * 301}, {'stars': 4, 'paidOnTime': 'yes'}]:
+            self.err('POST', f'/api/orders/{oid}/rating', bad, farmer)
+        self.err('POST', f'/api/orders/{oid}/rating', {'stars': 4, 'paidOnTime': True}, farmer, status=409, code='invalid_rating')   # not paid yet
+        stranger, _, _ = self.register('farmer')
+        self.err('POST', f'/api/orders/{oid}/rating', {'stars': 5}, stranger, status=404)
+        rep = self.ok('POST', f'/api/orders/{oid}/rating', {'stars': 4, 'comment': 'Good buyer'}, farmer, status=201)['reputation']
+        self.assertEqual((rep['count'], rep['average'], rep['provisional']), (1, 4.0, True))
+        self.err('POST', f'/api/orders/{oid}/rating', {'stars': 1}, farmer, status=409, code='already_rated')
+        self.ok('POST', f'/api/orders/{oid}/rating', {'stars': 5}, buyer, status=201)          # the buyer rates the farmer too
+
+    def test_buyer_cannot_claim_payment_was_on_time_and_computed_options_have_no_one_to_rate(self):
+        farmer, _, _ = self.register('farmer')
+        buyer, _, _ = self.register('buyer')
+        oid, _ = self.delivered_order(farmer, buyer, stage=3)
+        self.err('POST', f'/api/orders/{oid}/stage', {'stage': 4}, buyer, status=403, code='payment_confirmation')
+        self.ok('POST', f'/api/orders/{oid}/stage', {'stage': 4}, farmer)
+        self.err('POST', f'/api/orders/{oid}/rating', {'stars': 5, 'paidOnTime': True}, buyer, status=409, code='invalid_rating')
+        self.ok('POST', f'/api/orders/{oid}/rating', {'stars': 5, 'paidOnTime': False}, farmer, status=201)
+        lot = self.ok('POST', '/api/lots', {'crop': 'Onion', 'quantity': 5, 'grade': 'Grade A'}, farmer, status=201)['lot']
+        solo = self.ok('POST', f"/api/lots/{lot['id']}/accept", {'optionId': 'o', 'buyer': 'Open Mandi', 'rate': 1500}, farmer, status=201)['order']['id']
+        for s in (1, 2, 3):
+            self.ok('POST', f'/api/orders/{solo}/stage', {'stage': s}, farmer)
+        self.err('POST', f'/api/orders/{solo}/rating', {'stars': 5}, farmer, status=409, code='no_counterparty')
+
+    def test_reputation_reaches_the_people_deciding_whether_to_trade(self):
+        farmers = [self.register('farmer')[0] for _ in range(3)]
+        buyer, buser, _ = self.register('buyer', company='Reputable Co')
+        for f, stars, ok in zip(farmers, (5, 4, 5), (True, True, False)):
+            oid, _ = self.delivered_order(f, buyer, stage=4)
+            self.ok('POST', f'/api/orders/{oid}/rating', {'stars': stars, 'paidOnTime': ok}, f, status=201)
+        rep = self.ok('GET', f"/api/users/{buser['id']}/reputation", token=farmers[0])['reputation']
+        self.assertEqual((rep['count'], rep['average'], rep['paidOnTimePct'], rep['provisional']), (3, 4.7, 67, False))
+        new_farmer, _, _ = self.register('farmer')
+        lot = self.ok('POST', '/api/lots', {'crop': 'Cotton', 'quantity': 9, 'grade': 'Grade A'}, new_farmer, status=201)['lot']
+        self.ok('POST', '/api/offers', {'lotId': lot['id'], 'farmerLotId': lot['id'], 'price': 6500, 'quantity': 9}, buyer, status=201)
+        seen = self.ok('GET', '/api/offers', token=new_farmer)['offers'][0]['buyerReputation']
+        self.assertEqual((seen['count'], seen['average']), (3, 4.7))
+        self.assertEqual(self.ok('GET', '/api/sync', token=new_farmer)['offers'][0]['buyerReputation']['count'], 3)
+        # a farmer who completed trades is visible to buyers browsing
+        farmer_rating_buyer = self.ok('GET', '/api/sync', token=farmers[0])['ratedOrders']
+        self.assertEqual(len(farmer_rating_buyer), 1)
+        self.err('GET', '/api/users/abc/reputation', token=farmers[0], status=404)
+
+    def test_demo_accounts_cannot_rate(self):
+        self.err('POST', '/api/orders/ORD-8891/rating', {'stars': 5}, self.demo('farmer'), status=403, code='demo_locked')
+
+
+class PriceReports(ApiTestCase):
+    def report(self, tok, price, mandi='Lasalgaon', crop='Onion', **extra):
+        return self.call('POST', '/api/price-reports', {'crop': crop, 'mandi': mandi, 'price': price, **extra}, tok)
+
+    def test_validation_and_who_may_report(self):
+        farmer, _, _ = self.register('farmer')
+        buyer, _, _ = self.register('buyer')
+        for body in [{}, {'crop': 'Moonrock', 'mandi': 'X1', 'price': 1500}, {'crop': 'Onion', 'mandi': '', 'price': 1500}, {'crop': 'Onion', 'mandi': '<script>', 'price': 1500},
+                     {'crop': 'Onion', 'mandi': 'Pune', 'price': 0}, {'crop': 'Onion', 'mandi': 'Pune', 'price': 'high'}, {'crop': 'Onion', 'mandi': 'Pune', 'price': 1500, 'quantity': -2}]:
+            self.err('POST', '/api/price-reports', body, farmer)
+        self.err('POST', '/api/price-reports', {'crop': 'Onion', 'mandi': 'Pune', 'price': 1500}, buyer, status=403)
+        self.err('POST', '/api/price-reports', {'crop': 'Onion', 'mandi': 'Pune', 'price': 1500}, status=401)
+        self.assertEqual(self.report(self.demo('farmer'), 1500)[0], 403)
+        self.assertEqual(self.report(farmer, 1500, 'Lasalgaon (Niphad)', quantity=12.5)[0], 201)
+
+    def test_implausible_prices_are_refused_with_a_reason(self):
+        farmer, _, _ = self.register('farmer')
+        for price in (15, 150_000):
+            s, d, _ = self.report(farmer, price)
+            self.assertEqual((s, d['error']['code']), (422, 'implausible'))
+            self.assertIn('per quintal', d['error']['message'])
+
+    def test_aggregates_hide_individuals_and_need_several_reporters_to_be_reliable(self):
+        farmers = [self.register('farmer')[0] for _ in range(4)]       # Cotton, so other tests' onion reports don't mix in
+        for tok, price in zip(farmers[:2], (6400, 6600)):
+            self.assertEqual(self.report(tok, price, 'Amravati', 'Cotton')[0], 201)
+        d = self.ok('GET', '/api/price-reports?crop=Cotton', token=farmers[0])
+        self.assertEqual((d['overall']['reporters'], d['overall']['reliable']), (2, False))
+        self.assertEqual(d['mandis'][0]['median'], 6500)
+        self.assertEqual((d['mandis'][0]['low'], d['mandis'][0]['high']), (6400, 6600))
+        self.report(farmers[2], 6500, 'amravati', 'Cotton')              # same market, different spelling
+        self.report(farmers[3], 6900, 'Akola', 'Cotton')
+        d = self.ok('GET', '/api/price-reports?crop=Cotton', token=farmers[0])
+        self.assertEqual((d['overall']['reporters'], d['overall']['reliable'], d['overall']['median']), (4, True, 6550))
+        self.assertEqual({m['mandi']: m['reports'] for m in d['mandis']}, {'Amravati': 3, 'Akola': 1})
+        self.assertNotIn('user', json.dumps(d).lower())
+        self.err('GET', '/api/price-reports?crop=Nope', token=farmers[0])
+        self.err('GET', '/api/price-reports?crop=Cotton', status=401)
+
+    def test_a_new_report_replaces_the_same_days_earlier_one(self):
+        tok, _, _ = self.register('farmer')
+        self.report(tok, 5600, 'Nashik', 'Soybean')
+        self.report(tok, 5650, 'Nashik', 'Soybean')
+        d = self.ok('GET', '/api/price-reports?crop=Soybean', token=tok)
+        self.assertEqual((d['mandis'][0]['reports'], d['mandis'][0]['median']), (1, 5650))
+
+    def test_daily_limit(self):
+        tok, _, _ = self.register('farmer')
+        for i in range(10):
+            self.assertEqual(self.report(tok, 1500, f'Market {i}')[0], 201)
+        s, d, h = self.report(tok, 1500, 'One More')
+        self.assertEqual(s, 429)
+        self.assertIn('Retry-After', h)
 
 
 class Community(ApiTestCase):

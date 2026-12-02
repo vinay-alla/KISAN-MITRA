@@ -11,8 +11,6 @@ import { toast } from './ui.js';
 import * as D from './data.js';
 
 const POLL_MS = 60000;   // safety net only: the live stream below is the primary channel
-let queue = Promise.resolve();
-let pending = 0;
 let pullTimer = null;
 let pollTimer = null;
 let started = false;
@@ -53,11 +51,11 @@ export function liveTrips() {
 // notify=true is for background polls: if someone else's action changed what we show, tell the app to
 // re-render. Pulls that follow our own writes stay quiet — the page already shows the optimistic result.
 export async function pull({ notify = false } = {}) {
-  if (!isRemote()) return;
+  if (!isRemote() || busy()) return;      // never let the server's older view overwrite changes it has not seen yet
   const before = signature();
   const snap = await api.get('api/sync');
   store.applyServerState(snap);
-  if (notify && signature() !== before) window.dispatchEvent(new CustomEvent('km:synced'));
+  if (notify && signature() !== before) emit('km:synced');
 }
 
 // What a page could be showing that someone else's action may have changed.
@@ -68,7 +66,7 @@ function signature() {
 
 function schedulePull(delay = 150) {
   clearTimeout(pullTimer);
-  pullTimer = setTimeout(() => { if (pending === 0) pull().catch(() => {}); else schedulePull(300); }, delay);
+  pullTimer = setTimeout(() => { if (!busy()) pull().catch(() => {}); else schedulePull(1500); }, delay);
 }
 
 /* ---------- pushing ---------- */
@@ -100,20 +98,93 @@ const HANDLERS = {
 
 // Entities that only exist in the built-in samples (never on the server) 404 harmlessly.
 const QUIET_404 = new Set(['order:stage', 'lot:update', 'offer:cancel']);
+// Creating something twice is harmless: the client chose the id, so "id already taken" means the first try
+// got through and only the reply was lost.
+const CREATE_TYPES = new Set(['lot:create', 'offer:add', 'grievance:add', 'order:add']);
+
+/* ---------- the outbox: changes made on the phone that the server has not confirmed yet ---------- */
+// Rural connections drop. Every change is written to local storage first and removed only once the server
+// has answered, so nothing is lost while offline, and nothing is overwritten by a later sync.
+
+const OUTBOX_KEY = 'kisanmitra:outbox:';
+const MAX_SERVER_TRIES = 5;
+/** @type {{type: string, payload: any, at: number, tries?: number}[]} */
+let outbox = [];
+let flushing = false;
+let retryTimer2 = null;
+let retryDelay2 = 4000;
+let offlineTold = false;
+
+const emit = (name, detail) => { if (typeof window !== 'undefined' && typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent(name, { detail })); };
+const notice = (message, opts) => { if (typeof document !== 'undefined') toast(message, opts); };
+const outboxKey = () => OUTBOX_KEY + (store.get().user?.id ?? 'anon');
+const busy = () => flushing || outbox.length > 0;
+export const outboxSize = () => outbox.length;
+
+function saveOutbox() {
+  try { if (outbox.length) localStorage.setItem(outboxKey(), JSON.stringify(outbox)); else localStorage.removeItem(outboxKey()); } catch { /* storage blocked: keep going in memory */ }
+  emit('km:outbox', outbox.length);
+}
+
+// Called when a user signs in or the page loads: pick up what an earlier visit did not manage to send.
+export function loadOutbox() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(outboxKey()) || '[]');
+    outbox = Array.isArray(saved) ? saved.filter((x) => x && typeof x.type === 'string' && HANDLERS[x.type]) : [];
+  } catch { outbox = []; }
+  emit('km:outbox', outbox.length);
+}
 
 function enqueue(type, payload) {
-  const run = HANDLERS[type];
-  if (!run) return;
-  pending += 1;
-  queue = queue
-    .then(() => run(payload))
-    .catch((err) => {
-      if (!(err instanceof ApiError)) { console.error(err); return; }
-      if (err.code === 'invalid_token' || err.code === 'unauthenticated') return;   // handled by the session-expiry hook
-      if (err.status === 404 && QUIET_404.has(type)) return;
-      toast(err.message, { tone: 'error' });
-    })
-    .finally(() => { pending -= 1; if (pending === 0) schedulePull(); });
+  if (!HANDLERS[type]) return;
+  outbox.push({ type, payload, at: Date.now() });
+  saveOutbox();
+  flushOutbox();
+}
+
+function retryLater() {
+  clearTimeout(retryTimer2);
+  retryTimer2 = setTimeout(() => flushOutbox(), retryDelay2);
+  retryDelay2 = Math.min(retryDelay2 * 2, 60000);
+}
+
+// Sends the outbox in order. Stops (keeping everything) when the network or server is unavailable.
+export async function flushOutbox() {
+  if (flushing || !isRemote()) return;
+  flushing = true;
+  try {
+    while (outbox.length) {
+      const item = outbox[0];
+      try {
+        await HANDLERS[item.type](item.payload);
+      } catch (err) {
+        if (!(err instanceof ApiError)) {
+          console.error('dropping an action that failed unexpectedly', item.type, err);
+        } else if (err.status === 0) {                                  // offline: keep everything, try again later
+          if (!offlineTold) { notice('You are offline. Your changes are saved on this phone and will be sent when the connection is back.', { icon: 'cloud' }); offlineTold = true; }
+          retryLater();
+          return;
+        } else if (err.code === 'invalid_token' || err.code === 'unauthenticated') {
+          return;                                                        // the session hook deals with it; keep the changes
+        } else if (err.status >= 500) {                                  // a server hiccup: a few more tries, then give up on this one
+          item.tries = (item.tries || 0) + 1;
+          if (item.tries < MAX_SERVER_TRIES) { saveOutbox(); retryLater(); return; }
+          notice(err.message, { tone: 'error' });
+        } else if (err.status === 409 && err.code === 'id_taken' && CREATE_TYPES.has(item.type)) {
+          /* already applied */
+        } else if (!(err.status === 404 && QUIET_404.has(item.type))) {
+          notice(err.message, { tone: 'error' });                        // the server refused it: tell the user, move on
+        }
+      }
+      outbox.shift();
+      saveOutbox();
+      retryDelay2 = 4000;
+      offlineTold = false;
+    }
+  } finally {
+    flushing = false;
+  }
+  schedulePull();      // everything is confirmed: pick up what the server decided
 }
 
 /* ---------- live stream (Server-Sent Events) ---------- */
@@ -173,27 +244,35 @@ function scheduleReconnect() {
 let notifyTimer = null;
 function schedulePullNotify(delay = 250) {
   clearTimeout(notifyTimer);
-  notifyTimer = setTimeout(() => { if (pending === 0) pull({ notify: true }).catch(() => {}); else schedulePullNotify(400); }, delay);
+  notifyTimer = setTimeout(() => { if (!busy()) pull({ notify: true }).catch(() => {}); else schedulePullNotify(1500); }, delay);
 }
 
 /* ---------- lifecycle ---------- */
 
+// Mirror store actions to the server (and the outbox). Safe to call more than once.
+export function attachStore() {
+  onStoreAction((type, payload) => { if (isRemote()) enqueue(type, payload); });
+}
+
 export async function initRemote() {
   if (started) return;
   started = true;
-  onStoreAction((type, payload) => { if (isRemote()) enqueue(type, payload); });
+  attachStore();
   api.onUnauthorized(() => endSession(true));
   await api.detect();
   if (isRemote()) {
     connectLive();
+    loadOutbox();
+    await flushOutbox();
     try { await pull(); } catch (e) { if (!(e instanceof ApiError) || e.status !== 401) console.error('initial sync failed', e); }
   } else if (api.online && store.get().user && !api.token) {
     // Signed in locally from an earlier offline session, but a backend is available now: keep working locally.
   }
-  const tick = () => { if (document.visibilityState === 'visible' && isRemote() && pending === 0) pull({ notify: true }).catch(() => {}); };
+  const tick = () => { if (document.visibilityState === 'visible' && isRemote() && !busy()) pull({ notify: true }).catch(() => {}); };
   clearInterval(pollTimer);
   pollTimer = setInterval(tick, POLL_MS);
   window.addEventListener('focus', tick);
+  window.addEventListener('online', () => { retryDelay2 = 4000; flushOutbox(); });
   document.addEventListener('visibilitychange', tick);
 }
 
@@ -203,6 +282,8 @@ export async function remoteLogin({ phone, password, role }) {
   api.setToken(token);
   store.clearUserData();
   store.login(user);
+  loadOutbox();
+  await flushOutbox();
   await pull();
   connectLive();
   return user;
@@ -213,6 +294,8 @@ export async function remoteRegister(fields) {
   api.setToken(token);
   store.clearUserData();
   store.login(user);
+  loadOutbox();
+  await flushOutbox();
   await pull();
   connectLive();
   return user;

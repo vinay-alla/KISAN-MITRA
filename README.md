@@ -35,14 +35,16 @@ Built for Smart India Hackathon 2026, **Problem Statement 26132** (*strengthenin
 | Weather and place names | **Real** (Open-Meteo, OpenStreetMap), with fallbacks |
 | Mandi price cards and 7-day chart | **Sample data**, labelled; live prices only with a data.gov.in key |
 | Buyers, KYC records, transport and storage providers, FPO members | **Sample data** |
+| Farmer-reported prices, "Is this price fair?" and ratings | **Real** with the backend, but only as good as the number of users reporting: a comparison needs reports from 3 farmers. Nothing is shown from invented data |
+| MSP figures (wheat, soybean, cotton) | **Hand-entered** from government announcements with a source link; verify before relying on them. None shown for onion or tomato (no MSP) |
 | Payments, OTP, password reset | **Not built** |
 
 ## ✨ What it does
 
 | Role | Highlights |
 |---|---|
-| 🧑‍🌾 **Farmer** | Sell-or-hold advice with reasons, net return after transport and commission, live reverse bidding, 24-hour cancel window, order tracking and receipts, FPO pooling with price tiers, shared trucks, storage calculator, photo grading, grievances |
-| 🏢 **Buyer** | Browse real farmers' lots, bid, withdraw, follow orders, business verification profile |
+| 🧑‍🌾 **Farmer** | Sell-or-hold advice with reasons, net return after transport and commission, live reverse bidding, 24-hour cancel window, order tracking and receipts, FPO pooling with price tiers, shared trucks, storage calculator, photo grading, grievances, **demand board** (see what buyers want and offer a lot), **fair-price check** against prices other farmers reported plus MSP, **buyer ratings** (paid on time), works offline and syncs later |
+| 🏢 **Buyer** | Browse real farmers' lots, bid, withdraw, follow orders, business verification profile, **demand board** (say what you want and your ceiling price; farmers growing it are told) |
 | 🤝 **FPO operator** | Members and pooled lots, verified buyers, market view |
 | 🤖 **Assistant** | Looks up prices, forecasts, net returns, weather, your lots and government schemes (with source links); drafts a lot that you confirm. It cannot create, accept or cancel anything |
 
@@ -109,11 +111,11 @@ More: [login](docs/screenshots/login.jpg) · [quality grading](docs/screenshots/
 
 | Suite | Tests |
 |---|---:|
-| Front end (`node --test`) | 150 |
-| API (`unittest`) | 90 |
+| Front end (`node --test`) | 173 |
+| API (`unittest`) | 104 |
 | ML pipeline (`unittest`) | 24 |
-| Browser end-to-end (Playwright) | 5 |
-| **Total** | **269** |
+| Browser end-to-end (Playwright) | 6 |
+| **Total** | **307** |
 
 Interface languages: 3 (English, हिंदी, मराठी).
 
@@ -224,7 +226,9 @@ CI runs all of these (except the long simulation) and builds the Docker image.
 - The assistant and photo grading have not been evaluated against the live API or labelled photos.
 - Single server with SQLite and in-process events: one instance only. No TLS of its own (use a proxy), OTP, password reset or payments.
 - Parts of the interface are not yet translated into Hindi and Marathi.
-- Without a backend, data stays in the browser and can be edited by whoever uses it.
+- Without a backend, data stays in the browser and can be edited by whoever uses it. The demand board, ratings, farmer-reported prices and the offline outbox need the backend.
+- Ratings and the fair-price check start empty: they become useful only once enough real users take part. Reputation is shown as "new" until 3 ratings.
+- Payment is confirmed by the farmer's tap; the app does not move money.
 
 ## 🛣️ Roadmap
 

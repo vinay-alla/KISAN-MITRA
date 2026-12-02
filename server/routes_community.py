@@ -269,6 +269,76 @@ def mark_read(ctx):
     return {'ok': True}
 
 
+# ------------------------------------------------------------------ farmer-reported prices
+
+import statistics
+from datetime import date, timedelta
+
+REPORT_CROPS = ('Tomato', 'Onion', 'Wheat', 'Cotton', 'Soybean')
+MANDI_NAME = re.compile(r"^[\w .,()'\-]{2,40}$")
+REPORTS_PER_DAY = 10
+MIN_RELIABLE = 3          # a market-wide figure needs at least this many different reporters
+
+
+def _reference_price(db, crop):
+    """What a plausible price looks like right now: recent reports, else the built-in sample prices."""
+    since = (date.today() - timedelta(days=14)).isoformat()
+    rows = db.all('SELECT price FROM price_reports WHERE crop = ? AND report_day >= ?', (crop, since))
+    if len(rows) >= MIN_RELIABLE:
+        return statistics.median(r['price'] for r in rows)
+    commodity = next((c for c in catalogue()['commodities'] if c['name'] == crop), None)
+    return max(m['price'] for m in commodity['mandis']) if commodity else None
+
+
+@route('POST', '/api/price-reports', roles=('farmer', 'fpo_operator'))
+def report_price(ctx):
+    """Tell other farmers what you actually got today. Used for price discovery where official data is late."""
+    if ctx.user['is_demo']:
+        raise ApiError(403, 'demo_locked', 'This is a shared demo account, so it cannot report prices. Create your own account to try it.')
+    b = ctx.body()
+    crop = b.get('crop')
+    if not isinstance(crop, str) or crop not in REPORT_CROPS:
+        raise bad('crop must be one of: ' + ', '.join(REPORT_CROPS))
+    mandi = text(b.get('mandi'), 'Market', min_len=2, max_len=40)
+    if not MANDI_NAME.match(mandi):
+        raise bad('Market name may only contain letters, spaces and . , ( ) - characters.')
+    price = number(b.get('price'), 'Price', minimum=1, maximum=1_000_000)
+    quantity = number(b.get('quantity'), 'Quantity', minimum=0.1, maximum=100_000) if b.get('quantity') not in (None, '') else None
+    wait = ctx.app.limiter.blocked_for(f"reports|{ctx.user['id']}", REPORTS_PER_DAY, 86400)
+    if wait:
+        raise ApiError(429, 'rate_limited', 'You have reported enough prices for today. Thank you!', headers={'Retry-After': str(wait)})
+    ref = _reference_price(ctx.db, crop)
+    if ref and not 0.4 * ref <= price <= 2.5 * ref:
+        raise ApiError(422, 'implausible', f'That price is far from the {crop} prices we know (about ₹{ref:,.0f} per quintal). Please check it is per quintal.')
+    ctx.app.limiter.hit(f"reports|{ctx.user['id']}", 86400)
+    day = date.today().isoformat()
+    ctx.db.write('INSERT INTO price_reports(user_id, crop, mandi, price, quantity, report_day, created_at) VALUES (?,?,?,?,?,?,?)'
+                 ' ON CONFLICT(user_id, crop, mandi, report_day) DO UPDATE SET price = excluded.price, quantity = excluded.quantity, created_at = excluded.created_at',
+                 (ctx.user['id'], crop, ' '.join(w.capitalize() for w in mandi.split(' ')), price, quantity, day, now_ms()))
+    return 201, {'ok': True}
+
+
+@route('GET', '/api/price-reports')
+def price_reports(ctx):
+    """What farmers reported recently, by market. Individual reports and reporters are never shown."""
+    crop = ctx.q('crop', '')
+    if crop not in REPORT_CROPS:
+        raise bad('crop must be one of: ' + ', '.join(REPORT_CROPS))
+    days = ctx.q_int('days', 3, 1, 14)
+    since = (date.today() - timedelta(days=days - 1)).isoformat()
+    rows = ctx.db.all('SELECT user_id, mandi, price, created_at FROM price_reports WHERE crop = ? AND report_day >= ?', (crop, since))
+    by_mandi = {}
+    for r in rows:
+        by_mandi.setdefault(r['mandi'].lower(), []).append(r)
+    mandis = sorted(({'mandi': rs[0]['mandi'], 'reports': len(rs), 'median': round(statistics.median(x['price'] for x in rs)),
+                      'low': round(min(x['price'] for x in rs)), 'high': round(max(x['price'] for x in rs)), 'latestAt': iso(max(x['created_at'] for x in rs))}
+                     for rs in by_mandi.values()), key=lambda m: -m['reports'])
+    prices = [r['price'] for r in rows]
+    overall = {'reports': len(prices), 'reporters': len({r['user_id'] for r in rows}), 'median': round(statistics.median(prices)) if prices else None}
+    overall['reliable'] = overall['reporters'] >= MIN_RELIABLE
+    return {'crop': crop, 'days': days, 'overall': overall, 'mandis': mandis}
+
+
 # ------------------------------------------------------------------ pilot feedback
 
 FEEDBACK_CATEGORIES = ('Bug', 'Idea', 'Praise', 'Confusing')

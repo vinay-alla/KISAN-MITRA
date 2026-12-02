@@ -20,6 +20,7 @@ export const FARMER_MORE_NAV = [
   { path: '#/crop-suggestions', label: 'Next Season Crops', icon: 'sprout' },
   { path: '#/assistant', label: 'AI Assistant', icon: 'message' },
   { path: '#/grievances', label: 'Grievances', icon: 'shield' },
+  { path: '#/demands', label: 'Demand Board', icon: 'trending' },
 ];
 
 export const BUYER_BOTTOM_NAV = [
@@ -37,6 +38,7 @@ export const BUYER_MORE_NAV = [
   { path: '#/history', label: 'Transaction History', icon: 'clipboard' },
   { path: '#/assistant', label: 'AI Assistant', icon: 'message' },
   { path: '#/grievances', label: 'Grievances', icon: 'shield' },
+  { path: '#/demands', label: 'Demand Board', icon: 'trending' },
 ];
 
 export const FPO_OPERATOR_BOTTOM_NAV = [
@@ -53,6 +55,7 @@ export const FPO_OPERATOR_MORE_NAV = [
   { path: '#/history', label: 'Transaction History', icon: 'clipboard' },
   { path: '#/assistant', label: 'AI Assistant', icon: 'message' },
   { path: '#/grievances', label: 'Grievances', icon: 'shield' },
+  { path: '#/demands', label: 'Demand Board', icon: 'trending' },
 ];
 
 // Path -> roles allowed to view it. A path with no entry here is shared across every role.
@@ -556,3 +559,16 @@ export const PEST_TIPS = [
   'Avoid blurry or dark images for accurate grading',
   'Grading result determines which buyers/specs your lot matches',
 ];
+
+/* ---------------- MINIMUM SUPPORT PRICES (official, per quintal) ---------------- */
+// Announced by the Cabinet Committee on Economic Affairs (PIB press releases). `from` is the first day of the
+// marketing season the price applies to (kharif: 1 October, rabi: 1 April). Tomato and onion have no MSP.
+// MSP is what government agencies may pay when they procure a crop: it is not a guaranteed price for every sale.
+export const MSP = {
+  Wheat: [
+    { from: '2026-04-01', price: 2585, season: 'Rabi 2026-27', url: 'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2173566&reg=48&lang=2' },
+    { from: '2027-04-01', price: 2610, season: 'Rabi 2027-28', url: 'https://www.pib.gov.in/PressReleasepage.aspx?PRID=2316941&reg=48&lang=1' },
+  ],
+  Soybean: [{ from: '2026-10-01', price: 5708, season: 'Kharif 2026-27 (yellow soybean)', url: 'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260617&reg=48&lang=2' }],
+  Cotton: [{ from: '2026-10-01', price: 8267, season: 'Kharif 2026-27 (kapas, medium staple)', url: 'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2260617&reg=48&lang=2' }],
+};

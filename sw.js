@@ -1,7 +1,7 @@
 // Kisan Mitra service worker — keeps the app shell usable on flaky/low-connectivity rural
 // networks: the UI, icons and photos load instantly from cache, while data-ish requests
 // (page navigation, live weather/geocoding) still prefer the network when it's available.
-const CACHE = 'kisan-mitra-v7';
+const CACHE = 'kisan-mitra-v9';
 
 // Relative URLs resolve against this file's location, so the app works both at a domain
 // root (python devserver) and under a sub-path (GitHub Pages project site: /<repo>/).
@@ -19,6 +19,7 @@ const APP_SHELL = [
   './js/icons.js',
   './js/logic.js',
   './js/pages.js',
+  './js/pages/demands.js',
   './js/pages/assistant.js',
   './js/pages/buyer-browse.js',
   './js/pages/buyer-home.js',
@@ -43,6 +44,7 @@ const APP_SHELL = [
   './js/pages/shared.js',
   './js/pages/weather.js',
   './js/remote.js',
+  './js/reports.js',
   './js/store.js',
   './js/ui.js',
   './js/util.js',

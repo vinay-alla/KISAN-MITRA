@@ -67,6 +67,48 @@ test('farmer lists a lot, buyer bids, farmer is told live and accepts, both see 
   await buyerContext.close();
 });
 
+test('a buyer posts a demand, the farmer growing it is told and offers a lot, the buyer sees the response', async ({ browser }) => {
+  const farmerContext = await browser.newContext();
+  const buyerContext = await browser.newContext();
+  const farmer = await farmerContext.newPage();
+  const buyer = await buyerContext.newPage();
+  const errors = [];
+  for (const p of [farmer, buyer]) p.on('pageerror', (e) => errors.push(e.message));
+
+  await signUp(farmer, 'farmer', 'Divya Farmer', phone('9'));
+  await farmer.goto(`${APP}#/lots`);
+  await farmer.locator('#new-lot').click();
+  await farmer.locator('#nl-crop').selectOption('Soybean');
+  await farmer.locator('#nl-qty').fill('30');
+  await farmer.locator('#create-lot-submit').click();
+  await expect(farmer.locator('#app-main')).toContainText('Soybean');
+
+  await signUp(buyer, 'buyer', 'Chetan Buyer', phone('8'), { company: 'E2E Oils' });
+  await buyer.goto(`${APP}#/demands`);
+  await buyer.locator('#new-demand').click();
+  await buyer.locator('#dm-crop').selectOption('Soybean');
+  await buyer.locator('#dm-qty').fill('25');
+  await buyer.locator('#dm-price').fill('5900');
+  await buyer.locator('#demand-form button[type="submit"]').click();
+  await expect(buyer.locator('#demand-list')).toContainText('Soybean');
+  await expect(buyer.locator('#demand-list')).toContainText('0 farmers can supply');
+
+  await expect(farmer.locator('#toast-root')).toContainText('wants 25 qtl of Soybean', { timeout: 8000 });
+  await farmer.goto(`${APP}#/demands`);
+  await expect(farmer.locator('#demand-list')).toContainText('E2E Oils');
+  await farmer.locator('[data-supply]').first().click();
+  await farmer.locator('#supply-form button[type="submit"]').click();
+  await expect(farmer.locator('#demand-list')).toContainText('You offered a lot');
+
+  await expect(buyer.locator('#toast-root')).toContainText('can supply your Soybean demand', { timeout: 8000 });
+  await buyer.goto(`${APP}#/demands`);
+  await expect(buyer.locator('#demand-list')).toContainText('1 farmer can supply');
+
+  expect(errors).toEqual([]);
+  await farmerContext.close();
+  await buyerContext.close();
+});
+
 test('with a backend the demo farmer sees the real pending bid and no built-in sample bids', async ({ page }) => {
   await page.goto(`${APP}#/login`);
   await page.locator('#demo-login').click();
@@ -111,9 +153,9 @@ test('without a backend (as on GitHub Pages) the demo still works', async ({ pag
 
 test('every page of each role opens against the backend without a script error', async ({ browser }) => {
   const roles = {
-    farmer: ['', 'market', 'lots', 'orders', 'profile', 'buyers', 'fpo', 'quality-check', 'logistics', 'weather', 'history', 'crop-suggestions', 'assistant', 'grievances', 'lots/LOT-1042'],
-    buyer: ['', 'browse', 'offers', 'market', 'profile', 'farmers', 'logistics', 'history', 'assistant'],
-    fpo_operator: ['', 'fpo-members', 'buyers', 'market', 'profile', 'logistics'],
+    farmer: ['', 'demands', 'market', 'lots', 'orders', 'profile', 'buyers', 'fpo', 'quality-check', 'logistics', 'weather', 'history', 'crop-suggestions', 'assistant', 'grievances', 'lots/LOT-1042'],
+    buyer: ['', 'demands', 'browse', 'offers', 'market', 'profile', 'farmers', 'logistics', 'history', 'assistant'],
+    fpo_operator: ['', 'demands', 'fpo-members', 'buyers', 'market', 'profile', 'logistics'],
   };
   for (const [role, routes] of Object.entries(roles)) {
     const context = await browser.newContext();

@@ -4,7 +4,7 @@ import secrets
 from datetime import date
 
 from . import forecasts
-from .core import refuse_for_demo, audit, lot_dict, offer_dict, order_dict, grievance_dict, route, user_public, require_role
+from .core import refuse_for_demo, reputations, audit, lot_dict, offer_dict, order_dict, grievance_dict, route, user_public, require_role
 from .db import loads
 from .security import hash_password, verify_password
 from .seed import catalogue
@@ -211,12 +211,12 @@ def _marketplace_rows(ctx):
     return [r for r in rows if r['id'] not in skip]
 
 
-def market_lot(row) -> dict:
+def market_lot(row, reps=None) -> dict:
     return {
         'id': row['id'], 'farmerLotId': row['id'], 'farmer': row['owner_name'], 'fpo': row['owner_fpo'], 'crop': row['crop'],
         'quantity': row['quantity'], 'unit': row['unit'], 'grade': row['grade'], 'location': row['location'],
         'distance': '—', 'askingPrice': row['asking_price'] or 0, 'harvestDate': row['harvest_date'], 'verified': True,
-        'userPhoto': row['photo'],
+        'userPhoto': row['photo'], 'farmerReputation': (reps or {}).get(row['user_id']),
     }
 
 
@@ -242,13 +242,16 @@ def sync(ctx):
     mine_trip = {r['trip_id']: r for r in db.all('SELECT * FROM trip_bookings WHERE user_id = ?', (uid,))}
     unread = db.one('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', (uid,))['n']
     accepted = [l for l in lots if l['accepted_option']]
+    market = _marketplace_rows(ctx) if role != 'farmer' else []
+    reps = reputations(db, [o['buyer_id'] for o in offers] + [r['user_id'] for r in market] + [uid])
+    rated = [r['order_id'] for r in db.all('SELECT order_id FROM ratings WHERE rater_id = ?', (uid,))]
     return {
         'user': user_public(ctx.user),
         'lots': [lot_dict(l) for l in lots],
         'lotStatus': {l['id']: l['status'] for l in lots},
         'acceptedOption': {l['id']: l['accepted_option'] for l in accepted},
         'offerAcceptedAt': {l['id']: l['accepted_at'] for l in accepted if l['accepted_at']},
-        'offers': [offer_dict(o) for o in offers],
+        'offers': [{**offer_dict(o), 'buyerReputation': reps.get(o['buyer_id'])} for o in offers],
         'orders': [order_dict(o) for o in orders],
         'grievances': [grievance_dict(db, g) for g in grievances],
         'poolContributions': mine_pool,
@@ -256,7 +259,9 @@ def sync(ctx):
         'sharedTripBookings': {tid: {'qty': r['qty'], 'perQtl': r['per_qtl'], 'myCost': r['my_cost'], 'at': r['created_at']} for tid, r in mine_trip.items()},
         'tripOthers': {t['id']: t['base_booked_qtl'] + trip_totals.get(t['id'], 0) - (mine_trip[t['id']]['qty'] if t['id'] in mine_trip else 0) for t in trip_rows},
         'bookings': [{'type': b['type'], 'name': b['name'], 'date': b['created_at']} for b in db.all('SELECT * FROM bookings WHERE user_id = ? ORDER BY id', (uid,))],
-        'marketLots': [market_lot(r) for r in _marketplace_rows(ctx)] if role != 'farmer' else [],
+        'marketLots': [market_lot(r, reps) for r in market],
+        'ratedOrders': rated,
+        'reputation': reps.get(uid),
         'unreadNotifications': unread,
         'serverTime': now_ms(),
     }

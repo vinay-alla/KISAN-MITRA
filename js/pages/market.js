@@ -1,13 +1,18 @@
 // @ts-check
 // The market page.
+import { store } from '../store.js';
+import { isRemote } from '../remote.js';
+import { loadReports, reportsFor } from '../reports.js';
 import * as D from '../data.js';
 import { forecastFor, outdatedForecastFor } from '../forecast.js';
 import { t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { esc, inr, stateFromLocation } from '../util.js';
-import { cropBadge, cropThumb, currentFarmer, fetchLiveMandiPrices, pageWrap, sellHoldCardHtml, sparkline, trendBadge } from './shared.js';
+import { cropBadge, cropThumb, currentFarmer, farmerReportsHtml, fetchLiveMandiPrices, mspLineHtml, openReportPriceModal, pageWrap, sellHoldCardHtml, sparkline, trendBadge } from './shared.js';
 
 /* ---------------- MARKET INTELLIGENCE ---------------- */
+
+const canReport = () => isRemote() && ['farmer', 'fpo_operator'].includes(store.get().user?.role);
 
 function mandiRowHtml(m, i) {
   return `
@@ -101,6 +106,8 @@ export function renderMarket(initialId) {
       <p class="text-[10px] text-muted-foreground mt-1">${t('Sample 7-day prices (illustrative)')}</p>
       ${forecastPanelHtml(commodity)}
       <div class="mt-3">${sellHoldCardHtml(commodity)}</div>
+      <div id="reports-slot">${farmerReportsHtml(commodity.name, reportsFor(commodity.name), canReport())}</div>
+      <div class="mt-3">${mspLineHtml(commodity.name)}</div>
       <div class="flex items-center justify-between mt-6 mb-3">
         <h3 class="font-extrabold">Mandi-wise Prices &amp; Arrivals</h3>
         <div class="flex items-center gap-1.5">
@@ -153,6 +160,19 @@ export function renderMarket(initialId) {
       }
     }
 
+    // Farmer-reported prices: show what is cached, then refresh from the server.
+    async function loadFarmerReports(commodity) {
+      const slot = () => bodyEl.querySelector('#reports-slot');
+      const draw = () => {
+        if (current !== commodity || !slot()) return;
+        slot().innerHTML = farmerReportsHtml(commodity.name, reportsFor(commodity.name), canReport());
+        slot().querySelector('[data-report-price]')?.addEventListener('click', () => openReportPriceModal(commodity, draw));
+      };
+      draw();
+      await loadReports(commodity.name);
+      draw();
+    }
+
     root.querySelectorAll('.commodity-btn').forEach((b) => b.addEventListener('click', () => {
       const c = D.COMMODITIES.find((x) => x.id === b.dataset.c);
       current = c;
@@ -160,10 +180,12 @@ export function renderMarket(initialId) {
       bodyEl.innerHTML = body(c);
       bodyEl.querySelector('#mandi-refresh').addEventListener('click', () => loadLive(current));
       loadLive(c);
+      loadFarmerReports(c);
     }));
 
     bodyEl.querySelector('#mandi-refresh').addEventListener('click', () => loadLive(current));
     loadLive(current);
+    loadFarmerReports(current);
   }
 
   return { html, mount };

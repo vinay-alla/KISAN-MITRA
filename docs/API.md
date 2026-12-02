@@ -57,7 +57,12 @@ python -m unittest discover -s server/tests -t .     # API tests
 | POST | `/lots/{id}/accept` | farmer: `{optionId, offerId?, buyer?, rate?, orderId?}`. Atomically creates the order, locks the lot, accepts the bid and declines rivals. With `offerId` the buyer, rate and quantity come from the stored bid |
 | POST | `/lots/{id}/cancel-accept` | 24-hour cooling-off, only before pickup (`window_closed`, `pickup_started`) |
 | GET | `/orders`, `/orders/{id}` | either party; detail includes the stage timeline |
-| POST | `/orders/{id}/stage` | `{stage}` — must be exactly the next stage; the other party is notified; the final stage closes the lot |
+| POST | `/orders/{id}/stage` | `{stage}` — must be exactly the next stage; the other party is notified; the final stage closes the lot. **Only the farmer can confirm the last stage (payment received)**: a buyer gets `403 payment_confirmation` |
+| POST | `/orders/{id}/rating` | `{stars 1–5, paidOnTime?}` — one rating per person per **delivered** order, from the other party only (`409 already_rated`, `409 not_delivered`) |
+| GET | `/users/{id}/reputation` | `{ratings, average, paidOnTimePct, provisional}`; `provisional` while fewer than 3 ratings. Also attached to lots (`farmerReputation`) and bids (`buyerReputation`) |
+| GET/POST | `/demands` | **demand board.** Buyer posts `{crop, quantity, price (the most they will pay), grade?, neededBy?, note?}` (max 10 open, 30 days); farmers and FPO operators list open demands, farmers also get `myLots` that match. Posting notifies farmers growing the crop |
+| POST | `/demands/{id}/respond` | farmer `{lotId}` — tells the buyer about a matching lot (`409 wrong_crop`, `already_responded`). Not a sale: the buyer still places an ordinary bid |
+| POST | `/demands/{id}/close` | buyer closes their own demand |
 
 ### Community
 | | | |
@@ -70,6 +75,17 @@ python -m unittest discover -s server/tests -t .     # API tests
 | POST/DELETE | `/trips/{id}/book` | `{qty}`; seat checks run inside a write transaction (a concurrency test fires 8 racing bookings at 2 free seats) |
 | GET/POST/DELETE | `/bookings` | transport / storage reservations |
 | GET | `/notifications?unread=1` · POST `/notifications/read` | `{ids?}` marks given (or all) as read |
+
+### Price discovery
+| | | |
+|---|---|---|
+| POST | `/price-reports` | farmer `{crop, mandi, price}` — what they were actually paid. Rejected when implausible against the reference price (`422`), max 10 a day |
+| GET | `/price-reports?crop=&days=` | median / low / high per mandi from farmer reports. Reporters are never named, and a figure is marked `reliable` only with reports from **3 or more different farmers** |
+
+The app compares a bid with that median ("Is this price fair?") and shows the Minimum Support Price for wheat, soybean and cotton beside it. MSP figures are a hand-kept table in `js/data.js` with the source link next to each; check them against the latest notification before relying on them.
+
+### Offline behaviour
+With a backend, changes made offline are kept in a per-user outbox in the browser and replayed in order when the connection returns (with back-off). Creates carry client-minted ids, so a retry after a lost response cannot make a duplicate. Syncing from the server is paused until the outbox is empty so it cannot overwrite unsent work; the header shows how many changes are waiting.
 
 ### Admin (`X-Admin-Key`, enabled by `KM_ADMIN_KEY`)
 `GET /admin/stats` · `GET /admin/users` · `GET /admin/grievances` · `POST /admin/grievances/{id}/advance`

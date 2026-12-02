@@ -7,6 +7,7 @@ import { renderMyOffers } from './pages/buyer-offers.js';
 import { renderFarmerSuppliers } from './pages/buyer-suppliers.js';
 import { renderBuyers } from './pages/buyers.js';
 import { renderCropSuggestions } from './pages/crop-suggestions.js';
+import { renderDemands } from './pages/demands.js';
 import { renderFpoOperatorHome } from './pages/fpo-home.js';
 import { renderFpoMembers } from './pages/fpo-members.js';
 import { renderFPO } from './pages/fpo.js';
@@ -57,6 +58,7 @@ export const ROUTES = {
   '/crop-suggestions': renderCropSuggestions,
   '/fpo-members': renderFpoMembers,
   '/grievances': renderGrievances,
+  '/demands': renderDemands,
 };
 
 export function renderDynamic(path) {

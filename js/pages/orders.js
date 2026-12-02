@@ -3,11 +3,11 @@
 import * as D from '../data.js';
 import { t } from '../i18n.js';
 import { icon } from '../icons.js';
-import { allOrders } from '../remote.js';
+import { allOrders, isRemote } from '../remote.js';
 import { store } from '../store.js';
 import { openModal, toast } from '../ui.js';
 import { esc, inr } from '../util.js';
-import { currentFarmer, openGrievanceModal, openPrintableReceipt, pageWrap, receiptModalHtml } from './shared.js';
+import { currentFarmer, openGrievanceModal, openPrintableReceipt, openRatingModal, pageWrap, receiptModalHtml } from './shared.js';
 
 /* ---------------- ORDERS ---------------- */
 
@@ -19,6 +19,13 @@ export function renderOrders() {
     </div>
     <div class="px-4 md:px-6 space-y-4" id="orders-list"></div>
   `);
+
+  // Only orders placed through a registered buyer (they carry the bid's id) can be rated, once, after delivery.
+  function rateButtonHtml(o) {
+    if (!isRemote() || !o.offerId || o.stage < 3) return '';
+    if (store.get().remote.ratedOrders.includes(o.id)) return `<div class="mt-3 text-xs font-bold text-primary flex items-center gap-1">${icon('check', 'w-3.5 h-3.5')}${t('You rated this buyer')}</div>`;
+    return `<button data-rate="${esc(o.id)}" class="mt-3 w-full flex items-center justify-center gap-1.5 border border-accent text-accent-foreground text-sm font-bold py-2.5 rounded-lg hover:bg-accent/10 transition">${icon('star', 'w-4 h-4')}${t('Rate this buyer')}</button>`;
+  }
 
   function orderHtml(o) {
     const stage = o.stage;
@@ -43,6 +50,7 @@ export function renderOrders() {
             </div>`).join('')}
         </div>
         ${stage === 0 ? `<a href="#/logistics" class="mt-3 flex items-center gap-1.5 text-xs font-bold text-primary">${icon('truck', 'w-3.5 h-3.5')}Arrange transport or storage</a>` : ''}
+        ${rateButtonHtml(o)}
         ${stage === D.ORDER_STAGES.length - 1 ? `<button data-receipt="${o.id}" class="mt-3 w-full flex items-center justify-center gap-1.5 bg-primary/10 text-primary text-sm font-bold py-2.5 rounded-lg hover:bg-primary/15 transition">${icon('receipt', 'w-4 h-4')}${t('View Payment Receipt')}</button>` : ''}
         <div class="flex gap-2 mt-4">
           ${stage < D.ORDER_STAGES.length - 1 ? `<button data-advance="${o.id}" data-stage="${stage + 1}" class="flex-1 bg-primary text-primary-foreground text-sm font-bold py-2 rounded-lg hover:opacity-90 transition">Mark "${D.ORDER_STAGES[stage + 1]}"</button>` : `<span class="flex-1 text-center bg-primary/10 text-primary text-sm font-bold py-2 rounded-lg">Completed ✓</span>`}
@@ -57,6 +65,9 @@ export function renderOrders() {
     function render() {
       const orders = allOrders();
       list.innerHTML = orders.length ? orders.map(orderHtml).join('') : `<p class="text-center text-muted-foreground py-10">No orders yet. Accept an offer from a lot to see it here.</p>`;
+      list.querySelectorAll('[data-rate]').forEach((btn) => btn.addEventListener('click', () => {
+        openRatingModal({ order: orders.find((x) => x.id === btn.dataset.rate), asFarmer: true, onDone: render });
+      }));
       list.querySelectorAll('[data-advance]').forEach((btn) => btn.addEventListener('click', () => {
         store.updateOrderStage(btn.dataset.advance, Number(btn.dataset.stage));
         toast(`Order updated: ${D.ORDER_STAGES[Number(btn.dataset.stage)]}`, { tone: 'success', icon: 'truck' });

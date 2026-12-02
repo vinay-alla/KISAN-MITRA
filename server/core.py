@@ -106,6 +106,21 @@ def notify(conn, user_id, kind, title, body='', link=''):
         queue_event('notification', {'kind': kind, 'title': title, 'body': body, 'link': link}, user_id=user_id)
 
 
+PROVISIONAL_BELOW = 3     # fewer ratings than this are shown, but flagged as too few to judge
+
+
+def reputations(db, user_ids) -> dict:
+    """{user id: {count, average, paidOnTimePct, provisional}} for everyone who has been rated."""
+    ids = sorted({i for i in user_ids if isinstance(i, int)})
+    if not ids:
+        return {}
+    rows = db.all(
+        'SELECT ratee_id, COUNT(*) AS n, AVG(stars) AS a, SUM(paid_on_time = 1) AS ok, COUNT(paid_on_time) AS asked FROM ratings'
+        f" WHERE ratee_id IN ({','.join('?' * len(ids))}) GROUP BY ratee_id", ids)
+    return {r['ratee_id']: {'count': r['n'], 'average': round(r['a'], 1), 'provisional': r['n'] < PROVISIONAL_BELOW,
+                            'paidOnTimePct': round(100 * r['ok'] / r['asked']) if r['asked'] else None} for r in rows}
+
+
 def refuse_for_demo(ctx: Ctx, action: str):
     """The demo accounts are shared by every visitor, so nobody may lock the others out of them."""
     if ctx.user['is_demo']:
@@ -160,7 +175,7 @@ def order_dict(row) -> dict:
     return {
         'id': row['id'], 'lotId': row['lot_id'], 'crop': row['crop'], 'quantity': row['quantity'], 'unit': row['unit'],
         'buyer': row['buyer_name'], 'rate': row['rate'], 'amount': row['amount'], 'stage': row['stage'],
-        'date': display_date(row['created_at']),
+        'date': display_date(row['created_at']), 'offerId': row['offer_id'],
     }
 
 
