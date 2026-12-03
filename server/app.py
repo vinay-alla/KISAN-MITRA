@@ -10,7 +10,7 @@ import urllib.parse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import routes_ai, routes_auth, routes_community, routes_forecast, routes_mandi, routes_market  # noqa: F401  (importing registers the routes)
+from . import alerts, webpush, routes_ai, routes_alerts, routes_auth, routes_community, routes_forecast, routes_mandi, routes_market  # noqa: F401  (importing registers the routes)
 from .config import ROOT, Config
 from .core import ROUTER, Ctx, admin_ok
 from .db import Database
@@ -47,6 +47,8 @@ class App:
         self._stop = threading.Event()
         if self.cfg.demo_mode and self.cfg.demo_reset_hours > 0:
             threading.Thread(target=self._reset_demo_periodically, daemon=True).start()
+        if self.cfg.price_check_minutes > 0:
+            threading.Thread(target=alerts.poll_forever, args=(self, self._stop), daemon=True).start()
 
     def _reset_demo_periodically(self):
         while not self._stop.wait(self.cfg.demo_reset_hours * 3600):
@@ -342,6 +344,7 @@ def serve(host='127.0.0.1', port=8800):
     print('  live mandi prices: ' + ('enabled' if app.cfg.mandi_api_key else 'disabled (set DATA_GOV_IN_API_KEY)'))
     if app.cfg.admin_key:
         print('  admin API: enabled')
+    print('  web push: ' + ('enabled' if webpush.enabled(app.cfg) else 'disabled (set KM_VAPID_* and install requirements-push.txt)'))
     if app.cfg.demo_mode and host not in ('127.0.0.1', 'localhost', '::1'):
         print('  WARNING: demo mode is on while listening on a public interface — set KM_DEMO_MODE=0 for real users.')
     if app.cfg.ai_key:

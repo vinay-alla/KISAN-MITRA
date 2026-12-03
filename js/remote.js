@@ -9,6 +9,7 @@ import { api, ApiError } from './api.js';
 import { store, onStoreAction } from './store.js';
 import { toast } from './ui.js';
 import * as D from './data.js';
+import { disablePush } from './push.js';
 
 const POLL_MS = 60000;   // safety net only: the live stream below is the primary channel
 let pullTimer = null;
@@ -305,6 +306,8 @@ export async function remoteRegister(fields) {
 export async function endSession(expired = false) {
   const hadToken = !!api.token;
   disconnectLive();
+  // This phone must stop receiving the signed-out account's alerts. Never let that hold up signing out.
+  if (hadToken) await Promise.race([disablePush().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
   if (hadToken && !expired) { try { await api.post('api/auth/logout'); } catch { /* already gone */ } }
   api.setToken(null);
   if (hadToken) store.clearUserData(); else store.logout();

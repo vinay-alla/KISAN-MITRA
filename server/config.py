@@ -48,4 +48,13 @@ class Config:
         self.ai_deadline_s = int(overrides.get('ai_deadline_s') or env('KM_AI_DEADLINE') or 60)
         # How often the shared demo accounts are reset to their starting state (hours; 0 = never).
         self.demo_reset_hours = float(overrides.get('demo_reset_hours', env('KM_DEMO_RESET_HOURS') or 24))
+        # Price alerts: how often to check (minutes, 0 = never in the background).
+        self.price_check_minutes = float(overrides['price_check_minutes'] if 'price_check_minutes' in overrides else env('KM_PRICE_CHECK_MINUTES') or 180)
+        # Web Push (see server/webpush.py). All three are needed; the private key is a secret.
+        self.vapid_public = (overrides.get('vapid_public', env('KM_VAPID_PUBLIC_KEY', '')) or '').strip()
+        self.vapid_private = (overrides.get('vapid_private', env('KM_VAPID_PRIVATE_KEY', '')) or '').strip()
+        self.vapid_subject = (overrides.get('vapid_subject', env('KM_VAPID_SUBJECT', '')) or '').strip()
+        extra_hosts = [h.strip().lower() for h in env('KM_PUSH_ALLOWED_HOSTS', '').split(',') if h.strip()]
+        self.push_allowed_hosts = tuple(overrides.get('push_allowed_hosts') or ()) or (
+            'fcm.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com', 'push.apple.com', *extra_hosts)
         self.quiet = overrides.get('quiet', False)

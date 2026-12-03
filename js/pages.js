@@ -1,5 +1,6 @@
 // @ts-check
 // The route table. Each page lives in its own module under ./pages/.
+import { renderAlerts } from './pages/alerts.js';
 import { renderAssistant } from './pages/assistant.js';
 import { renderBrowseLots } from './pages/buyer-browse.js';
 import { renderBuyerHome } from './pages/buyer-home.js';
@@ -59,6 +60,7 @@ export const ROUTES = {
   '/fpo-members': renderFpoMembers,
   '/grievances': renderGrievances,
   '/demands': renderDemands,
+  '/alerts': renderAlerts,
 };
 
 export function renderDynamic(path) {

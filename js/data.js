@@ -21,6 +21,7 @@ export const FARMER_MORE_NAV = [
   { path: '#/assistant', label: 'AI Assistant', icon: 'message' },
   { path: '#/grievances', label: 'Grievances', icon: 'shield' },
   { path: '#/demands', label: 'Demand Board', icon: 'trending' },
+  { path: '#/alerts', label: 'Price Alerts', icon: 'bell' },
 ];
 
 export const BUYER_BOTTOM_NAV = [
@@ -63,6 +64,7 @@ export const FPO_OPERATOR_MORE_NAV = [
 // express a third role without becoming an unreadable tangle of exceptions.
 export const ROLE_RESTRICTED_PATHS = {
   '/lots': ['farmer'],
+  '/alerts': ['farmer'],
   '/orders': ['farmer'],
   '/fpo': ['farmer'],
   '/quality-check': ['farmer'],

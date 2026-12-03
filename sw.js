@@ -1,7 +1,7 @@
 // Kisan Mitra service worker — keeps the app shell usable on flaky/low-connectivity rural
 // networks: the UI, icons and photos load instantly from cache, while data-ish requests
 // (page navigation, live weather/geocoding) still prefer the network when it's available.
-const CACHE = 'kisan-mitra-v9';
+const CACHE = 'kisan-mitra-v10';
 
 // Relative URLs resolve against this file's location, so the app works both at a domain
 // root (python devserver) and under a sub-path (GitHub Pages project site: /<repo>/).
@@ -19,6 +19,8 @@ const APP_SHELL = [
   './js/icons.js',
   './js/logic.js',
   './js/pages.js',
+  './js/push.js',
+  './js/pages/alerts.js',
   './js/pages/demands.js',
   './js/pages/assistant.js',
   './js/pages/buyer-browse.js',
@@ -68,6 +70,28 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))),
   );
   self.clients.claim();
+});
+
+// Web Push: shown by the browser even when no tab of the app is open.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data.json(); } catch { /* an empty or unreadable message still shows something */ }
+  event.waitUntil(self.registration.showNotification(data.title || 'Kisan Mitra', {
+    body: data.body || '', tag: data.tag, icon: './assets/icon-192.png', badge: './assets/logo-64.png', data: { url: data.url || './' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  // Only ever open a page of this app, whatever the message says.
+  let target = new URL(event.notification.data?.url || './', self.registration.scope);
+  if (!target.href.startsWith(self.registration.scope)) target = new URL(self.registration.scope);
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (open) => {
+    const tab = open.find((c) => c.url.startsWith(self.registration.scope));
+    if (!tab) return self.clients.openWindow(target.href);
+    await tab.focus();
+    return tab.navigate ? tab.navigate(target.href) : null;
+  }));
 });
 
 self.addEventListener('fetch', (event) => {

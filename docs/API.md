@@ -88,6 +88,26 @@ The app compares a bid with that median ("Is this price fair?") and shows the Mi
 ### Offline behaviour
 With a backend, changes made offline are kept in a per-user outbox in the browser and replayed in order when the connection returns (with back-off). Creates carry client-minted ids, so a retry after a lost response cannot make a duplicate. Syncing from the server is paused until the outbox is empty so it cannot overwrite unsent work; the header shows how many changes are waiting.
 
+### Price alerts
+| | | |
+|---|---|---|
+| GET | `/alerts` | farmer: `{alerts, history, forecast: {current, dataThrough}, prices: {liveFeed, latestDate}}` |
+| POST | `/alerts` | `{crop, mandi}` **or** `{crop, radiusKm (1–500), lat, lon, near?}`, plus `targetPrice?` and `watchRise?` (default true); at least one of the two. Max 20 per farmer (`409 too_many_alerts`). Checked at once; `triggered` says how many events fired |
+| PATCH / DELETE | `/alerts/{id}` | `{status: "active" \| "paused", targetPrice?}` / delete (history is kept) |
+| GET | `/alerts/places` | market names, with approximate coordinates where known |
+| GET | `/push/key` | `{enabled, publicKey}` |
+| POST / DELETE | `/push/subscription` | the browser's `PushSubscription` JSON / `{endpoint}`. Only known push services are accepted (`invalid_endpoint`); max 5 browsers per user; not for demo accounts |
+| POST | `/admin/mandi-prices` | admin: `{records: [{crop, mandi, price, date?, state?}]}` → `{stored, skipped, triggered}`. A second way to feed prices, and how to try alerts without a data.gov.in key |
+
+**What fires an alert**
+
+- `price_reached`: a price dated within the last 3 days, in a matching market, is at or above the target. It fires once, then stays quiet until that market drops below the target again.
+- `forecast_target` / `forecast_rise`: a **current** forecast (not older than `KM_FORECAST_MAX_AGE_DAYS`) expects the target, or a rise of more than 8% over the last price, within 7 days. At most once per forecast. These are always worded as forecasts.
+
+Prices arrive from the data.gov.in poller (every `KM_PRICE_CHECK_MINUTES`, when `DATA_GOV_IN_API_KEY` is set) or the admin feed. Notifications go to the in-app list and the SSE stream, and by Web Push when set up. Distance alerts only consider the markets with coordinates in `server/places.py`.
+
+**Web Push** needs `pip install -r requirements-push.txt` and three settings made with `python scripts/make_vapid_keys.py`. Messages are encrypted for the browser (RFC 8291) and signed with VAPID (RFC 8292). Tested against a stand-in push service that decrypts and verifies them; **not yet tried with a real browser vendor's push service**. On iPhones it works only after the app is added to the home screen.
+
 ### Admin (`X-Admin-Key`, enabled by `KM_ADMIN_KEY`)
 `GET /admin/stats` · `GET /admin/users` · `GET /admin/grievances` · `POST /admin/grievances/{id}/advance`
 
@@ -125,6 +145,9 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 | `KM_DEMO_RESET_HOURS` | `24` | demo data reset interval (0 = never) |
 | `KM_TRUST_PROXY` | `0` | trust `X-Forwarded-For` (only behind a proxy) |
 | `DATA_GOV_IN_API_KEY` | unset | live mandi prices (also used by `ml/fetch_data.py`) |
+| `KM_PRICE_CHECK_MINUTES` | `180` | how often alerts are checked in the background (0 = never) |
+| `KM_VAPID_PUBLIC_KEY` / `KM_VAPID_PRIVATE_KEY` / `KM_VAPID_SUBJECT` | unset | Web Push; the private key is a secret |
+| `KM_PUSH_ALLOWED_HOSTS` | unset | extra push service host names, comma separated |
 | `KM_FORECAST_PATH` | `server/forecasts.json` | forecast file to serve |
 | `KM_FORECAST_MAX_AGE_DAYS` | `7` | older forecasts are reported as stale |
 | `KM_ALLOW_SYNTHETIC_FORECAST` | `0` | development only: serve forecasts made from synthetic data |

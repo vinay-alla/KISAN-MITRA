@@ -33,6 +33,7 @@ Built for Smart India Hackathon 2026, **Problem Statement 26132** (*strengthenin
 | Price forecasts and their error figures | **Real** model and real historical prices ([Results](#-results)). The committed data ends in April 2026, so the app shows that forecast as **out of date** and gives rule-of-thumb advice until the data is refreshed |
 | AI assistant and photo grading | **Real Claude calls when `ANTHROPIC_API_KEY` is set**; tested against a mock, not yet verified against the live API. Grading accuracy has **not** been measured. Without a key: a rule-based assistant and a clearly labelled demo estimate |
 | Weather and place names | **Real** (Open-Meteo, OpenStreetMap), with fallbacks |
+| Price alerts | **Real** checks and in-app (SSE) notifications. They need incoming prices (a data.gov.in key or the admin price feed), and forecast alerts need a current forecast, which the committed data is not. Web Push is implemented and tested against a stand-in; **not yet tried with a real push service** |
 | Mandi price cards and 7-day chart | **Live Agmarknet prices when `DATA_GOV_IN_API_KEY` is set** (cards from today's list, chart = median of the modal prices reported each day); **labelled sample data** without a key or if the service fails. Tested against a stand-in service only, not yet against the real API |
 | Buyers, KYC records, transport and storage providers, FPO members | **Sample data** |
 | Farmer-reported prices, "Is this price fair?" and ratings | **Real** with the backend, but only as good as the number of users reporting: a comparison needs reports from 3 farmers. Nothing is shown from invented data |
@@ -43,7 +44,7 @@ Built for Smart India Hackathon 2026, **Problem Statement 26132** (*strengthenin
 
 | Role | Highlights |
 |---|---|
-| 🧑‍🌾 **Farmer** | Sell-or-hold advice with reasons, net return after transport and commission, live reverse bidding, 24-hour cancel window, order tracking and receipts, FPO pooling with price tiers, shared trucks, storage calculator, photo grading, grievances, **demand board** (see what buyers want and offer a lot), **fair-price check** against prices other farmers reported plus MSP, **buyer ratings** (paid on time), works offline and syncs later |
+| 🧑‍🌾 **Farmer** | Sell-or-hold advice with reasons, net return after transport and commission, live reverse bidding, 24-hour cancel window, order tracking and receipts, FPO pooling with price tiers, shared trucks, storage calculator, photo grading, grievances, **demand board** (see what buyers want and offer a lot), **price alerts** (a target price or a forecast rise, at one market or within a distance, with push notifications), **fair-price check** against prices other farmers reported plus MSP, **buyer ratings** (paid on time), works offline and syncs later |
 | 🏢 **Buyer** | Browse real farmers' lots, bid, withdraw, follow orders, business verification profile, **demand board** (say what you want and your ceiling price; farmers growing it are told) |
 | 🤝 **FPO operator** | Members and pooled lots, verified buyers, market view |
 | 🤖 **Assistant** | Looks up prices, forecasts, net returns, weather, your lots and government schemes (with source links); drafts a lot that you confirm. It cannot create, accept or cancel anything |
@@ -124,11 +125,11 @@ The naive baseline is the price on the same weekday a week before the day being 
 
 | Suite | Tests |
 |---|---:|
-| Front end (`node --test`) | 184 |
-| API (`unittest`) | 115 |
+| Front end (`node --test`) | 191 |
+| API (`unittest`) | 140 |
 | ML pipeline (`unittest`) | 36 |
 | Browser end-to-end (Playwright) | 6 |
-| **Total** | **341** |
+| **Total** | **373** |
 
 Interface languages: 3 (English, हिंदी, मराठी).
 

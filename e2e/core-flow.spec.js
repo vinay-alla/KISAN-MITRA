@@ -153,7 +153,7 @@ test('without a backend (as on GitHub Pages) the demo still works', async ({ pag
 
 test('every page of each role opens against the backend without a script error', async ({ browser }) => {
   const roles = {
-    farmer: ['', 'demands', 'market', 'lots', 'orders', 'profile', 'buyers', 'fpo', 'quality-check', 'logistics', 'weather', 'history', 'crop-suggestions', 'assistant', 'grievances', 'lots/LOT-1042'],
+    farmer: ['', 'demands', 'market', 'lots', 'orders', 'profile', 'buyers', 'fpo', 'quality-check', 'logistics', 'weather', 'history', 'crop-suggestions', 'assistant', 'grievances', 'alerts', 'lots/LOT-1042'],
     buyer: ['', 'demands', 'browse', 'offers', 'market', 'profile', 'farmers', 'logistics', 'history', 'assistant'],
     fpo_operator: ['', 'demands', 'fpo-members', 'buyers', 'market', 'profile', 'logistics'],
   };

@@ -1,0 +1,2 @@
+# Only needed for Web Push notifications (server/webpush.py). Everything else is standard library.
+cryptography>=42,<52

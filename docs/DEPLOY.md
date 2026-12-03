@@ -49,6 +49,13 @@ See the table in [API.md](API.md#configuration). The ones that matter for a publ
 | `KM_ADMIN_KEY` | long random value | enables `/api/admin/*` |
 | `ANTHROPIC_API_KEY`, `KM_AI_PER_HOUR` | your key, `30` | the AI costs money per request; the quota is per user, so watch your usage |
 
+## Price alerts and push notifications
+
+Alerts need prices: set `DATA_GOV_IN_API_KEY`, or load them through `POST /api/admin/mandi-prices`. For
+notifications while the app is closed, run `python scripts/make_vapid_keys.py` once and add the three
+`KM_VAPID_*` values to the service (the Docker image already includes the one package push needs). The
+background check only runs while the server is awake, so a free tier that sleeps will check late.
+
 ## Keeping forecasts fresh
 
 Forecasts older than seven days are shown as out of date. With a data.gov.in key:

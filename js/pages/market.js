@@ -104,6 +104,7 @@ export function renderMarket(initialId) {
       </div>
       <div id="trend-chart">${sparkline(commodity.trend, commodity.days)}</div>
       <p id="trend-note" class="text-[10px] text-muted-foreground mt-1">${t('Sample 7-day prices (illustrative)')}</p>
+      ${store.get().user?.role === 'farmer' ? `<a href="#/alerts" id="set-alert" class="mt-3 flex items-center justify-center gap-1.5 border border-primary text-primary text-sm font-bold py-2.5 rounded-lg hover:bg-primary-light transition">${icon('bell', 'w-4 h-4')}${t('Set a price alert')}</a>` : ''}
       ${forecastPanelHtml(commodity)}
       <div class="mt-3">${sellHoldCardHtml(commodity)}</div>
       <div id="reports-slot">${farmerReportsHtml(commodity.name, reportsFor(commodity.name), canReport())}</div>
@@ -139,6 +140,12 @@ export function renderMarket(initialId) {
   function mount(root) {
     const bodyEl = root.querySelector('#market-body');
     let current = selected;
+
+    // The alert form opens with the crop being looked at.
+    bodyEl.addEventListener('click', (e) => {
+      if (!(/** @type {Element} */ (e.target)).closest('#set-alert')) return;
+      try { sessionStorage.setItem('km:alert-crop', current.name); } catch { /* storage blocked */ }
+    });
 
     // The 7-day chart: live when the server has a data.gov.in key, otherwise the labelled sample chart stays.
     async function loadTrend(commodity) {

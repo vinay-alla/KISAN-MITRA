@@ -33,7 +33,7 @@ class Fuzz(ApiTestCase):
     def check(self, method, path, body, token, raw=None):
         s, data, h = self.call(method, path, body, token, raw=raw)
         label = f'{method} {path} {json.dumps(body)[:120] if body is not None else raw!r} -> {s}'
-        deliberate = isinstance(data, dict) and data.get('error', {}).get('code') in ('ai_disabled', 'mandi_disabled')   # feature switched off by config
+        deliberate = isinstance(data, dict) and data.get('error', {}).get('code') in ('ai_disabled', 'mandi_disabled', 'push_disabled')   # feature switched off by config
         if not deliberate:
             self.assertLess(s, 500, label + f' {data}')
         if s >= 400 and isinstance(data, dict):

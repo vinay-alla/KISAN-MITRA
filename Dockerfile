@@ -1,4 +1,4 @@
-# Kisan Mitra — one container: static app + REST API + SQLite. No pip install needed.
+# Kisan Mitra — one container: static app + REST API + SQLite.
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -8,6 +8,9 @@ ENV PYTHONUNBUFFERED=1 \
 
 RUN useradd --system --uid 10001 --home /app kisan && mkdir -p /data && chown kisan /data
 WORKDIR /app
+# The only package: Web Push encryption (the rest of the server is standard library).
+COPY requirements-push.txt /tmp/
+RUN pip install --no-cache-dir -r /tmp/requirements-push.txt
 COPY --chown=kisan . /app
 USER kisan
 VOLUME ["/data"]

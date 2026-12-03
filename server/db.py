@@ -262,6 +262,64 @@ CREATE TABLE IF NOT EXISTS feedback (
   created_at INTEGER NOT NULL
 );
 
+-- Mandi prices as they arrive (data.gov.in poller or the admin feed). Alerts and earnings read these.
+CREATE TABLE IF NOT EXISTS mandi_prices (
+  crop       TEXT NOT NULL,
+  mandi_key  TEXT NOT NULL,
+  mandi      TEXT NOT NULL,
+  state      TEXT NOT NULL DEFAULT '',
+  price_date TEXT NOT NULL,
+  price      REAL NOT NULL CHECK (price > 0),
+  source     TEXT NOT NULL,
+  fetched_at INTEGER NOT NULL,
+  PRIMARY KEY (crop, mandi_key, price_date)
+);
+CREATE INDEX IF NOT EXISTS idx_mandi_prices_day ON mandi_prices(crop, price_date);
+
+CREATE TABLE IF NOT EXISTS price_alerts (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  crop         TEXT NOT NULL,
+  mandi        TEXT,                       -- one named market, or ...
+  mandi_key    TEXT,
+  radius_km    REAL,                       -- ... any market within this distance of lat/lon
+  lat          REAL,
+  lon          REAL,
+  near         TEXT NOT NULL DEFAULT '',
+  target_price REAL,
+  watch_rise   INTEGER NOT NULL DEFAULT 1,
+  armed        INTEGER NOT NULL DEFAULT 1,  -- 0 after the target was reached, until the price drops again
+  status       TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','paused')),
+  created_at   INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_price_alerts_user ON price_alerts(user_id);
+
+CREATE TABLE IF NOT EXISTS alert_events (   -- history; deliberately kept when the alert is deleted
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  alert_id     INTEGER NOT NULL,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind         TEXT NOT NULL CHECK (kind IN ('price_reached','forecast_target','forecast_rise')),
+  crop         TEXT NOT NULL,
+  mandi        TEXT NOT NULL,
+  price        REAL NOT NULL,
+  price_date   TEXT NOT NULL,
+  target_price REAL,
+  rise_pct     REAL,
+  dedupe_key   TEXT NOT NULL,
+  at           INTEGER NOT NULL,
+  UNIQUE (alert_id, kind, dedupe_key)
+);
+CREATE INDEX IF NOT EXISTS idx_alert_events_user ON alert_events(user_id);
+
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  endpoint   TEXT PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  p256dh     TEXT NOT NULL,
+  auth       TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   at        INTEGER NOT NULL,
