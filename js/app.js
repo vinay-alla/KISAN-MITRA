@@ -41,6 +41,16 @@ function navFor(role) {
 
 const ROLE_BADGE = { buyer: 'BUYER', fpo_operator: 'FPO OPERATOR' };
 
+// Messages, with the number unread. Only with a server, and only for the two sides who chat.
+function chatLinkHtml(user) {
+  if (!isRemote() || !['farmer', 'buyer'].includes(user?.role)) return '';
+  const unread = store.get().remote.unreadChats || 0;
+  return `<a id="chat-link" href="#/chats" aria-label="${esc(unread ? tf('Messages: {n} unread', { n: unread }) : t('Messages'))}" class="relative w-10 h-10 rounded-full border border-border flex items-center justify-center hover:bg-muted transition">
+    ${icon('message', 'w-5 h-5')}
+    ${unread ? `<span id="chat-unread" class="absolute -top-1 -right-1 min-w-[1.1rem] text-center text-[10px] font-bold bg-destructive text-destructive-foreground rounded-full px-1">${unread > 99 ? '99+' : unread}</span>` : ''}
+  </a>`;
+}
+
 function renderHeader(path) {
   const user = store.get().user;
   const { bottom, more } = navFor(user?.role);
@@ -73,6 +83,7 @@ function renderHeader(path) {
       </nav>
 
       <div class="flex items-center gap-2 shrink-0">
+        ${chatLinkHtml(user)}
         <span id="sync-badge" role="status" class="${isRemote() && outboxSize() ? '' : 'hidden'} items-center gap-1 text-[10px] font-bold text-accent-foreground bg-accent/30 rounded-full px-2 py-1 inline-flex">${icon('cloud', 'w-3 h-3')}<span id="sync-count">${syncText(outboxSize())}</span></span>
         <span id="live-badge" title="${t('Live updates connected')}" class="${isRemote() && isLive() ? '' : 'hidden'} items-center gap-1 text-[10px] font-bold text-primary bg-primary/10 rounded-full px-2 py-1 hidden sm:inline-flex"><span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>${t('Live')}</span>
         <button id="bell-toggle" aria-label="${esc(t('Market alerts'))}" class="relative w-10 h-10 rounded-full border border-border flex items-center justify-center hover:bg-muted transition">
@@ -377,6 +388,7 @@ window.addEventListener('km:synced', () => {
   const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if (typing || document.querySelector('#modal-root [role="dialog"], [role="dialog"][aria-modal="true"]')) return;
   if (currentPath() === '/login') return;
+  if (currentPath().startsWith('/chats')) return;     // the chat pages refresh themselves, without jumping to the top
   render();
 });
 

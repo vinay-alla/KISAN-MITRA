@@ -6,6 +6,7 @@ from datetime import date
 from . import forecasts
 from .core import refuse_for_demo, reputations, audit, lot_dict, offer_dict, order_dict, grievance_dict, route, user_public, require_role
 from .db import loads
+from .routes_chat import unread_total
 from .security import hash_password, verify_password
 from .seed import catalogue
 from .util import ApiError, bad, conflict, iso, now_ms, phone_key, text, valid_mobile
@@ -263,5 +264,6 @@ def sync(ctx):
         'ratedOrders': rated,
         'reputation': reps.get(uid),
         'unreadNotifications': unread,
+        'unreadChats': unread_total(db, uid),
         'serverTime': now_ms(),
     }

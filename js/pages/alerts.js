@@ -84,7 +84,7 @@ export function renderAlerts() {
     async function load() {
       let data;
       try { data = await api.get('api/alerts'); } catch (e) { message(e.message); return; }
-      if (!root.isConnected) return;
+      if (!list.isConnected) return;      // the user has moved to another page
       root.querySelector('#alert-notes').innerHTML = statusNotesHtml(data);
       list.innerHTML = data.alerts.length ? data.alerts.map(alertHtml).join('') : card(`<p class="text-sm text-muted-foreground text-center py-4">${esc(t('No alerts yet. Set one above.'))}</p>`);
       root.querySelector('#alert-history').innerHTML = `<h2 class="font-extrabold mb-2">${esc(t('Alerts that have fired'))}</h2>${card(data.history.length
@@ -174,7 +174,7 @@ export function renderAlerts() {
       let server = { enabled: false };
       try { server = await api.get('api/push/key'); } catch { /* treated as off */ }
       const sub = server.enabled ? await currentSubscription() : null;
-      if (!root.isConnected) return;
+      if (!box.isConnected) return;
       const why = !server.enabled ? t('Push notifications are not set up on this server. Alerts still appear inside the app.')
         : !pushSupported() ? t('Notifications are not available in this browser.')
           : sub ? t('This phone will be notified even when the app is closed.') : t('Get a notification on this phone even when the app is closed.');
@@ -192,10 +192,10 @@ export function renderAlerts() {
       });
     }
 
-    const refresh = () => { if (!root.isConnected) { window.removeEventListener('km:unread', refresh); return; } load(); };
+    const refresh = () => { if (!list.isConnected) { window.removeEventListener('km:unread', refresh); return; } load(); };
     window.addEventListener('km:unread', refresh);
     message(t('Loading…'));
-    api.get('api/alerts/places').then((r) => { places = r.places || []; if (root.isConnected) drawForm(); }).catch((e) => message(e.message));
+    api.get('api/alerts/places').then((r) => { places = r.places || []; if (list.isConnected) drawForm(); }).catch((e) => message(e.message));
     drawPush();
     load();
   }

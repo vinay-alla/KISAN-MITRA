@@ -152,7 +152,7 @@ export function renderDemands() {
       openPostModal();
     });
     // a farmer responding (or a buyer posting) arrives as a live notification: refresh while this page is open
-    const refresh = () => { if (!root.isConnected) { window.removeEventListener('km:unread', refresh); return; } load(); };
+    const refresh = () => { if (!list.isConnected) { window.removeEventListener('km:unread', refresh); return; } load(); };
     window.addEventListener('km:unread', refresh);
     draw(t('Loading…'));
     load();

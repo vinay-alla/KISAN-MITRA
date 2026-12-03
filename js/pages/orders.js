@@ -7,6 +7,7 @@ import { allOrders, isRemote } from '../remote.js';
 import { store } from '../store.js';
 import { openModal, toast } from '../ui.js';
 import { esc, inr } from '../util.js';
+import { chatButtonHtml, wireChatButtons } from './chats.js';
 import { currentFarmer, openGrievanceModal, openPrintableReceipt, openRatingModal, pageWrap, receiptModalHtml } from './shared.js';
 
 /* ---------------- ORDERS ---------------- */
@@ -51,6 +52,7 @@ export function renderOrders() {
         </div>
         ${stage === 0 ? `<a href="#/logistics" class="mt-3 flex items-center gap-1.5 text-xs font-bold text-primary">${icon('truck', 'w-3.5 h-3.5')}${t('Arrange transport or storage')}</a>` : ''}
         ${rateButtonHtml(o)}
+        ${o.offerId ? chatButtonHtml({ orderId: o.id }, 'mt-3 w-full') : ''}
         ${stage === D.ORDER_STAGES.length - 1 ? `<button data-receipt="${o.id}" class="mt-3 w-full flex items-center justify-center gap-1.5 bg-primary/10 text-primary text-sm font-bold py-2.5 rounded-lg hover:bg-primary/15 transition">${icon('receipt', 'w-4 h-4')}${t('View Payment Receipt')}</button>` : ''}
         <div class="flex gap-2 mt-4">
           ${stage < D.ORDER_STAGES.length - 1 ? `<button data-advance="${o.id}" data-stage="${stage + 1}" class="flex-1 bg-primary text-primary-foreground text-sm font-bold py-2 rounded-lg hover:opacity-90 transition">${esc(tf('Mark "{stage}"', { stage: t(D.ORDER_STAGES[stage + 1]) }))}</button>` : `<span class="flex-1 text-center bg-primary/10 text-primary text-sm font-bold py-2 rounded-lg">${t('Completed ✓')}</span>`}
@@ -65,6 +67,7 @@ export function renderOrders() {
     function render() {
       const orders = allOrders();
       list.innerHTML = orders.length ? orders.map(orderHtml).join('') : `<p class="text-center text-muted-foreground py-10">${t('No orders yet. Accept an offer from a lot to see it here.')}</p>`;
+      wireChatButtons(list);
       list.querySelectorAll('[data-rate]').forEach((btn) => btn.addEventListener('click', () => {
         openRatingModal({ order: orders.find((x) => x.id === btn.dataset.rate), asFarmer: true, onDone: render });
       }));

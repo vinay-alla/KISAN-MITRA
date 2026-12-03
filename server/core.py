@@ -139,6 +139,8 @@ def user_public(row) -> dict:
         'id': row['id'], 'role': row['role'], 'name': row['name'], 'fullName': row['full_name'],
         'phone': row['phone_display'], 'location': row['location'], 'language': row['language'],
     }
+    if row['is_demo']:
+        out['isDemo'] = True
     if row['company']:
         out['company'] = row['company']
     if row['fpo']:

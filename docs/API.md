@@ -44,7 +44,7 @@ python -m unittest discover -s server/tests -t .     # API tests
 | PATCH | `/me` | `fullName, location, company (buyer), fpo, language, weather, designation` |
 | POST | `/me/password` | `{currentPassword, newPassword}`; revokes the other sessions |
 | DELETE | `/me` | `{password}` — deletes the account and everything it owns |
-| GET | `/sync` | snapshot of everything the client mirrors for the signed-in user (lots, offers, orders, grievances, pool/trip totals, bookings, marketplace, unread count) |
+| GET | `/sync` | snapshot of everything the client mirrors for the signed-in user (lots, offers, orders, grievances, pool/trip totals, bookings, marketplace, `unreadNotifications`, `unreadChats`) |
 
 ### Marketplace (farmer ↔ buyer)
 | | | |
@@ -87,6 +87,24 @@ The app compares a bid with that median ("Is this price fair?") and shows the Mi
 
 ### Offline behaviour
 With a backend, changes made offline are kept in a per-user outbox in the browser and replayed in order when the connection returns (with back-off). Creates carry client-minted ids, so a retry after a lost response cannot make a duplicate. Syncing from the server is paused until the outbox is empty so it cannot overwrite unsent work; the header shows how many changes are waiting.
+
+### Chat (farmer ↔ buyer)
+One conversation per farmer, buyer and lot (or order). Only the two people in it can read it.
+
+| | | |
+|---|---|---|
+| POST | `/chats` | `{orderId}`, `{offerId}` or `{lotId}` (buyer only) → `201 {chat}`; returns the existing chat if there is one. A farmer can start one only from a bid or an order, so a farmer cannot cold-message buyers |
+| GET | `/chats` | `{chats, unread}`, latest first |
+| GET | `/chats/{id}?after=` | `{chat, messages}`: up to 100 messages newer than `after`, oldest first. `chat.readUpTo` is the last of your messages the other person has read |
+| POST | `/chats/{id}/messages` | `{clientId, body? (≤1000), quick?, image?}`. `quick`: `price_final`, `tomorrow`, `send_photo` (each client shows it in its own language). `image`: JPEG/PNG/WebP data URL up to 450,000 characters. Sending the same `clientId` again returns the stored message (`200`) |
+| POST | `/chats/{id}/read` | marks the other side's messages read → `{unread}` |
+| POST | `/chats/{id}/report` | `{reason (10–1000), block?}` → `201 {grievanceId, chat}`: opens a `Chat report` grievance and flags the chat for review |
+| POST / DELETE | `/chats/{id}/block` | block / lift your own block. While either side has blocked, nobody can send and no new chat opens between them |
+
+- **Live delivery:** the event stream sends `chat` events carrying only `{chatId}`; the client then reads over the authorised API. The first unread message of a burst also creates a notification (by SSE; chat does not send Web Push).
+- **Phone numbers:** `chat.phone` is `null` until an order exists between the two (for that lot or order). Until then, mobile numbers typed into a message are replaced with dots before storing (`masked: true`). This is a deterrent, not a guarantee: numbers spelt out in words or written inside a photo get through.
+- **Limits:** 40 messages a minute (`429 rate_limited`), 30 photos a day (`429 photo_limit`). Demo accounts chat only with demo accounts and cannot send photos.
+- **Offline:** the app keeps unsent messages in its outbox and sends them in order when the connection returns.
 
 ### Price alerts
 | | | |

@@ -7,6 +7,7 @@ import { renderBuyerHome } from './pages/buyer-home.js';
 import { renderMyOffers } from './pages/buyer-offers.js';
 import { renderFarmerSuppliers } from './pages/buyer-suppliers.js';
 import { renderBuyers } from './pages/buyers.js';
+import { renderChat, renderChats } from './pages/chats.js';
 import { renderCropSuggestions } from './pages/crop-suggestions.js';
 import { renderDemands } from './pages/demands.js';
 import { renderFpoOperatorHome } from './pages/fpo-home.js';
@@ -61,9 +62,11 @@ export const ROUTES = {
   '/grievances': renderGrievances,
   '/demands': renderDemands,
   '/alerts': renderAlerts,
+  '/chats': renderChats,
 };
 
 export function renderDynamic(path) {
+  if (path.startsWith('/chats/')) return renderChat(path.slice('/chats/'.length));
   if (path.startsWith('/lots/')) return renderLotDetail(path.slice('/lots/'.length));
   if (path.startsWith('/market/')) return renderMarket(path.slice('/market/'.length));
   return null;

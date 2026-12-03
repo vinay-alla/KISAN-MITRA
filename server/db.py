@@ -320,6 +320,52 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   created_at INTEGER NOT NULL
 );
 
+-- One chat per farmer, buyer and thing being discussed (a lot or an order).
+CREATE TABLE IF NOT EXISTS conversations (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  farmer_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  buyer_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL CHECK (kind IN ('lot','order')),
+  ref        TEXT NOT NULL,
+  crop       TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_at    INTEGER NOT NULL,
+  UNIQUE (farmer_id, buyer_id, kind, ref)
+);
+CREATE INDEX IF NOT EXISTS idx_conversations_buyer ON conversations(buyer_id);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  sender_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body            TEXT NOT NULL DEFAULT '',
+  quick           TEXT,
+  image           TEXT,
+  client_id       TEXT NOT NULL,           -- minted by the sender's phone so a retry cannot send twice
+  created_at      INTEGER NOT NULL,
+  read_at         INTEGER,
+  UNIQUE (sender_id, client_id)
+);
+CREATE INDEX IF NOT EXISTS idx_chat_messages ON chat_messages(conversation_id, id);
+
+CREATE TABLE IF NOT EXISTS chat_blocks (
+  blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (blocker_id, blocked_id)
+);
+
+CREATE TABLE IF NOT EXISTS chat_reports (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  reporter_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reason          TEXT NOT NULL,
+  grievance_id    TEXT,
+  created_at      INTEGER NOT NULL,
+  reviewed_at     INTEGER,
+  review_action   TEXT
+);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   at        INTEGER NOT NULL,

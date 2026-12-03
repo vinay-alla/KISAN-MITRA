@@ -87,5 +87,7 @@ def reset_demo_data(db):
                               ('trip_bookings', 'user_id'), ('bookings', 'user_id'), ('notifications', 'user_id'),
                               ('price_alerts', 'user_id'), ('alert_events', 'user_id'), ('push_subscriptions', 'user_id')):
             c.execute(f'DELETE FROM {table} WHERE {column} IN ({demo})')
+        c.execute(f'DELETE FROM conversations WHERE farmer_id IN ({demo}) OR buyer_id IN ({demo})')
+        c.execute(f'DELETE FROM chat_blocks WHERE blocker_id IN ({demo})')
         c.execute(f"UPDATE users SET language = 'English' WHERE id IN ({demo})")
     seed_demo_users(db)

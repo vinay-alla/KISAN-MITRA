@@ -109,6 +109,65 @@ test('a buyer posts a demand, the farmer growing it is told and offers a lot, th
   await buyerContext.close();
 });
 
+test('a farmer and a buyer chat live, and a message written offline is sent when the connection returns', async ({ browser }) => {
+  const farmerContext = await browser.newContext();
+  const buyerContext = await browser.newContext();
+  const farmer = await farmerContext.newPage();
+  const buyer = await buyerContext.newPage();
+  const errors = [];
+  for (const p of [farmer, buyer]) p.on('pageerror', (e) => errors.push(e.message));
+
+  await signUp(farmer, 'farmer', 'Farida Farmer', phone('9'));
+  await farmer.goto(`${APP}#/lots`);
+  await farmer.locator('#new-lot').click();
+  await farmer.locator('#nl-crop').selectOption('Wheat');
+  await farmer.locator('#nl-qty').fill('20');
+  const saved = farmer.waitForResponse((r) => r.url().endsWith('/api/lots') && r.request().method() === 'POST');
+  await farmer.locator('#create-lot-submit').click();
+  const lotId = (await (await saved).json()).lot.id;
+  await expect(farmer.locator('#live-badge')).toBeVisible();
+
+  await signUp(buyer, 'buyer', 'Gopal Buyer', phone('8'), { company: 'E2E Mills' });
+  await buyer.goto(`${APP}#/browse`);
+  await buyer.locator(`[data-chat="lotId"][data-ref="${lotId}"]`).click();
+  await expect(buyer).toHaveURL(/#\/chats\/\d+$/);
+  await expect(buyer.locator('#chat-head')).toContainText('Farida Farmer');
+  await expect(buyer.locator('#chat-head')).toContainText('Phone numbers are shared once an order is accepted.');
+  await buyer.locator('#chat-input').fill('Is the wheat dry? Call 98765 43210');
+  await buyer.locator('#chat-input').press('Enter');
+  await expect(buyer.locator('#chat-thread')).toContainText('Is the wheat dry?');
+
+  // the farmer is told without doing anything, then opens the conversation
+  await expect(farmer.locator('#chat-unread')).toHaveText('1', { timeout: 8000 });
+  await farmer.locator('#chat-link').click();
+  await farmer.locator('#chat-list a').first().click();
+  await expect(farmer.locator('#chat-thread')).toContainText('Is the wheat dry?');
+  await expect(farmer.locator('#chat-thread')).not.toContainText('43210');
+  await expect(farmer.locator('#chat-unread')).toHaveCount(0);
+  await expect(buyer.locator('#chat-thread')).toContainText('Seen', { timeout: 8000 });
+
+  // both are now looking at the chat: replies appear on the other screen by themselves
+  await farmer.locator('[data-quick="price_final"]').click();
+  await expect(buyer.locator('#chat-thread')).toContainText('Price is final', { timeout: 8000 });
+  await buyer.locator('#chat-input').fill('Agreed, thank you');
+  await buyer.locator('#chat-form button[type="submit"]').click();
+  await expect(farmer.locator('#chat-thread')).toContainText('Agreed, thank you', { timeout: 8000 });
+
+  // no signal on the farm: the message waits on the phone, then goes
+  await farmerContext.setOffline(true);
+  await farmer.locator('#chat-input').fill('Loading the truck now');
+  await farmer.locator('#chat-input').press('Enter');
+  await expect(farmer.locator('#chat-thread')).toContainText('Waiting to send');
+  await expect(buyer.locator('#chat-thread')).not.toContainText('Loading the truck now');
+  await farmerContext.setOffline(false);
+  await expect(buyer.locator('#chat-thread')).toContainText('Loading the truck now', { timeout: 15000 });
+  await expect(farmer.locator('#chat-thread')).not.toContainText('Waiting to send');
+
+  expect(errors).toEqual([]);
+  await farmerContext.close();
+  await buyerContext.close();
+});
+
 test('with a backend the demo farmer sees the real pending bid and no built-in sample bids', async ({ page }) => {
   await page.goto(`${APP}#/login`);
   await page.locator('#demo-login').click();
@@ -153,8 +212,8 @@ test('without a backend (as on GitHub Pages) the demo still works', async ({ pag
 
 test('every page of each role opens against the backend without a script error', async ({ browser }) => {
   const roles = {
-    farmer: ['', 'demands', 'market', 'lots', 'orders', 'profile', 'buyers', 'fpo', 'quality-check', 'logistics', 'weather', 'history', 'crop-suggestions', 'assistant', 'grievances', 'alerts', 'lots/LOT-1042'],
-    buyer: ['', 'demands', 'browse', 'offers', 'market', 'profile', 'farmers', 'logistics', 'history', 'assistant'],
+    farmer: ['', 'demands', 'market', 'lots', 'orders', 'profile', 'buyers', 'fpo', 'quality-check', 'logistics', 'weather', 'history', 'crop-suggestions', 'assistant', 'grievances', 'alerts', 'chats', 'lots/LOT-1042'],
+    buyer: ['', 'demands', 'browse', 'offers', 'market', 'profile', 'farmers', 'logistics', 'history', 'assistant', 'chats'],
     fpo_operator: ['', 'demands', 'fpo-members', 'buyers', 'market', 'profile', 'logistics'],
   };
   for (const [role, routes] of Object.entries(roles)) {
@@ -171,6 +230,12 @@ test('every page of each role opens against the backend without a script error',
       await expect(page.locator('#app-main h1:visible, #app-main h2:visible').first()).toBeVisible();
       await expect(page.locator('#app-main')).not.toContainText(/Something went wrong|undefined|NaN/);
     }
+    // leaving a page before its data has arrived must not throw (answers are slowed so it really happens)
+    await page.route(/\/api\/(?!stream)/, async (r) => { await new Promise((done) => setTimeout(done, 300)); await r.continue().catch(() => {}); });
+    for (let i = 0; i < 2; i += 1) {
+      for (const route of routes) await page.evaluate((r) => new Promise((done) => { window.location.hash = `#/${r}`; setTimeout(done, 5); }), route);
+    }
+    await page.waitForTimeout(1500);
     expect(errors, role).toEqual([]);
     await context.close();
   }

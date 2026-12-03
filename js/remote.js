@@ -55,7 +55,9 @@ export async function pull({ notify = false } = {}) {
   if (!isRemote() || busy()) return;      // never let the server's older view overwrite changes it has not seen yet
   const before = signature();
   const snap = await api.get('api/sync');
+  const unreadBefore = store.get().remote.unreadChats;
   store.applyServerState(snap);
+  if (store.get().remote.unreadChats !== unreadBefore) emit('km:unread');
   if (notify && signature() !== before) emit('km:synced');
 }
 
@@ -91,6 +93,12 @@ const HANDLERS = {
     optionId: String(optionId || 'option'), offerId, orderId: order.id, buyer: order.buyer, rate: order.rate,
   }),
   'order:stage': ({ id, stage }) => api.post(`api/orders/${id}/stage`, { stage }),
+  'chat:send': async ({ chatId, ...message }) => {
+    const sent = await api.post(`api/chats/${chatId}/messages`, message);
+    if (sent.masked) notice('Phone numbers are hidden until an order is accepted.', { icon: 'info' });
+    emit('km:chat', { chatId });
+    return sent;
+  },
   'user:update': (patch) => {
     const body = Object.fromEntries(Object.entries(patch).filter(([k, v]) => PROFILE_FIELDS.includes(k) && v != null));
     return Object.keys(body).length ? api.patch('api/me', body) : null;
@@ -122,9 +130,22 @@ const outboxKey = () => OUTBOX_KEY + (store.get().user?.id ?? 'anon');
 const busy = () => flushing || outbox.length > 0;
 export const outboxSize = () => outbox.length;
 
+// False when the phone could not store it (storage full or blocked): it is then only held in memory.
 function saveOutbox() {
-  try { if (outbox.length) localStorage.setItem(outboxKey(), JSON.stringify(outbox)); else localStorage.removeItem(outboxKey()); } catch { /* storage blocked: keep going in memory */ }
+  let saved = true;
+  try { if (outbox.length) localStorage.setItem(outboxKey(), JSON.stringify(outbox)); else localStorage.removeItem(outboxKey()); } catch { saved = false; }
   emit('km:outbox', outbox.length);
+  return saved;
+}
+
+// Chat messages for one conversation that the server has not confirmed yet.
+export const pendingChats = (chatId) => outbox.filter((x) => x.type === 'chat:send' && x.payload.chatId === chatId)
+  .map((x) => ({ clientId: x.payload.clientId, body: x.payload.body || '', quick: x.payload.quick || null, image: x.payload.image || null }));
+
+export function refreshChatUnread(count) {
+  if (store.get().remote.unreadChats === count) return;
+  store.set({ remote: { ...store.get().remote, unreadChats: count } });
+  emit('km:unread');
 }
 
 // Called when a user signs in or the page loads: pick up what an earlier visit did not manage to send.
@@ -139,7 +160,7 @@ export function loadOutbox() {
 function enqueue(type, payload) {
   if (!HANDLERS[type]) return;
   outbox.push({ type, payload, at: Date.now() });
-  saveOutbox();
+  if (!saveOutbox() && type === 'chat:send') notice('This phone is out of space: keep the app open until the message is sent.', { tone: 'error' });
   flushOutbox();
 }
 
@@ -167,6 +188,9 @@ export async function flushOutbox() {
           return;
         } else if (err.code === 'invalid_token' || err.code === 'unauthenticated') {
           return;                                                        // the session hook deals with it; keep the changes
+        } else if (err.status === 429 && err.code === 'rate_limited') {   // many queued messages: wait, then carry on
+          retryLater();
+          return;
         } else if (err.status >= 500) {                                  // a server hiccup: a few more tries, then give up on this one
           item.tries = (item.tries || 0) + 1;
           if (item.tries < MAX_SERVER_TRIES) { saveOutbox(); retryLater(); return; }
@@ -214,18 +238,24 @@ export async function connectLive() {
     scheduleReconnect();
     return;
   }
-  source.addEventListener('hello', () => { setLive(true); retryDelay = 2000; schedulePullNotify(0); });
+  source.addEventListener('hello', () => { setLive(true); retryDelay = 2000; schedulePullNotify(0); emit('km:chat', {}); });
   // Anything another person did that we might be showing: re-read, and re-render if it changed.
   for (const type of ['market', 'pools', 'trips', 'resync']) source.addEventListener(type, () => schedulePullNotify());
   source.addEventListener('notification', (e) => {
     try {
       const n = JSON.parse(e.data);
-      toast(n.title, { icon: 'bell' });
+      if (!(n.kind === 'chat' && n.link === location.hash)) toast(n.title, { icon: 'bell' });   // not for the chat on screen
     } catch { /* ignore malformed event */ }
     store.set({ remote: { ...store.get().remote, unread: (store.get().remote.unread || 0) + 1 } });
     window.dispatchEvent(new CustomEvent('km:unread'));
     schedulePullNotify();
   });
+  // The event only says which chat changed; the page asks the server for the messages.
+  source.addEventListener('chat', (e) => {
+    try { emit('km:chat', { chatId: JSON.parse(e.data).chatId }); } catch { /* ignore malformed event */ }
+    schedulePullNotify();
+  });
+  source.addEventListener('resync', () => emit('km:chat', {}));
   // EventSource retries by itself, but our one-minute ticket would be stale: reconnect with a fresh one.
   source.onerror = () => { setLive(false); disconnectLive(false); scheduleReconnect(); };
 }
@@ -310,6 +340,7 @@ export async function endSession(expired = false) {
   if (hadToken) await Promise.race([disablePush().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
   if (hadToken && !expired) { try { await api.post('api/auth/logout'); } catch { /* already gone */ } }
   api.setToken(null);
+  emit('km:signed-out');
   if (hadToken) store.clearUserData(); else store.logout();
   if (expired) {
     toast('Your session expired. Please sign in again.', { tone: 'error' });

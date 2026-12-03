@@ -22,6 +22,7 @@ export const FARMER_MORE_NAV = [
   { path: '#/grievances', label: 'Grievances', icon: 'shield' },
   { path: '#/demands', label: 'Demand Board', icon: 'trending' },
   { path: '#/alerts', label: 'Price Alerts', icon: 'bell' },
+  { path: '#/chats', label: 'Messages', icon: 'message' },
 ];
 
 export const BUYER_BOTTOM_NAV = [
@@ -40,6 +41,7 @@ export const BUYER_MORE_NAV = [
   { path: '#/assistant', label: 'AI Assistant', icon: 'message' },
   { path: '#/grievances', label: 'Grievances', icon: 'shield' },
   { path: '#/demands', label: 'Demand Board', icon: 'trending' },
+  { path: '#/chats', label: 'Messages', icon: 'message' },
 ];
 
 export const FPO_OPERATOR_BOTTOM_NAV = [
@@ -65,6 +67,7 @@ export const FPO_OPERATOR_MORE_NAV = [
 export const ROLE_RESTRICTED_PATHS = {
   '/lots': ['farmer'],
   '/alerts': ['farmer'],
+  '/chats': ['farmer', 'buyer'],
   '/orders': ['farmer'],
   '/fpo': ['farmer'],
   '/quality-check': ['farmer'],

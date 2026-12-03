@@ -7,6 +7,7 @@ import { isRemote, pull as pullNow } from '../remote.js';
 import { store } from '../store.js';
 import { toast } from '../ui.js';
 import { esc, inr } from '../util.js';
+import { chatButtonHtml, wireChatButtons } from './chats.js';
 import { openRatingModal, pageWrap, sectionHead } from './shared.js';
 
 /* ---------------- BUYER: MY OFFERS ---------------- */
@@ -48,6 +49,7 @@ export function renderMyOffers() {
           <span class="font-extrabold text-primary">${inr(o.amount)}</span>
         </div>
         ${rateFarmerHtml(o)}
+        ${o.farmerLotId ? chatButtonHtml(orderFor(o) ? { orderId: orderFor(o).id } : { offerId: o.id }, 'mt-3 w-full') : ''}
         ${o.status === 'Pending' ? (isRemote()
           ? `<div class="flex gap-2 mt-3"><button data-refresh class="flex-1 border border-primary text-primary text-sm font-bold py-2 rounded-lg hover:bg-primary-light transition">${t('Refresh status')}</button><button data-withdraw="${o.id}" class="flex-1 border border-border text-sm font-bold py-2 rounded-lg hover:bg-muted transition">${t('Withdraw offer')}</button></div>`
           : `<button data-check="${o.id}" class="w-full mt-3 border border-primary text-primary text-sm font-bold py-2 rounded-lg hover:bg-primary-light transition">${t('Simulate farmer response')}</button>`) : ''}
@@ -59,6 +61,7 @@ export function renderMyOffers() {
     function render() {
       const offers = store.get().offers;
       list.innerHTML = offers.length ? offers.map(offerHtml).join('') : `<p class="text-center text-muted-foreground py-10">${t('No offers sent yet. Browse Lots to make your first offer.')}</p>`;
+      wireChatButtons(list);
       list.querySelectorAll('[data-rate-farmer]').forEach((btn) => btn.addEventListener('click', () => {
         openRatingModal({ order: store.get().orders.find((x) => x.id === btn.dataset.rateFarmer), asFarmer: false, onDone: render });
       }));

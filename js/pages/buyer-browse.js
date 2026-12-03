@@ -7,6 +7,7 @@ import { marketLots } from '../remote.js';
 import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
 import { esc, inr, newId, toNumber } from '../util.js';
+import { chatButtonHtml, wireChatButtons } from './chats.js';
 import { cropBadge, currentBuyer, navigateTo, pageWrap, reputationChipHtml, sectionHead } from './shared.js';
 
 /* ---------------- BUYER: BROWSE LOTS ---------------- */
@@ -53,6 +54,7 @@ export function renderBrowseLots() {
         <div class="text-xs text-muted-foreground mt-2">${esc(l.location)} · Harvest ${esc(l.harvestDate)}</div>
         ${l.farmerLotId ? `<div class="text-[10px] font-semibold text-sky mt-1.5">${icon('trending', 'w-3 h-3 inline mr-0.5')}${t('Open for bidding — other buyers may be competing')}</div>` : ''}
         <button data-offer="${l.id}" class="w-full mt-3 bg-primary text-primary-foreground text-sm font-bold py-2.5 rounded-xl hover:opacity-90 transition">${l.farmerLotId ? t('Place Bid') : t('Make Offer')}</button>
+        ${l.farmerLotId ? chatButtonHtml({ lotId: l.farmerLotId }) : ''}
       </div>`;
   }
 
@@ -63,6 +65,7 @@ export function renderBrowseLots() {
     function render() {
       const items = marketLots().filter((l) => (crop === 'All' || l.crop === crop) && (!farmerFilter || l.farmer === farmerFilter || l.fpo === farmerFilter));
       list.innerHTML = items.map(lotHtml).join('') || `<p class="text-center text-muted-foreground py-8">${t('No lots match your filters.')}</p>`;
+      wireChatButtons(list);
       list.querySelectorAll('[data-offer]').forEach((btn) => btn.addEventListener('click', () => {
         const lot = marketLots().find((x) => x.id === btn.dataset.offer);
         const bidding = !!lot.farmerLotId;

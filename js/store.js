@@ -32,7 +32,7 @@ export function defaultState() {
     poolContributions: {},
     sharedTripBookings: {},
     // Mirror of server-side data other people's actions change (see remote.js). Empty when offline.
-    remote: { poolOthers: {}, tripOthers: {}, marketLots: [], unread: 0, ratedOrders: [], reputation: null },
+    remote: { poolOthers: {}, tripOthers: {}, marketLots: [], unread: 0, unreadChats: 0, ratedOrders: [], reputation: null },
   };
 }
 
@@ -104,6 +104,8 @@ export const store = {
   addPost(post) { state = { ...state, posts: [post, ...state.posts] }; persist(); },
   addChat(msg) { state = { ...state, chat: [...state.chat, msg] }; persist(); },
   clearChat() { state = { ...state, chat: [] }; persist(); },
+  // Not kept in the store: the message waits in the outbox (remote.js) until the server has it.
+  sendChatMessage(message) { emit('chat:send', message); },
   addBooking(b) { state = { ...state, bookings: [...state.bookings, b] }; persist(); emit('booking:add', b); },
   getLotStatus(id, fallback) { return state.lotStatus[id] ?? fallback; },
   setLotStatus(id, status) { state = { ...state, lotStatus: { ...state.lotStatus, [id]: status } }; persist(); },
@@ -238,6 +240,7 @@ export const store = {
         tripOthers: snap.tripOthers || {},
         marketLots: snap.marketLots || [],
         unread: snap.unreadNotifications || 0,
+        unreadChats: snap.unreadChats || 0,
         ratedOrders: snap.ratedOrders || [],
         reputation: snap.reputation || null,
       },

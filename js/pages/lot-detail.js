@@ -9,6 +9,7 @@ import { getOptions } from '../logic.js';
 import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
 import { esc, inr, newId } from '../util.js';
+import { chatButtonHtml, wireChatButtons } from './chats.js';
 import { effectiveStatus, findLot, mspLineHtml, navigateTo, openBuyerVerification, pageWrap, priceCheckHtml, reputationChipHtml, sellHoldCardHtml, stars, statusTone } from './shared.js';
 
 /* ---------------- LOT DETAIL / COMPARE OPTIONS ---------------- */
@@ -59,6 +60,7 @@ export function renderLotDetail(id) {
           : acceptedId
           ? ''
           : `<button data-accept-bid="${bid.id}" class="mt-3 w-full bg-primary text-primary-foreground font-bold py-2.5 rounded-xl hover:opacity-90 transition">${t('Accept This Bid')}</button>`}
+        ${bid.live ? chatButtonHtml({ offerId: bid.id }) : ''}
       </div>`;
   }
 
@@ -141,6 +143,7 @@ export function renderLotDetail(id) {
       const slot = root.querySelector('#price-check-slot');
       if (reports && slot) slot.innerHTML = priceCheckHtml({ crop: lot.crop, price: bids[0]?.price, reports });
     });
+    wireChatButtons(root);
     root.querySelectorAll('[data-verify-offer]').forEach((btn) => btn.addEventListener('click', () => openBuyerVerification(D.BUYERS.find((b) => b.id === btn.dataset.verifyOffer))));
     root.querySelectorAll('[data-accept-bid]').forEach((btn) => btn.addEventListener('click', () => {
       const bid = bids.find((b) => b.id === btn.dataset.acceptBid);

@@ -13,7 +13,7 @@ JUNK_VALUES = [None, '', ' ', 0, -1, 1e308, float('nan') if False else 10 ** 30,
 PATH_JUNK = ['x', "1'OR'1'='1", 'LOT-0000', '%00', '..', 'a' * 300, '😀', '-1', '0']
 SKIP = {('DELETE', '/api/me'), ('POST', '/api/auth/logout'), ('POST', '/api/auth/logout-all'), ('POST', '/api/me/password'), ('GET', '/api/stream')}
 BODY_KEYS = ['id', 'qty', 'quantity', 'price', 'crop', 'grade', 'type', 'name', 'description', 'ref', 'lotId', 'farmerLotId', 'stage', 'optionId',
-             'offerId', 'orderId', 'buyer', 'rate', 'message', 'history', 'image', 'ids', 'fullName', 'location', 'language', 'weather', 'photo',
+             'offerId', 'orderId', 'clientId', 'quick', 'body', 'reason', 'block', 'crop', 'mandi', 'targetPrice', 'radiusKm', 'endpoint', 'keys', 'records', 'buyer', 'rate', 'message', 'history', 'image', 'ids', 'fullName', 'location', 'language', 'weather', 'photo',
              'harvestDate', 'askingPrice', 'phone', 'password', 'role', 'company', 'fpo', 'revertStatus', 'designation', 'rating', 'text']
 
 
