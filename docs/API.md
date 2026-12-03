@@ -106,6 +106,21 @@ One conversation per farmer, buyer and lot (or order). Only the two people in it
 - **Limits:** 40 messages a minute (`429 rate_limited`), 30 photos a day (`429 photo_limit`). Demo accounts chat only with demo accounts and cannot send photos.
 - **Offline:** the app keeps unsent messages in its outbox and sends them in order when the connection returns.
 
+### Crop health (farmer)
+Separate from quality grading, and **never a diagnosis**.
+
+| | | |
+|---|---|---|
+| POST | `/crop-health` | `{crop, image (data URL), thumbnail?}` → `201 {check: {id, crop, source, thumbnail, at, result}}`. The image is sent to Claude and not stored; only the thumbnail is |
+| GET | `/crop-health` | `{checks}`, newest first (50 kept) |
+| DELETE | `/crop-health/{id}` | remove one |
+
+`result` is `{issueId, issue, confidence: "low"|"medium"|"high", symptoms[], firstSteps[], kvk}`, in the farmer's language.
+`issueId` is one of the crop's five reference problems, or `healthy`, `other`, `unsure`. The server rejects an answer of
+the wrong shape (`502 ai_unreadable`), a non-plant photo is `422 not_plant`, and lines that name a pesticide or a dose
+are removed. Without a key `source` is `"demo"` and the result says the photo was not analysed. Demo accounts keep no
+picture. Each real check counts as two uses of the hourly AI limit.
+
 ### Price alerts
 | | | |
 |---|---|---|

@@ -366,6 +366,18 @@ CREATE TABLE IF NOT EXISTS chat_reports (
   review_action   TEXT
 );
 
+-- Crop health checks. The photo itself is not kept, only a small thumbnail.
+CREATE TABLE IF NOT EXISTS crop_checks (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  crop        TEXT NOT NULL,
+  source      TEXT NOT NULL CHECK (source IN ('claude','demo')),
+  result_json TEXT NOT NULL,
+  thumbnail   TEXT,
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_crop_checks_user ON crop_checks(user_id);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   at        INTEGER NOT NULL,

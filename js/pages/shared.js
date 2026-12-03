@@ -72,10 +72,10 @@ export function uploadBox(id, title, subtitle) {
     <p class="text-muted-foreground text-sm mt-1 mb-4">${subtitle}</p>
     <div class="flex items-center justify-center gap-3 flex-wrap">
       <button data-action="take-photo" class="inline-flex items-center gap-2 bg-primary text-primary-foreground font-semibold px-5 py-2.5 rounded-xl hover:opacity-90 transition">
-        ${icon('camera', 'w-4 h-4')} Take Photo
+        ${icon('camera', 'w-4 h-4')} ${t('Take Photo')}
       </button>
       <button data-action="upload-file" class="inline-flex items-center gap-2 border border-border bg-card font-semibold px-5 py-2.5 rounded-xl hover:bg-muted transition">
-        ${icon('image', 'w-4 h-4')} Upload
+        ${icon('image', 'w-4 h-4')} ${t('Upload')}
       </button>
     </div>
     <input type="file" accept="image/*" id="${id}" class="hidden" />

@@ -85,7 +85,8 @@ def reset_demo_data(db):
         # offers and orders hang off lots; offers made BY the demo buyer on other people's lots go too
         for table, column in (('offers', 'buyer_id'), ('lots', 'user_id'), ('grievances', 'user_id'), ('pool_contributions', 'user_id'),
                               ('trip_bookings', 'user_id'), ('bookings', 'user_id'), ('notifications', 'user_id'),
-                              ('price_alerts', 'user_id'), ('alert_events', 'user_id'), ('push_subscriptions', 'user_id')):
+                              ('price_alerts', 'user_id'), ('alert_events', 'user_id'), ('push_subscriptions', 'user_id'),
+                              ('crop_checks', 'user_id')):
             c.execute(f'DELETE FROM {table} WHERE {column} IN ({demo})')
         c.execute(f'DELETE FROM conversations WHERE farmer_id IN ({demo}) OR buyer_id IN ({demo})')
         c.execute(f'DELETE FROM chat_blocks WHERE blocker_id IN ({demo})')

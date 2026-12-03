@@ -1,0 +1,142 @@
+"""Crop health checks against a stand-in for the Claude API. No network or key is used."""
+import json
+import unittest
+
+from server import crop_health
+from server.knowledge import search
+from server.seed import reset_demo_data
+from server.tests.helpers import ApiTestCase
+from server.tests.test_ai import TINY_JPEG, AiCase, fake
+from server.util import ApiError
+
+
+def answer(**overrides):
+    body = {'is_plant': True, 'issue_id': 'early-blight', 'issue': 'Early blight', 'confidence': 'medium',
+            'symptoms': ['Brown ringed spots on lower leaves'], 'first_steps': ['Remove the spotted leaves', 'Water at the base'],
+            'kvk_advice': 'See your KVK if it reaches the upper leaves.'}
+    body.update(overrides)
+    return body
+
+
+def reply(body):
+    return {'stop_reason': 'tool_use', 'content': [{'type': 'tool_use', 'id': 'h', 'name': 'report_crop_health', 'input': body}]}
+
+
+class Reference(unittest.TestCase):
+    def test_five_complete_problems_for_every_crop(self):
+        self.assertEqual(set(crop_health.CROPS), {'Tomato', 'Onion', 'Wheat', 'Cotton', 'Soybean'})
+        for crop in crop_health.CROPS:
+            problems = crop_health.reference(crop)
+            self.assertEqual(len(problems), 5, crop)
+            self.assertEqual(len({p['id'] for p in problems}), 5, crop)
+            for p in problems:
+                self.assertTrue(all(p['name'][lang].strip() for lang in ('en', 'hi', 'mr')), p['id'])
+                self.assertTrue(p['symptoms'] and p['firstSteps'], p['id'])
+                for step in p['firstSteps']:
+                    self.assertTrue(crop_health._safe(step), f'{crop}: {step}')
+
+    def test_the_file_says_it_has_not_been_reviewed(self):
+        self.assertIsNone(crop_health.REFERENCE['reviewedBy'])
+        self.assertIn('NOT reviewed', crop_health.REFERENCE['note'])
+
+    def test_it_is_not_mixed_into_the_scheme_search(self):
+        self.assertFalse(any('pheromone' in json.dumps(r) for r in search('pheromone traps for bollworm')))
+
+
+class Validation(unittest.TestCase):
+    def test_doses_and_chemical_names_are_removed(self):
+        risky = ['Spray mancozeb on the leaves', 'Mix 2 ml per litre and spray', 'Apply 25 g of powder per pump', 'Use 5 % SC formulation',
+                 'इमिडाक्लोप्रिड का छिड़काव करें', '१० मिली दवा मिलाएँ', 'Spray Chlorpyrifos at dusk']
+        out = crop_health.validate(answer(first_steps=[risky[0], 'Remove the spotted leaves']), 'Tomato', 'English')
+        self.assertEqual(out['firstSteps'], ['Remove the spotted leaves'])
+        for line in risky:
+            self.assertFalse(crop_health._safe(line), line)
+        for line in ('Check 10 plants in each row', 'If more than 20% of leaves are affected', 'Irrigate every 7 days'):
+            self.assertTrue(crop_health._safe(line), line)
+
+    def test_if_nothing_safe_is_left_a_safe_step_is_given(self):
+        out = crop_health.validate(answer(first_steps=['Spray carbendazim'], kvk_advice='Spray 2 ml per litre and wait.'), 'Tomato', 'हिंदी')
+        self.assertEqual(out['firstSteps'], [crop_health.SAFE_STEP['hi']])
+        self.assertEqual(out['kvk'], crop_health.SAFE_KVK['hi'])
+
+    def test_a_wrong_shape_is_refused(self):
+        bad = [None, {}, answer(extra=1), answer(confidence='certain'), answer(symptoms=[]), answer(symptoms='spots'),
+               answer(first_steps=['x'] * 6), answer(issue=''), answer(kvk_advice=7), answer(is_plant='yes')]
+        for raw in bad:
+            with self.assertRaises(ApiError) as caught:
+                crop_health.validate(raw, 'Tomato', 'English')
+            self.assertEqual(caught.exception.code, 'ai_unreadable', raw)
+
+    def test_an_issue_from_another_crop_becomes_other(self):
+        self.assertEqual(crop_health.validate(answer(issue_id='pink-bollworm'), 'Tomato', 'English')['issueId'], 'other')
+
+
+class CropHealth(AiCase):
+    def check(self, token=None, **body):
+        payload = {'crop': 'Tomato', 'image': TINY_JPEG, **body}
+        return self.call('POST', '/api/crop-health', payload, token or self.token)
+
+    def test_a_check_in_the_farmers_language_is_kept_in_their_history(self):
+        self.ok('PATCH', '/api/me', {'language': 'मराठी'}, self.token)
+        fake.script.append(reply(answer(issue='लवकर येणारा करपा')))
+        status, body, _ = self.check(thumbnail=TINY_JPEG)
+        self.assertEqual(status, 201, body)
+        check = body['check']
+        self.assertEqual((check['source'], check['result']['issue'], check['result']['confidence']), ('claude', 'लवकर येणारा करपा', 'medium'))
+        sent = fake.requests[0]['body']
+        self.assertEqual(sent['tool_choice'], {'type': 'tool', 'name': 'report_crop_health'})
+        self.assertIn('Marathi', sent['system'])
+        self.assertIn('early-blight', sent['system'])
+        self.assertEqual(sent['messages'][0]['content'][0]['type'], 'image')
+        for secret in (self.signup['phone'], 'Secret Person Name', 'Sinnar', 'Hidden Hamlet'):
+            self.assertNotIn(secret, json.dumps(sent, ensure_ascii=False))
+        history = self.ok('GET', '/api/crop-health', token=self.token)['checks']
+        self.assertEqual([(c['id'], c['thumbnail']) for c in history], [(check['id'], TINY_JPEG)])
+
+    def test_history_is_private_and_deletable(self):
+        fake.script.append(reply(answer()))
+        cid = self.check()[1]['check']['id']
+        other, _, _ = self.register('farmer')
+        self.assertEqual(self.ok('GET', '/api/crop-health', token=other)['checks'], [])
+        self.err('DELETE', f'/api/crop-health/{cid}', token=other, status=404)
+        self.err('DELETE', '/api/crop-health/nonsense', token=self.token, status=404)
+        self.ok('DELETE', f'/api/crop-health/{cid}', token=self.token)
+        self.assertEqual(self.ok('GET', '/api/crop-health', token=self.token)['checks'], [])
+
+    def test_not_a_plant_and_upstream_failures_save_nothing(self):
+        fake.script.append(reply(answer(is_plant=False)))
+        status, body, _ = self.check()
+        self.assertEqual((status, body['error']['code']), (422, 'not_plant'))
+        fake.status = 500
+        status, body, _ = self.check()
+        self.assertEqual((status, body['error']['code']), (502, 'ai_unavailable'))
+        self.assertEqual(self.ok('GET', '/api/crop-health', token=self.token)['checks'], [])
+
+    def test_input_and_role_are_checked(self):
+        for body in ({'crop': 'Mango'}, {'crop': None}, {'image': 'x'}, {'image': 'data:image/svg+xml;base64,AAAA'}, {'thumbnail': 'https://x/y.jpg'},
+                     {'thumbnail': 'data:image/jpeg;base64,' + 'A' * 50_000}):
+            self.assertEqual(self.check(**body)[0], 400, str(body)[:60])
+        buyer, _, _ = self.register('buyer', company='Buyer Co')
+        self.assertEqual(self.check(token=buyer)[0], 403)
+        self.err('GET', '/api/crop-health', status=401)
+        self.assertEqual(fake.requests, [])
+
+
+class WithoutAKey(ApiTestCase):
+    def test_a_labelled_example_is_returned_in_the_farmers_language(self):
+        token, _, _ = self.register('farmer')
+        self.ok('PATCH', '/api/me', {'language': 'हिंदी'}, token)
+        check = self.ok('POST', '/api/crop-health', {'crop': 'Onion', 'image': TINY_JPEG}, token, 201)['check']
+        self.assertEqual((check['source'], check['result']['confidence']), ('demo', 'low'))
+        self.assertIn('जाँच नहीं हुई', check['result']['issue'])
+
+    def test_demo_accounts_keep_no_picture_and_are_reset(self):
+        token = self.demo('farmer')
+        check = self.ok('POST', '/api/crop-health', {'crop': 'Tomato', 'image': TINY_JPEG, 'thumbnail': TINY_JPEG}, token, 201)['check']
+        self.assertIsNone(check['thumbnail'])
+        reset_demo_data(self.httpd.app.db)
+        self.assertEqual(self.ok('GET', '/api/crop-health', token=self.demo('farmer'))['checks'], [])
+
+
+if __name__ == '__main__':
+    unittest.main()

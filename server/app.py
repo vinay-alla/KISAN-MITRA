@@ -10,7 +10,7 @@ import urllib.parse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import alerts, webpush, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_forecast, routes_mandi, routes_market  # noqa: F401  (importing registers the routes)
+from . import alerts, webpush, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_crop, routes_forecast, routes_mandi, routes_market  # noqa: F401  (importing registers the routes)
 from .config import ROOT, Config
 from .core import ROUTER, Ctx, admin_ok
 from .db import Database

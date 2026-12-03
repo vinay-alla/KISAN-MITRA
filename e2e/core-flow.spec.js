@@ -224,7 +224,7 @@ test('without a backend (as on GitHub Pages) the demo still works', async ({ pag
   await expect(page.getByText('account data stays in this browser only')).toBeVisible();
   await page.locator('#demo-login').click();
   await expect(page.locator('h1').first()).toContainText('Ramesh');
-  for (const route of ['lots', 'orders', 'market', 'logistics', 'fpo', 'assistant', 'quality-check', 'grievances']) {
+  for (const route of ['lots', 'orders', 'market', 'logistics', 'fpo', 'assistant', 'quality-check', 'crop-health', 'grievances']) {
     await page.goto(`${STATIC}#/${route}`);
     await expect(page.locator('#app-main h1').first()).toBeVisible();
     await expect(page.locator('#app-main')).not.toContainText('Something went wrong');
@@ -236,7 +236,7 @@ test('without a backend (as on GitHub Pages) the demo still works', async ({ pag
 
 test('every page of each role opens against the backend without a script error', async ({ browser }) => {
   const roles = {
-    farmer: ['', 'demands', 'market', 'lots', 'orders', 'profile', 'buyers', 'fpo', 'quality-check', 'logistics', 'weather', 'history', 'crop-suggestions', 'assistant', 'grievances', 'alerts', 'chats', 'lots/LOT-1042'],
+    farmer: ['', 'demands', 'market', 'lots', 'orders', 'profile', 'buyers', 'fpo', 'quality-check', 'logistics', 'weather', 'history', 'crop-suggestions', 'assistant', 'grievances', 'alerts', 'chats', 'crop-health', 'lots/LOT-1042'],
     buyer: ['', 'demands', 'browse', 'offers', 'market', 'profile', 'farmers', 'logistics', 'history', 'assistant', 'chats'],
     fpo_operator: ['', 'demands', 'fpo-members', 'buyers', 'market', 'profile', 'logistics'],
   };
