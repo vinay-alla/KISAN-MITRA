@@ -168,6 +168,30 @@ test('a farmer and a buyer chat live, and a message written offline is sent when
   await buyerContext.close();
 });
 
+test('a farmer creates a lot from a sentence, checks the fields and saves it (Hindi screen)', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await signUp(page, 'farmer', 'Vani Farmer', phone('9'));
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kisanmitra:state:v3')); s.language = 'हिंदी'; localStorage.setItem('kisanmitra:state:v3', JSON.stringify(s)); });
+  await page.goto(`${APP}index.html?hi#/lots`);
+  await page.locator('#voice-lot').click();
+  await page.locator('#vl-text').fill('पचास क्विंटल प्याज़, सोमवार को तैयार, लासलगांव');
+  await page.locator('#vl-say button[type="submit"]').click();
+  await expect(page.locator('#vc-crop')).toHaveValue('Onion');
+  await expect(page.locator('#vc-qty')).toHaveValue('50');
+  await expect(page.locator('#vc-location')).toHaveValue('Lasalgaon');
+  await expect(page.locator('#vc-grade')).toHaveValue('');
+  await page.locator('#vl-confirm button[type="submit"]').click();        // no grade yet: nothing is saved
+  await expect(page.locator('#vc-error')).not.toBeEmpty();
+  await page.locator('#vc-grade').selectOption('Grade A');
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/lots') && r.request().method() === 'POST');
+  await page.locator('#vl-confirm button[type="submit"]').click();
+  const response = await saved;
+  expect(response.status()).toBe(201);
+  expect((await response.json()).lot).toMatchObject({ crop: 'Onion', quantity: 50, grade: 'Grade A', location: 'Lasalgaon' });
+  expect(errors).toEqual([]);
+});
+
 test('with a backend the demo farmer sees the real pending bid and no built-in sample bids', async ({ page }) => {
   await page.goto(`${APP}#/login`);
   await page.locator('#demo-login').click();

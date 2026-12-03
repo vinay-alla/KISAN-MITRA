@@ -7,6 +7,7 @@ import { allLots } from '../remote.js';
 import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
 import { esc, newId, toNumber } from '../util.js';
+import { openVoiceLot } from './voice-lot.js';
 import { compactImageDataUrl, cropBadge, currentFarmer, effectiveStatus, findLot, pageWrap, statusTone, validLotDraft } from './shared.js';
 
 export function renderLots() {
@@ -17,6 +18,7 @@ export function renderLots() {
     </div>
     <div class="px-4 md:px-6 mt-4 mb-4">
       <button id="new-lot" class="w-full inline-flex items-center justify-center gap-1.5 bg-primary text-primary-foreground font-bold py-3 rounded-xl hover:opacity-90 transition shadow-soft">${icon('plus', 'w-4 h-4')}${t('Create New Lot')}</button>
+      <button id="voice-lot" class="mt-2 w-full inline-flex items-center justify-center gap-1.5 bg-card border border-primary text-primary font-bold py-3 rounded-xl hover:bg-primary-light transition">${icon('mic', 'w-4 h-4')}${t('Speak to create a lot')}</button>
     </div>
     <div class="px-4 md:px-6 space-y-3" id="lots-list"></div>
   `);
@@ -60,19 +62,20 @@ export function renderLots() {
         toast(t('Draft from the assistant — check it, then press Create Lot.'), { icon: 'message' });
       }, 0);
     }
+    root.querySelector('#voice-lot').addEventListener('click', () => openVoiceLot({ onSaved: render }));
     root.querySelector('#new-lot').addEventListener('click', () => {
       openModal(`
         <div class="p-5">
           <h3 class="font-extrabold text-lg mb-3">${t('Create New Lot')}</h3>
           <label class="text-xs font-bold text-muted-foreground">${t('Crop')}</label>
           <select id="nl-crop" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3">
-            ${D.COMMODITIES.map((c) => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('')}
+            ${D.COMMODITIES.map((c) => `<option value="${esc(c.name)}">${esc(t(c.name))}</option>`).join('')}
           </select>
           <label class="text-xs font-bold text-muted-foreground">${t('Quantity (Quintals)')}</label>
           <input id="nl-qty" type="number" value="10" min="1" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />
           <label class="text-xs font-bold text-muted-foreground">${t('Grade')}</label>
           <select id="nl-grade" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3">
-            <option>${t('Premium Quality')}</option><option>${t('Grade A')}</option><option>${t('Grade B')}</option>
+            <option value="Premium Quality">${t('Premium Quality')}</option><option value="Grade A">${t('Grade A')}</option><option value="Grade B">${t('Grade B')}</option>
           </select>
           <label class="text-xs font-bold text-muted-foreground">${t('Harvest Date')}</label>
           <input id="nl-date" type="date" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />

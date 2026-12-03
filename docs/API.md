@@ -206,6 +206,13 @@ Enabled by `ANTHROPIC_API_KEY` (`503 ai_disabled` otherwise). Calls go to the Me
 Limits: 5 model calls and 8 tool runs per question, a 60 s deadline, `KM_AI_PER_HOUR` per user. The last
 model call is made with tools disabled so a question always ends in an answer or a clear error.
 
+**`POST /ai/parse-lot`** (farmer) `{text (3–300)}` → `{fields: {crop, quantity, unit: "quintal"|"kg"|"tonne", grade,
+readyDate, location}, source, model}`; any field not said is `null`. One forced tool call; the server checks every
+value (unknown crop or grade, quantity over 100,000 quintals, date before yesterday or past 400 days become `null`).
+Only the sentence (phone numbers masked) and today's date in India are sent. **Nothing is saved**: the app shows an
+editable check screen and then creates the lot through `POST /lots`. Without a key it returns `503 ai_disabled` and
+the app reads the sentence with the rules in `js/voice-lot.js`, which it also does if the call fails.
+
 **`POST /ai/grade`** `{image (JPEG/PNG/WebP data URL), crop?}` → `{factors: {colour, size, shape, defects,
 maturity, disease: {score, reason}}, summary, cropDetected}`. The model must answer through one tool whose
 schema the server re-validates; anything else is `502 ai_unreadable`. No accuracy figure is claimed: it has

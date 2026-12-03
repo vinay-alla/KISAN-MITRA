@@ -1,6 +1,8 @@
-"""AI endpoints: assistant chat and photo grading (see ai.py)."""
+"""AI endpoints: assistant chat, photo grading and reading a spoken lot (see ai.py)."""
 from . import ai, tools
+from .alerts import today_ist
 from .core import audit, route
+from .routes_chat import mask_phones
 from .util import ApiError, bad, text
 
 CHAT_MAX = 800
@@ -51,3 +53,16 @@ def ai_grade(ctx):
     result = ai.grade_photo(ctx.cfg, m.group(1), m.group(2), crop, ctx.user['language'])
     audit(ctx, 'ai_grade', 'ai', None)
     return {**result, 'source': 'claude', 'model': ctx.cfg.ai_model}
+
+
+@route('POST', '/api/ai/parse-lot', roles=('farmer',))
+def ai_parse_lot(ctx):
+    """Reads a spoken sentence into lot fields. Nothing is saved: the farmer confirms on screen first."""
+    if not ctx.cfg.ai_key:
+        raise ApiError(503, 'ai_disabled', 'Reading a spoken lot with Claude is not enabled on this server.')
+    sentence = text(ctx.body().get('text'), 'Sentence', min_len=3, max_len=300)
+    _quota(ctx)
+    sentence, _ = mask_phones(sentence)         # a phone number is never part of a lot
+    fields = ai.parse_lot(ctx.cfg, sentence, today_ist())
+    audit(ctx, 'ai_parse_lot', 'ai', None)
+    return {'fields': fields, 'source': 'claude', 'model': ctx.cfg.ai_model}

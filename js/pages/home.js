@@ -203,9 +203,9 @@ export function renderHome() {
           <input id="el-qty" type="number" min="1" value="${esc(lot.quantity)}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />
           <label class="text-xs font-bold text-muted-foreground">${t('Grade')}</label>
           <select id="el-grade" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-4">
-            <option ${lot.grade === 'Premium Quality' ? 'selected' : ''}>${t('Premium Quality')}</option>
-            <option ${lot.grade === 'Grade A' ? 'selected' : ''}>${t('Grade A')}</option>
-            <option ${lot.grade === 'Grade B' ? 'selected' : ''}>${t('Grade B')}</option>
+            <option value="Premium Quality" ${lot.grade === 'Premium Quality' ? 'selected' : ''}>${t('Premium Quality')}</option>
+            <option value="Grade A" ${lot.grade === 'Grade A' ? 'selected' : ''}>${t('Grade A')}</option>
+            <option value="Grade B" ${lot.grade === 'Grade B' ? 'selected' : ''}>${t('Grade B')}</option>
           </select>
           <p class="text-xs text-destructive font-semibold min-h-[1rem] mb-2" data-form-error role="alert"></p>
           <div class="flex gap-2">

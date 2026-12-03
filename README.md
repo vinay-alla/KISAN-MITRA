@@ -33,6 +33,7 @@ Built for Smart India Hackathon 2026, **Problem Statement 26132** (*strengthenin
 | Price forecasts and their error figures | **Real** model and real historical prices ([Results](#-results)). The committed data ends in April 2026, so the app shows that forecast as **out of date** and gives rule-of-thumb advice until the data is refreshed |
 | AI assistant and photo grading | **Real Claude calls when `ANTHROPIC_API_KEY` is set**; tested against a mock, not yet verified against the live API. Grading accuracy has **not** been measured. Without a key: a rule-based assistant and a clearly labelled demo estimate |
 | Weather and place names | **Real** (Open-Meteo, OpenStreetMap), with fallbacks |
+| Create a lot by speaking | Browser speech recognition, then **Claude when a key is set** (tested against a mock, not the live API) or **simple rules on the phone** that know only listed words and mandis. The 20 test sentences in `tests/fixtures/voice-lot-sentences.json` were written by the developer: passing them is **not** a measure of accuracy, and no real farmer's speech has been tried |
 | Farmer–buyer chat | **Real** with the backend (SQLite, delivered over SSE). Phone numbers are withheld, and masked in messages, until an order exists; numbers in photos or spelt out are not caught. Not end-to-end encrypted. Not available in the static demo |
 | Price alerts | **Real** checks and in-app (SSE) notifications. They need incoming prices (a data.gov.in key or the admin price feed), and forecast alerts need a current forecast, which the committed data is not. Web Push is implemented and tested against a stand-in; **not yet tried with a real push service** |
 | Mandi price cards and 7-day chart | **Live Agmarknet prices when `DATA_GOV_IN_API_KEY` is set** (cards from today's list, chart = median of the modal prices reported each day); **labelled sample data** without a key or if the service fails. Tested against a stand-in service only, not yet against the real API |
@@ -45,7 +46,7 @@ Built for Smart India Hackathon 2026, **Problem Statement 26132** (*strengthenin
 
 | Role | Highlights |
 |---|---|
-| 🧑‍🌾 **Farmer** | Sell-or-hold advice with reasons, net return after transport and commission, live reverse bidding, 24-hour cancel window, order tracking and receipts, FPO pooling with price tiers, shared trucks, storage calculator, photo grading, grievances, **demand board** (see what buyers want and offer a lot), **price alerts** (a target price or a forecast rise, at one market or within a distance, with push notifications), **fair-price check** against prices other farmers reported plus MSP, **buyer ratings** (paid on time), **chat with bidders** (quick replies in three languages, photos, report and block), works offline and syncs later |
+| 🧑‍🌾 **Farmer** | Sell-or-hold advice with reasons, net return after transport and commission, live reverse bidding, 24-hour cancel window, order tracking and receipts, FPO pooling with price tiers, shared trucks, storage calculator, photo grading, grievances, **demand board** (see what buyers want and offer a lot), **price alerts** (a target price or a forecast rise, at one market or within a distance, with push notifications), **fair-price check** against prices other farmers reported plus MSP, **buyer ratings** (paid on time), **chat with bidders** (quick replies in three languages, photos, report and block), **create a lot by speaking** (Hindi, Marathi or English, checked on screen before saving), works offline and syncs later |
 | 🏢 **Buyer** | Browse real farmers' lots, bid, withdraw, follow orders, business verification profile, **chat with the farmer** about a lot or order, **demand board** (say what you want and your ceiling price; farmers growing it are told) |
 | 🤝 **FPO operator** | Members and pooled lots, verified buyers, market view |
 | 🤖 **Assistant** | Looks up prices, forecasts, net returns, weather, your lots and government schemes (with source links); drafts a lot that you confirm. It cannot create, accept or cancel anything |
@@ -126,11 +127,11 @@ The naive baseline is the price on the same weekday a week before the day being 
 
 | Suite | Tests |
 |---|---:|
-| Front end (`node --test`) | 199 |
-| API (`unittest`) | 156 |
+| Front end (`node --test`) | 230 |
+| API (`unittest`) | 164 |
 | ML pipeline (`unittest`) | 36 |
-| Browser end-to-end (Playwright) | 7 |
-| **Total** | **398** |
+| Browser end-to-end (Playwright) | 8 |
+| **Total** | **438** |
 
 Interface languages: 3 (English, हिंदी, मराठी).
 
@@ -243,6 +244,7 @@ CI runs all of these (except the long simulation) and builds the Docker image.
 - Hindi and Marathi cover the fixed interface text (tests enforce that no English label sits in a page template untranslated). Still English: the sell/hold advice sentences generated in `js/logic.js`, sample-data names and descriptions, and text written by other users (buyer names, notes). The Hindi/Marathi wording was written by me and has not been reviewed by a native speaker.
 - Without a backend, data stays in the browser and can be edited by whoever uses it. The demand board, ratings, farmer-reported prices and the offline outbox need the backend.
 - Ratings and the fair-price check start empty: they become useful only once enough real users take part. Reputation is shown as "new" until 3 ratings.
+- Speaking a lot depends on the browser's speech recognition (not available in every browser; typing works everywhere). The browser may send audio to its maker, and with a Claude key the words go to Anthropic.
 - Payment is confirmed by the farmer's tap; the app does not move money.
 - Chat messages and photos are stored unencrypted in the server's database, chat notifications reach a closed app only as in-app notices on next open (no push), and nobody can yet review a reported chat from inside the app.
 

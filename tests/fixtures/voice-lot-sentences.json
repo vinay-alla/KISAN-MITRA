@@ -1,0 +1,28 @@
+{
+  "note": "Sentences written by the developer to test the offline rule parser. They are not recordings of farmers and passing them is not a measure of accuracy.",
+  "today": "2026-12-04",
+  "sentences": [
+    { "lang": "en", "say": "50 quintal onion, grade A, ready on Monday, Lasalgaon", "expect": { "crop": "Onion", "quantity": 50, "unit": "quintal", "grade": "Grade A", "readyDate": "2026-12-07", "location": "Lasalgaon" } },
+    { "lang": "en", "say": "I have 20 quintals of tomato, premium quality, ready tomorrow in Nashik", "expect": { "crop": "Tomato", "quantity": 20, "unit": "quintal", "grade": "Premium Quality", "readyDate": "2026-12-05", "location": "Nashik" } },
+    { "lang": "en", "say": "Sell my wheat, one hundred quintals grade B, ready on 15th December, Pune mandi", "expect": { "crop": "Wheat", "quantity": 100, "unit": "quintal", "grade": "Grade B", "readyDate": "2026-12-15", "location": "Pune" } },
+    { "lang": "en", "say": "500 kg soybean ready today at Latur", "expect": { "crop": "Soybean", "quantity": 500, "unit": "kg", "grade": null, "readyDate": "2026-12-04", "location": "Latur" } },
+    { "lang": "en", "say": "Two tonnes of cotton grade A from Amravati, available next week", "expect": { "crop": "Cotton", "quantity": 2, "unit": "tonne", "grade": "Grade A", "readyDate": "2026-12-11", "location": "Amravati" } },
+    { "lang": "en", "say": "twenty five quintal onion A grade day after tomorrow", "expect": { "crop": "Onion", "quantity": 25, "unit": "quintal", "grade": "Grade A", "readyDate": "2026-12-06", "location": null } },
+    { "lang": "en", "say": "tomatoes 8 quintals", "expect": { "crop": "Tomato", "quantity": 8, "unit": "quintal", "grade": null, "readyDate": null, "location": null } },
+
+    { "lang": "hi", "say": "पचास क्विंटल प्याज़, ग्रेड ए, सोमवार को तैयार, लासलगांव", "expect": { "crop": "Onion", "quantity": 50, "unit": "quintal", "grade": "Grade A", "readyDate": "2026-12-07", "location": "Lasalgaon" } },
+    { "lang": "hi", "say": "मेरे पास २० क्विंटल टमाटर है, कल तैयार होगा, नासिक", "expect": { "crop": "Tomato", "quantity": 20, "unit": "quintal", "grade": null, "readyDate": "2026-12-05", "location": "Nashik" } },
+    { "lang": "hi", "say": "सौ क्विंटल गेहूं बी ग्रेड पंद्रह दिसंबर को पुणे मंडी", "expect": { "crop": "Wheat", "quantity": 100, "unit": "quintal", "grade": "Grade B", "readyDate": "2026-12-15", "location": "Pune" } },
+    { "lang": "hi", "say": "पाँच सौ किलो सोयाबीन आज तैयार है लातूर में", "expect": { "crop": "Soybean", "quantity": 500, "unit": "kg", "grade": null, "readyDate": "2026-12-04", "location": "Latur" } },
+    { "lang": "hi", "say": "दो टन कपास ग्रेड ए, अगले हफ्ते, अमरावती से", "expect": { "crop": "Cotton", "quantity": 2, "unit": "tonne", "grade": "Grade A", "readyDate": "2026-12-11", "location": "Amravati" } },
+    { "lang": "hi", "say": "पच्चीस क्विंटल प्याज प्रीमियम क्वालिटी परसों", "expect": { "crop": "Onion", "quantity": 25, "unit": "quintal", "grade": "Premium Quality", "readyDate": "2026-12-06", "location": null } },
+    { "lang": "hi", "say": "गेहूँ 40 क्विंटल 3 दिन में तैयार हो जाएगा, बेच दो", "expect": { "crop": "Wheat", "quantity": 40, "unit": "quintal", "grade": null, "readyDate": "2026-12-07", "location": null } },
+
+    { "lang": "mr", "say": "पन्नास क्विंटल कांदा, ग्रेड ए, सोमवारी तयार, लासलगाव", "expect": { "crop": "Onion", "quantity": 50, "unit": "quintal", "grade": "Grade A", "readyDate": "2026-12-07", "location": "Lasalgaon" } },
+    { "lang": "mr", "say": "माझ्याकडे वीस क्विंटल टोमॅटो आहे, उद्या तयार होईल, नाशिक", "expect": { "crop": "Tomato", "quantity": 20, "unit": "quintal", "grade": null, "readyDate": "2026-12-05", "location": "Nashik" } },
+    { "lang": "mr", "say": "शंभर क्विंटल गहू ब ग्रेड १५ डिसेंबरला पुण्यात", "expect": { "crop": "Wheat", "quantity": 100, "unit": "quintal", "grade": "Grade B", "readyDate": "2026-12-15", "location": "Pune" } },
+    { "lang": "mr", "say": "पाचशे किलो सोयाबीन आज तयार आहे लातूरमध्ये", "expect": { "crop": "Soybean", "quantity": 500, "unit": "kg", "grade": null, "readyDate": "2026-12-04", "location": "Latur" } },
+    { "lang": "mr", "say": "दोन टन कापूस पुढच्या आठवड्यात अमरावतीहून", "expect": { "crop": "Cotton", "quantity": 2, "unit": "tonne", "grade": null, "readyDate": "2026-12-11", "location": "Amravati" } },
+    { "lang": "mr", "say": "पंचवीस क्विंटल कांदे प्रीमियम दर्जा परवा निफाड", "expect": { "crop": "Onion", "quantity": 25, "unit": "quintal", "grade": "Premium Quality", "readyDate": "2026-12-06", "location": "Niphad" } }
+  ]
+}
