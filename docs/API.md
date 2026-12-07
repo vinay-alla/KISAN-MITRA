@@ -121,6 +121,36 @@ the wrong shape (`502 ai_unreadable`), a non-plant photo is `422 not_plant`, and
 are removed. Without a key `source` is `"demo"` and the result says the photo was not analysed. Demo accounts keep no
 picture. Each real check counts as two uses of the hourly AI limit.
 
+### Forward contracts (farmer ↔ buyer)
+A buyer agrees today to buy a harvest to be delivered later. Only the two parties can see a contract.
+
+| | | |
+|---|---|---|
+| GET | `/contract-markets?crop=` | `{markets: [{mandi, price, priceDate}]}`: markets a formula price can refer to |
+| POST | `/contracts` | buyer: `{lotId, quantity, grade, priceType: "fixed", price}` or `{…, priceType: "formula", mandi, pct (−50…50)}`, plus `windowStart`, `windowEnd`, `note?` → `201 {contract}`. The crop and farmer come from the lot, which is left untouched |
+| GET | `/contracts`, `/contracts/{id}` | yours, newest first / one with `history`. `/sync` also carries `contracts` |
+| POST | `/contracts/{id}/accept` | whoever's turn it is: `{version}` from the screen they saw (`409 terms_changed` if the terms moved on) |
+| POST | `/contracts/{id}/counter` | whoever's turn it is: new terms (same fields as above) |
+| POST | `/contracts/{id}/decline` / `withdraw` | decline the other side's terms / take back your own |
+| POST | `/contracts/{id}/cancel` | `{reason?, acceptDefault?}`; after free cancellation ends, `acceptDefault: true` is required (`409 late_cancel`) and it counts as your default. `409 pickup_started` once goods have moved |
+| POST | `/contracts/{id}/claim-default` | `{reason (10–300)}` |
+| POST | `/contracts/{id}/dispute` | `{reason (10–300)}` by the accused: opens a `Contract dispute` grievance |
+
+`contract.actions` lists what the caller may do now. `contract.status`: `offered`, `countered`, `accepted`,
+`active` (delivery window open, order created), `completed`, `declined`, `withdrawn`, `expired`, `cancelled`, `defaulted`.
+
+**Rules**
+
+- Delivery must start 8 to 270 days ahead and the window lasts at most 30 days. A buyer may have 20 unanswered offers. Demo accounts contract only with demo accounts.
+- An unanswered offer or counter-offer **expires** after 7 days, or when the window would start.
+- When the window opens an accepted contract becomes an ordinary lot and order. That order cannot be undone with the 24-hour "cancel acceptance".
+- **Formula price** = the mandi's modal price on the delivery day × (100 + pct) / 100, rounded to the rupee. "Delivery day" is the day the order is marked *Delivered*. The order shows a provisional price until then. If that day's price has not arrived 2 days later, the latest price of the 3 days before delivery is used; if there is none, the price stays provisional. An amount is never rewritten after payment is confirmed.
+- **Free cancellation** up to and including 7 days before the window starts. Later cancellation is a default.
+- A **default can be claimed** by either side if the goods are not delivered when the window has closed, and by the farmer if payment is not confirmed 7 days after delivery. Unless disputed within 7 days it is recorded; a disputed claim stays open as a grievance for a person to decide.
+- A default shows on the profile (`reputation.contractsDefaulted`; completed ones as `contractsCompleted`). No money is held and no penalty is collected. An account with an accepted contract cannot be deleted (`409 open_contracts`).
+- **Live updates:** `contracts` events carrying `{id}`, plus notifications in the reader's language. Time-based steps run when someone looks, and every `KM_CONTRACT_SWEEP_MINUTES`.
+- Phone numbers typed into notes and reasons are masked. The printable agreement is a record of the terms, not legal advice.
+
 ### Price alerts
 | | | |
 |---|---|---|
@@ -180,6 +210,7 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 | `DATA_GOV_IN_API_KEY` | unset | live mandi prices (also used by `ml/fetch_data.py`) |
 | `KM_PRICE_CHECK_MINUTES` | `180` | how often alerts are checked in the background (0 = never) |
 | `KM_VAPID_PUBLIC_KEY` / `KM_VAPID_PRIVATE_KEY` / `KM_VAPID_SUBJECT` | unset | Web Push; the private key is a secret |
+| `KM_CONTRACT_SWEEP_MINUTES` | `60` | how often contracts are moved along in the background (0 = only when read) |
 | `KM_PUSH_ALLOWED_HOSTS` | unset | extra push service host names, comma separated |
 | `KM_FORECAST_PATH` | `server/forecasts.json` | forecast file to serve |
 | `KM_FORECAST_MAX_AGE_DAYS` | `7` | older forecasts are reported as stale |

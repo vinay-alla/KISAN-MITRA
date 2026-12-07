@@ -22,7 +22,7 @@ class ApiTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls._tmp = tempfile.TemporaryDirectory()
-        cfg = Config(db_path=Path(cls._tmp.name) / 'test.db', quiet=True, admin_key='test-admin', secret='test-secret', **{'register_limit': 10_000, 'price_check_minutes': 0, **cls.cfg_overrides})
+        cfg = Config(db_path=Path(cls._tmp.name) / 'test.db', quiet=True, admin_key='test-admin', secret='test-secret', **{'register_limit': 10_000, 'price_check_minutes': 0, 'contract_sweep_minutes': 0, **cls.cfg_overrides})
         cls.httpd = create_server(cfg, port=0)
         cls.base = f'http://127.0.0.1:{cls.httpd.server_address[1]}'
         cls.thread = threading.Thread(target=cls.httpd.serve_forever, daemon=True)

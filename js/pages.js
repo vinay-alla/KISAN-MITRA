@@ -8,6 +8,7 @@ import { renderMyOffers } from './pages/buyer-offers.js';
 import { renderFarmerSuppliers } from './pages/buyer-suppliers.js';
 import { renderBuyers } from './pages/buyers.js';
 import { renderChat, renderChats } from './pages/chats.js';
+import { renderContract, renderContracts } from './pages/contracts.js';
 import { renderCropHealth } from './pages/crop-health.js';
 import { renderCropSuggestions } from './pages/crop-suggestions.js';
 import { renderDemands } from './pages/demands.js';
@@ -64,10 +65,12 @@ export const ROUTES = {
   '/demands': renderDemands,
   '/alerts': renderAlerts,
   '/chats': renderChats,
+  '/contracts': renderContracts,
   '/crop-health': renderCropHealth,
 };
 
 export function renderDynamic(path) {
+  if (path.startsWith('/contracts/')) return renderContract(path.slice('/contracts/'.length));
   if (path.startsWith('/chats/')) return renderChat(path.slice('/chats/'.length));
   if (path.startsWith('/lots/')) return renderLotDetail(path.slice('/lots/'.length));
   if (path.startsWith('/market/')) return renderMarket(path.slice('/market/'.length));

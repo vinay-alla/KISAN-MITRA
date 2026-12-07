@@ -1,7 +1,8 @@
 """Marketplace: lots, buyer demands, offers/bids and orders."""
 from datetime import date, timedelta
 
-from .core import audit, lot_dict, notify, offer_dict, order_dict, reputations, route, require_role
+from . import contracts
+from .core import audit, lot_dict, no_ratings, notify, offer_dict, order_dict, reputations, route, require_role
 from .routes_auth import market_lot
 from .seed import catalogue
 from .util import ApiError, bad, client_id, conflict, display_date, forbidden, iso, new_id, not_found, now_ms, number, text
@@ -447,7 +448,7 @@ def get_reputation(ctx):
         uid = int(ctx.params['uid'])
     except ValueError:
         raise not_found('User')
-    return {'reputation': reputations(ctx.db, [uid]).get(uid, {'count': 0, 'average': None, 'provisional': True, 'paidOnTimePct': None})}
+    return {'reputation': reputations(ctx.db, [uid]).get(uid) or no_ratings()}
 
 
 # ------------------------------------------------------------------ orders
@@ -492,6 +493,7 @@ def advance_order(ctx):
         c.execute('INSERT INTO order_events(order_id, stage, at, user_id) VALUES (?,?,?,?)', (o['id'], target, now, ctx.user['id']))
         if target == len(stages) - 1:
             c.execute("UPDATE lots SET status = 'Payment Received', updated_at = ? WHERE id = ?", (now, o['lot_id']))
+        contracts.on_order_stage(c, o['id'], target, len(stages) - 1)
         other = o['buyer_id'] if ctx.user['id'] == o['farmer_id'] else o['farmer_id']
         notify(c, other, 'order', f"Order {o['id']}: {stages[target]}", f"{o['crop']} · {o['quantity']:g} qtl", '#/orders' if other == o['farmer_id'] else '#/offers')
     return {'order': order_dict(ctx.db.one('SELECT * FROM orders WHERE id = ?', (ctx.params['order_id'],)))}

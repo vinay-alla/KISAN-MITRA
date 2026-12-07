@@ -10,7 +10,7 @@ import urllib.parse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import alerts, webpush, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_crop, routes_forecast, routes_mandi, routes_market  # noqa: F401  (importing registers the routes)
+from . import alerts, contracts, webpush, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_forecast, routes_mandi, routes_market  # noqa: F401  (importing registers the routes)
 from .config import ROOT, Config
 from .core import ROUTER, Ctx, admin_ok
 from .db import Database
@@ -49,6 +49,8 @@ class App:
             threading.Thread(target=self._reset_demo_periodically, daemon=True).start()
         if self.cfg.price_check_minutes > 0:
             threading.Thread(target=alerts.poll_forever, args=(self, self._stop), daemon=True).start()
+        if self.cfg.contract_sweep_minutes > 0:
+            threading.Thread(target=contracts.sweep_forever, args=(self, self._stop), daemon=True).start()
 
     def _reset_demo_periodically(self):
         while not self._stop.wait(self.cfg.demo_reset_hours * 3600):

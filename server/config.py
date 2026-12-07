@@ -50,6 +50,9 @@ class Config:
         self.demo_reset_hours = float(overrides.get('demo_reset_hours', env('KM_DEMO_RESET_HOURS') or 24))
         # Price alerts: how often to check (minutes, 0 = never in the background).
         self.price_check_minutes = float(overrides['price_check_minutes'] if 'price_check_minutes' in overrides else env('KM_PRICE_CHECK_MINUTES') or 180)
+        # Forward contracts: how often to expire offers and open delivery windows in the background
+        # (minutes, 0 = only when someone looks).
+        self.contract_sweep_minutes = float(overrides['contract_sweep_minutes'] if 'contract_sweep_minutes' in overrides else env('KM_CONTRACT_SWEEP_MINUTES') or 60)
         # Web Push (see server/webpush.py). All three are needed; the private key is a secret.
         self.vapid_public = (overrides.get('vapid_public', env('KM_VAPID_PUBLIC_KEY', '')) or '').strip()
         self.vapid_private = (overrides.get('vapid_private', env('KM_VAPID_PRIVATE_KEY', '')) or '').strip()

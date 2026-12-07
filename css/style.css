@@ -251,3 +251,9 @@ input[type="range"] { accent-color: hsl(142 52% 34%); }
 }
 
 #app-main:focus { outline: none; }
+
+/* Printing (the forward-contract agreement page): only the document itself. */
+@media print {
+  #app-header, #bottom-nav, #toast-root, .skip-link, .no-print { display: none !important; }
+  #app-main { padding-bottom: 0; max-width: none; }
+}

@@ -110,15 +110,27 @@ PROVISIONAL_BELOW = 3     # fewer ratings than this are shown, but flagged as to
 
 
 def reputations(db, user_ids) -> dict:
-    """{user id: {count, average, paidOnTimePct, provisional}} for everyone who has been rated."""
+    """{user id: {count, average, paidOnTimePct, provisional}} for everyone who has been rated or has a finished
+    forward contract (then also contractsCompleted / contractsDefaulted)."""
+    from .contracts import outcomes      # contracts imports this module
     ids = sorted({i for i in user_ids if isinstance(i, int)})
     if not ids:
         return {}
     rows = db.all(
         'SELECT ratee_id, COUNT(*) AS n, AVG(stars) AS a, SUM(paid_on_time = 1) AS ok, COUNT(paid_on_time) AS asked FROM ratings'
         f" WHERE ratee_id IN ({','.join('?' * len(ids))}) GROUP BY ratee_id", ids)
-    return {r['ratee_id']: {'count': r['n'], 'average': round(r['a'], 1), 'provisional': r['n'] < PROVISIONAL_BELOW,
-                            'paidOnTimePct': round(100 * r['ok'] / r['asked']) if r['asked'] else None} for r in rows}
+    out = {r['ratee_id']: {'count': r['n'], 'average': round(r['a'], 1), 'provisional': r['n'] < PROVISIONAL_BELOW,
+                           'paidOnTimePct': round(100 * r['ok'] / r['asked']) if r['asked'] else None} for r in rows}
+    for uid, (done, failed) in outcomes(db, ids).items():      # forward contracts, rated or not
+        if not (done or failed):
+            continue
+        entry = out.setdefault(uid, no_ratings())
+        entry.update({k: v for k, v in (('contractsCompleted', done), ('contractsDefaulted', failed)) if v})
+    return out
+
+
+def no_ratings():
+    return {'count': 0, 'average': None, 'provisional': True, 'paidOnTimePct': None}
 
 
 def refuse_for_demo(ctx: Ctx, action: str):

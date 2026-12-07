@@ -240,7 +240,7 @@ export async function connectLive() {
   }
   source.addEventListener('hello', () => { setLive(true); retryDelay = 2000; schedulePullNotify(0); emit('km:chat', {}); });
   // Anything another person did that we might be showing: re-read, and re-render if it changed.
-  for (const type of ['market', 'pools', 'trips', 'resync']) source.addEventListener(type, () => schedulePullNotify());
+  for (const type of ['market', 'pools', 'trips', 'contracts', 'resync']) source.addEventListener(type, () => schedulePullNotify());
   source.addEventListener('notification', (e) => {
     try {
       const n = JSON.parse(e.data);

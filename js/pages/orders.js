@@ -21,9 +21,16 @@ export function renderOrders() {
     <div class="px-4 md:px-6 space-y-4" id="orders-list"></div>
   `);
 
-  // Only orders placed through a registered buyer (they carry the bid's id) can be rated, once, after delivery.
+  const contractFor = (o) => (store.get().remote.contracts || []).find((c) => c.orderId === o.id);
+  // Only orders with a registered buyer (a bid or a forward contract) can be rated, once, after delivery.
+  const withBuyer = (o) => !!(o.offerId || contractFor(o));
+  function contractLinkHtml(o) {
+    const c = contractFor(o);
+    if (!c) return '';
+    return `<a href="#/contracts/${encodeURIComponent(c.id)}" class="mt-3 flex items-center gap-1.5 text-xs font-bold text-primary">${icon('receipt', 'w-3.5 h-3.5')}${t('Forward contract')} ${esc(c.id)}${c.provisional ? ` · ${t('provisional')}` : ''}</a>`;
+  }
   function rateButtonHtml(o) {
-    if (!isRemote() || !o.offerId || o.stage < 3) return '';
+    if (!isRemote() || !withBuyer(o) || o.stage < 3) return '';
     if (store.get().remote.ratedOrders.includes(o.id)) return `<div class="mt-3 text-xs font-bold text-primary flex items-center gap-1">${icon('check', 'w-3.5 h-3.5')}${t('You rated this buyer')}</div>`;
     return `<button data-rate="${esc(o.id)}" class="mt-3 w-full flex items-center justify-center gap-1.5 border border-accent text-accent-foreground text-sm font-bold py-2.5 rounded-lg hover:bg-accent/10 transition">${icon('star', 'w-4 h-4')}${t('Rate this buyer')}</button>`;
   }
@@ -51,8 +58,9 @@ export function renderOrders() {
             </div>`).join('')}
         </div>
         ${stage === 0 ? `<a href="#/logistics" class="mt-3 flex items-center gap-1.5 text-xs font-bold text-primary">${icon('truck', 'w-3.5 h-3.5')}${t('Arrange transport or storage')}</a>` : ''}
+        ${contractLinkHtml(o)}
         ${rateButtonHtml(o)}
-        ${o.offerId ? chatButtonHtml({ orderId: o.id }, 'mt-3 w-full') : ''}
+        ${withBuyer(o) ? chatButtonHtml({ orderId: o.id }, 'mt-3 w-full') : ''}
         ${stage === D.ORDER_STAGES.length - 1 ? `<button data-receipt="${o.id}" class="mt-3 w-full flex items-center justify-center gap-1.5 bg-primary/10 text-primary text-sm font-bold py-2.5 rounded-lg hover:bg-primary/15 transition">${icon('receipt', 'w-4 h-4')}${t('View Payment Receipt')}</button>` : ''}
         <div class="flex gap-2 mt-4">
           ${stage < D.ORDER_STAGES.length - 1 ? `<button data-advance="${o.id}" data-stage="${stage + 1}" class="flex-1 bg-primary text-primary-foreground text-sm font-bold py-2 rounded-lg hover:opacity-90 transition">${esc(tf('Mark "{stage}"', { stage: t(D.ORDER_STAGES[stage + 1]) }))}</button>` : `<span class="flex-1 text-center bg-primary/10 text-primary text-sm font-bold py-2 rounded-lg">${t('Completed ✓')}</span>`}

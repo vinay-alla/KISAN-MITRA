@@ -378,6 +378,51 @@ CREATE TABLE IF NOT EXISTS crop_checks (
 );
 CREATE INDEX IF NOT EXISTS idx_crop_checks_user ON crop_checks(user_id);
 
+-- Forward contracts: a buyer agrees today to buy a future harvest (see server/contracts.py).
+CREATE TABLE IF NOT EXISTS contracts (
+  id                 TEXT PRIMARY KEY,
+  buyer_id           INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  farmer_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  lot_ref            TEXT,              -- the marketplace lot the buyer started from
+  crop               TEXT NOT NULL,
+  quantity           REAL NOT NULL,
+  grade              TEXT NOT NULL,
+  price_type         TEXT NOT NULL CHECK (price_type IN ('fixed','formula')),
+  price              REAL,
+  formula_mandi      TEXT,
+  formula_mandi_key  TEXT,
+  formula_pct        REAL,
+  window_start       TEXT NOT NULL,
+  window_end         TEXT NOT NULL,
+  note               TEXT NOT NULL DEFAULT '',
+  status             TEXT NOT NULL CHECK (status IN ('offered','countered','accepted','active','declined','withdrawn','expired','completed','cancelled','defaulted')),
+  turn               INTEGER,           -- whose answer is awaited while negotiating
+  version            INTEGER NOT NULL DEFAULT 1,
+  expires_at         INTEGER NOT NULL,
+  order_id           TEXT,
+  provisional        INTEGER NOT NULL DEFAULT 0,
+  delivered_on       TEXT,
+  cancelled_by       INTEGER,
+  defaulted_by       INTEGER,
+  claim_by           INTEGER,
+  claim_reason       TEXT,
+  claim_at           INTEGER,
+  claim_grievance    TEXT,
+  created_at         INTEGER NOT NULL,
+  updated_at         INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_contracts_buyer ON contracts(buyer_id);
+CREATE INDEX IF NOT EXISTS idx_contracts_farmer ON contracts(farmer_id);
+CREATE TABLE IF NOT EXISTS contract_events (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  contract_id TEXT NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+  user_id     INTEGER,
+  action      TEXT NOT NULL,
+  detail      TEXT NOT NULL DEFAULT '{}',
+  at          INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_contract_events ON contract_events(contract_id, id);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   at        INTEGER NOT NULL,

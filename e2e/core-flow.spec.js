@@ -168,6 +168,66 @@ test('a farmer and a buyer chat live, and a message written offline is sent when
   await buyerContext.close();
 });
 
+test('a buyer offers a forward contract, the farmer counters, the buyer accepts and prints it', async ({ browser }) => {
+  const farmerContext = await browser.newContext();
+  const buyerContext = await browser.newContext();
+  const farmer = await farmerContext.newPage();
+  const buyer = await buyerContext.newPage();
+  const errors = [];
+  for (const p of [farmer, buyer]) {
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('dialog', (d) => d.accept());
+  }
+
+  await signUp(farmer, 'farmer', 'Hema Farmer', phone('9'));
+  await farmer.goto(`${APP}#/lots`);
+  await farmer.locator('#new-lot').click();
+  await farmer.locator('#nl-crop').selectOption('Onion');
+  await farmer.locator('#nl-qty').fill('40');
+  const saved = farmer.waitForResponse((r) => r.url().endsWith('/api/lots') && r.request().method() === 'POST');
+  await farmer.locator('#create-lot-submit').click();
+  const lotId = (await (await saved).json()).lot.id;
+  await expect(farmer.locator('#live-badge')).toBeVisible();
+  await farmer.goto(`${APP}#/contracts`);
+  await expect(farmer.locator('#contract-list')).toContainText('No contracts yet');
+
+  await signUp(buyer, 'buyer', 'Irfan Buyer', phone('8'), { company: 'E2E Foods' });
+  await buyer.goto(`${APP}#/browse`);
+  await buyer.locator(`[data-contract="${lotId}"]`).click();
+  await buyer.locator('#ct-qty').fill('50');
+  await buyer.locator('#ct-price').fill('1800');
+  await buyer.locator('#terms-form button[type="submit"]').click();
+  await expect(buyer).toHaveURL(/#\/contracts\/CON-\d+$/);
+  await expect(buyer.locator('#contract-detail')).toContainText('Hema Farmer');
+
+  // the farmer's open list updates by itself
+  await expect(farmer.locator('#contract-list')).toContainText('E2E Foods', { timeout: 8000 });
+  await farmer.locator('#contract-list a').first().click();
+  await farmer.locator('[data-action="counter"]').click();
+  await farmer.locator('#ct-price').fill('1950');
+  await farmer.locator('#terms-form button[type="submit"]').click();
+  await expect(farmer.locator('#contract-detail')).toContainText('1,950');
+
+  await expect(buyer.locator('#contract-detail')).toContainText('1,950', { timeout: 8000 });
+  await buyer.locator('[data-action="accept"]').click();
+  await expect(buyer.locator('#contract-detail')).toContainText('Accepted');
+  await expect(farmer.locator('[data-action="cancel"]')).toBeVisible({ timeout: 8000 });
+  await expect(farmer.locator('#contract-detail')).toContainText('Either side may cancel free of cost');
+
+  await buyer.getByText('Printable agreement').click();
+  await expect(buyer.locator('#agreement')).toContainText('Forward sale agreement');
+  await expect(buyer.locator('#agreement')).toContainText('Hema Farmer');
+  await expect(buyer.locator('#agreement')).not.toContainText('Not in force');
+  await buyer.emulateMedia({ media: 'print' });
+  await expect(buyer.locator('#app-header')).toBeHidden();
+  await expect(buyer.locator('#print-agreement')).toBeHidden();
+  await expect(buyer.locator('#agreement')).toBeVisible();
+
+  expect(errors).toEqual([]);
+  await farmerContext.close();
+  await buyerContext.close();
+});
+
 test('a farmer creates a lot from a sentence, checks the fields and saves it (Hindi screen)', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -224,7 +284,7 @@ test('without a backend (as on GitHub Pages) the demo still works', async ({ pag
   await expect(page.getByText('account data stays in this browser only')).toBeVisible();
   await page.locator('#demo-login').click();
   await expect(page.locator('h1').first()).toContainText('Ramesh');
-  for (const route of ['lots', 'orders', 'market', 'logistics', 'fpo', 'assistant', 'quality-check', 'crop-health', 'grievances']) {
+  for (const route of ['lots', 'orders', 'market', 'logistics', 'fpo', 'assistant', 'quality-check', 'crop-health', 'grievances', 'contracts']) {
     await page.goto(`${STATIC}#/${route}`);
     await expect(page.locator('#app-main h1').first()).toBeVisible();
     await expect(page.locator('#app-main')).not.toContainText('Something went wrong');
@@ -236,8 +296,8 @@ test('without a backend (as on GitHub Pages) the demo still works', async ({ pag
 
 test('every page of each role opens against the backend without a script error', async ({ browser }) => {
   const roles = {
-    farmer: ['', 'demands', 'market', 'lots', 'orders', 'profile', 'buyers', 'fpo', 'quality-check', 'logistics', 'weather', 'history', 'crop-suggestions', 'assistant', 'grievances', 'alerts', 'chats', 'crop-health', 'lots/LOT-1042'],
-    buyer: ['', 'demands', 'browse', 'offers', 'market', 'profile', 'farmers', 'logistics', 'history', 'assistant', 'chats'],
+    farmer: ['', 'demands', 'market', 'lots', 'orders', 'profile', 'buyers', 'fpo', 'quality-check', 'logistics', 'weather', 'history', 'crop-suggestions', 'assistant', 'grievances', 'alerts', 'chats', 'contracts', 'crop-health', 'lots/LOT-1042'],
+    buyer: ['', 'demands', 'browse', 'offers', 'market', 'profile', 'farmers', 'logistics', 'history', 'assistant', 'chats', 'contracts'],
     fpo_operator: ['', 'demands', 'fpo-members', 'buyers', 'market', 'profile', 'logistics'],
   };
   for (const [role, routes] of Object.entries(roles)) {

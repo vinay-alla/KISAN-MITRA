@@ -880,7 +880,19 @@ export function setNavigator(fn) { navigateTo = fn; }
 /* ---------------- REPUTATION (from ratings left after real trades) ---------------- */
 
 // `rep` comes from the server: {count, average, paidOnTimePct, provisional}, or null for someone never rated.
+// Forward-contract record, shown beside the star rating. A default is the thing the other side must see.
+function contractRecordHtml(rep) {
+  const done = Math.trunc(Number(rep?.contractsCompleted)) || 0;
+  const failed = Math.trunc(Number(rep?.contractsDefaulted)) || 0;
+  return (failed > 0 ? ` <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">${esc(tf('Defaulted on {n} contracts', { n: failed }))}</span>` : '')
+    + (done > 0 ? ` <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${esc(tf('{n} contracts completed', { n: done }))}</span>` : '');
+}
+
 export function reputationChipHtml(rep) {
+  return starChipHtml(rep) + contractRecordHtml(rep);
+}
+
+function starChipHtml(rep) {
   const count = Number(rep?.count);
   if (!rep || !(count > 0) || !Number.isFinite(Number(rep.average))) {
     return `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">${t('New — no ratings yet')}</span>`;

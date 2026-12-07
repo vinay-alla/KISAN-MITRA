@@ -198,6 +198,8 @@ def delete_account(ctx):
     b = ctx.body()
     if not isinstance(b.get('password'), str) or not verify_password(b['password'], ctx.user['password_hash']):
         raise ApiError(403, 'invalid_credentials', 'Password is incorrect.')
+    if ctx.db.one("SELECT 1 FROM contracts WHERE (farmer_id = ? OR buyer_id = ?) AND status IN ('accepted','active')", (ctx.user['id'], ctx.user['id'])):
+        raise conflict('Finish or cancel your forward contracts before deleting your account.', 'open_contracts')
     audit(ctx, 'account_delete', 'user', str(ctx.user['id']))
     ctx.db.write('DELETE FROM users WHERE id = ?', (ctx.user['id'],))
     return {'ok': True}
@@ -224,7 +226,9 @@ def market_lot(row, reps=None) -> dict:
 @route('GET', '/api/sync')
 def sync(ctx):
     """Everything the client mirrors in its local store for the signed-in user."""
+    from .routes_contracts import for_user as contracts_for      # routes_contracts imports this module
     uid, role, db = ctx.user['id'], ctx.user['role'], ctx.db
+    contracts_now = contracts_for(db, uid) if role in ('farmer', 'buyer') else []      # first: it may create orders
     lots = db.all('SELECT * FROM lots WHERE user_id = ? ORDER BY created_at DESC', (uid,)) if role == 'farmer' else []
     if role == 'buyer':
         offers = db.all('SELECT * FROM offers WHERE buyer_id = ? ORDER BY created_at DESC', (uid,))
@@ -263,6 +267,7 @@ def sync(ctx):
         'marketLots': [market_lot(r, reps) for r in market],
         'ratedOrders': rated,
         'reputation': reps.get(uid),
+        'contracts': contracts_now,
         'unreadNotifications': unread,
         'unreadChats': unread_total(db, uid),
         'serverTime': now_ms(),
