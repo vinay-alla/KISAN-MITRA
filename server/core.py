@@ -21,6 +21,7 @@ class Ctx:
     user: object = None          # sqlite Row of the authenticated user
     session_id: str = ''
     _json: object = None
+    admin_note: dict = field(default_factory=dict)      # what an admin route wants written in the audit entry
 
     @property
     def db(self):
@@ -79,7 +80,8 @@ ROUTER = Router()
 
 
 def route(method, pattern, auth='user', roles=None):
-    """auth: 'none' | 'user' (valid session) | 'admin' (X-Admin-Key). roles restricts 'user' routes."""
+    """auth: 'none' | 'user' (valid session) | 'admin' (a signed-in admin, or X-Admin-Key). roles restricts
+    'user' routes."""
     def deco(fn):
         ROUTER.add(method, pattern, fn, auth, roles)
         return fn
@@ -90,6 +92,35 @@ def admin_ok(ctx: Ctx) -> bool:
     key = ctx.cfg.admin_key
     given = ctx.headers.get('x-admin-key', '')
     return bool(key) and hmac.compare_digest(key.encode(), given.encode())
+
+
+def sensitive(fn):
+    """Marks an admin read that shows private data, so it is written to the admin audit log like an action."""
+    fn.sensitive = True
+    return fn
+
+
+# SQL for "this user is not suspended"; .format() it with the column holding the user id.
+NOT_SUSPENDED = 'NOT EXISTS (SELECT 1 FROM suspensions x WHERE x.user_id = {} AND x.lifted_at IS NULL)'
+
+
+def suspension(conn, user_id):
+    """The suspension in force on this account, or None."""
+    return conn.execute('SELECT * FROM suspensions WHERE user_id = ? AND lifted_at IS NULL ORDER BY id DESC LIMIT 1', (user_id,)).fetchone()
+
+
+def refuse_suspended_party(conn, user_id):
+    if user_id and suspension(conn, user_id):
+        raise ApiError(409, 'counterparty_suspended', 'That account is suspended, so you cannot do business with it.')
+
+
+def is_admin(conn, user_id) -> bool:
+    return bool(conn.execute('SELECT 1 FROM admins a JOIN users u ON u.id = a.user_id WHERE a.user_id = ? AND u.is_demo = 0', (user_id,)).fetchone())
+
+
+def account(db, row) -> dict:
+    """The signed-in person's own profile (user_public plus what only they need to know)."""
+    return {**user_public(row), 'isAdmin': is_admin(db.conn(), row['id'])}      # always sent: a removed role must not linger
 
 
 def audit(ctx: Ctx, action, entity=None, entity_id=None, user_id=None):
@@ -126,6 +157,8 @@ def reputations(db, user_ids) -> dict:
             continue
         entry = out.setdefault(uid, no_ratings())
         entry.update({k: v for k, v in (('contractsCompleted', done), ('contractsDefaulted', failed)) if v})
+    for row in db.all(f"SELECT user_id FROM kyc_applications WHERE kind = 'buyer' AND status = 'approved' AND user_id IN ({','.join('?' * len(ids))})", ids):
+        out.setdefault(row['user_id'], no_ratings())['kycApproved'] = True
     return out
 
 
@@ -194,8 +227,9 @@ def order_dict(row) -> dict:
 
 
 def grievance_dict(db, row) -> dict:
-    events = db.all('SELECT status, at FROM grievance_events WHERE grievance_id = ? ORDER BY id', (row['id'],))
+    events = db.all('SELECT status, at, note FROM grievance_events WHERE grievance_id = ? ORDER BY id', (row['id'],))
     return {
         'id': row['id'], 'type': row['type'], 'description': row['description'], 'ref': row['ref'], 'status': row['status'],
-        'createdAt': iso(row['created_at']), 'history': [{'status': e['status'], 'at': iso(e['at'])} for e in events],
+        'createdAt': iso(row['created_at']),
+        'history': [{'status': e['status'], 'at': iso(e['at']), **({'note': e['note']} if e['note'] else {})} for e in events],
     }

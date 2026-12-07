@@ -212,7 +212,7 @@ export function renderChat(rawId) {
       openModal(`
         <form class="p-5" id="report-form" novalidate>
           <h3 class="font-extrabold text-lg mb-1">${t('Report or block')}</h3>
-          <p class="text-xs text-muted-foreground mb-3">${t('A report opens a grievance that the Kisan Mitra team can review with this chat.')}</p>
+          <p class="text-xs text-muted-foreground mb-3">${t('A report opens a grievance. A support admin will be able to read this chat to review it.')}</p>
           <label for="report-reason" class="text-xs font-bold text-muted-foreground">${t('What happened?')}</label>
           <textarea id="report-reason" rows="3" maxlength="1000" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1"></textarea>
           <label class="flex items-start gap-2 mt-2 text-sm"><input id="report-block" type="checkbox" class="mt-1" /><span>${t('Also block this person')}</span></label>

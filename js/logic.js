@@ -12,7 +12,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 // A path listed in ROLE_RESTRICTED_PATHS is only visible to the roles named there (sub-paths
 // inherit it); anything not listed is shared by every logged-in role.
-export function canAccess(role, path) {
+export function canAccess(role, path, isAdmin = false) {
+  if (path === '/admin' || path.startsWith('/admin/')) return !!isAdmin;      // the server checks again on every request
   const hit = Object.entries(D.ROLE_RESTRICTED_PATHS).find(([p]) => path === p || path.startsWith(p + '/'));
   return !hit || hit[1].includes(role);
 }

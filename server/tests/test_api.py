@@ -1,8 +1,11 @@
 import json
+import os
 import re
 import time
 import unittest
+from unittest import mock
 
+from server.config import Config
 from server.tests.helpers import ApiTestCase
 from server.seed import reset_demo_data
 from server.util import client_id, new_id
@@ -53,6 +56,15 @@ class Ids(unittest.TestCase):
         self.assertTrue(all(re.fullmatch(r'ORD-[1-9]\d{7}', i) for i in ids))
         self.assertGreaterEqual(len(set(ids)), 4998)
         self.assertEqual(client_id(ids[0], 'ORD'), ids[0])
+
+
+class Settings(unittest.TestCase):
+    def test_the_sign_up_limit_comes_from_the_environment(self):
+        with mock.patch.dict(os.environ, {'KM_REGISTER_LIMIT': '200'}):
+            self.assertEqual(Config().register_limit, 200)
+            self.assertEqual(Config(register_limit=3).register_limit, 3)
+        with mock.patch.dict(os.environ, {'KM_REGISTER_LIMIT': ''}):
+            self.assertEqual(Config().register_limit, 10)
 
 
 class Auth(ApiTestCase):

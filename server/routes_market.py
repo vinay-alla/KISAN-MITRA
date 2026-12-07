@@ -2,7 +2,7 @@
 from datetime import date, timedelta
 
 from . import contracts, earnings
-from .core import audit, lot_dict, no_ratings, notify, offer_dict, order_dict, reputations, route, require_role
+from .core import audit, lot_dict, no_ratings, notify, offer_dict, order_dict, reputations, route, require_role, NOT_SUSPENDED, refuse_suspended_party, suspension
 from .routes_auth import market_lot
 from .seed import catalogue
 from .util import ApiError, bad, client_id, conflict, display_date, forbidden, iso, new_id, not_found, now_ms, number, text
@@ -160,7 +160,8 @@ def _demand_rows(db, where, args):
     since = now_ms() - DEMAND_DAYS * 86400 * 1000
     return db.all(
         "SELECT d.*, u.company, u.full_name FROM demands d JOIN users u ON u.id = d.buyer_id"
-        f" WHERE d.status = 'Open' AND d.created_at >= ? {where} ORDER BY d.created_at DESC LIMIT 100", (since, *args))
+        f" WHERE d.status = 'Open' AND d.created_at >= ? AND {NOT_SUSPENDED.format('d.buyer_id')} {where} ORDER BY d.created_at DESC LIMIT 100",
+        (since, *args))
 
 
 def _demand_dict(row, reps, mine=None, responded=None, responses=0):
@@ -243,7 +244,7 @@ def respond_to_demand(ctx):
     lot_id = text(ctx.body().get('lotId'), 'lotId', min_len=3, max_len=24)
     with ctx.db.transaction() as c:
         d = c.execute("SELECT * FROM demands WHERE id = ? AND status = 'Open' AND created_at >= ?", (ctx.params['did'], now_ms() - DEMAND_DAYS * 86400 * 1000)).fetchone()
-        if not d:
+        if not d or suspension(c, d['buyer_id']):
             raise not_found('Demand')
         lot = _own_lot(ctx, lot_id, c)
         if lot['crop'] != d['crop']:
@@ -279,6 +280,8 @@ def create_offer(ctx):
     with ctx.db.transaction() as c:
         lot = c.execute('SELECT l.*, u.full_name AS owner_name FROM lots l JOIN users u ON u.id = l.user_id WHERE l.id = ?', (farmer_lot_id,)).fetchone() if farmer_lot_id else None
         static = next((l for l in catalogue()['availableLots'] if l['id'] == listing_id), None)
+        if lot and suspension(c, lot['user_id']):
+            raise not_found('Lot')
         if lot:
             if lot['user_id'] == ctx.user['id']:
                 raise forbidden('You cannot bid on your own lot.')
@@ -360,6 +363,7 @@ def accept_option(ctx):
             offer = c.execute("SELECT * FROM offers WHERE id = ? AND lot_id = ? AND status = 'Pending'", (b['offerId'], lot['id'])).fetchone()
             if not offer:
                 raise not_found('Pending offer')
+            refuse_suspended_party(c, offer['buyer_id'])
             buyer_name, rate, qty, buyer_id = offer['buyer_name'], offer['price'], min(offer['quantity'], lot['quantity']), offer['buyer_id']
         else:
             buyer_name = text(b.get('buyer'), 'Buyer', min_len=1, max_len=80)

@@ -9,7 +9,7 @@ import re
 
 from . import messages
 from .ai import IMAGE_RE
-from .core import audit, notify, route
+from .core import audit, notify, route, suspension
 from .events import queue_event
 from .util import ApiError, bad, client_id, conflict, iso, new_id, not_found, now_ms, text
 
@@ -141,7 +141,7 @@ def open_chat(ctx):
             raise ApiError(403, 'demo_locked', 'Demo accounts can only chat with other demo accounts.')
         row = c.execute('SELECT * FROM conversations WHERE farmer_id = ? AND buyer_id = ? AND kind = ? AND ref = ?', (farmer_id, buyer_id, kind, ref)).fetchone()
         if not row:
-            if _blocked(c, farmer_id, buyer_id):
+            if _blocked(c, farmer_id, buyer_id) or suspension(c, farmer_id) or suspension(c, buyer_id):
                 raise ApiError(403, 'chat_blocked', "You can't send messages in this chat.")
             cur = c.execute('INSERT INTO conversations(farmer_id, buyer_id, kind, ref, crop, created_at, last_at) VALUES (?,?,?,?,?,?,?)',
                             (farmer_id, buyer_id, kind, ref, crop, now, now))
@@ -212,7 +212,7 @@ def send_message(ctx):
         other = _other(chat, me)
         if image and c.execute('SELECT COUNT(*) AS n FROM chat_messages WHERE sender_id = ? AND image IS NOT NULL AND created_at > ?', (me, now - 86_400_000)).fetchone()['n'] >= PHOTOS_PER_DAY:
             raise ApiError(429, 'photo_limit', 'You have sent the most photos allowed in one day.')
-        if _blocked(c, me, other):
+        if _blocked(c, me, other) or suspension(c, other):
             raise ApiError(403, 'chat_blocked', "You can't send messages in this chat.")
         masked = False
         if body and not _order_between(c, chat):

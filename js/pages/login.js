@@ -152,6 +152,7 @@ export function renderLogin() {
         const label = ROLE_LABEL[e.details?.role] || e.details?.role;
         return `This number is registered as a ${label}. Choose "${label}" above to log in.`;
       }
+      if (e.code === 'account_suspended') return `${t('This account is suspended.')} ${t('Reason')}: ${e.details?.reason || ''}`;
       return e.message || 'Something went wrong. Please try again.';
     }
     async function viaApi(action) {

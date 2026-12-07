@@ -1,5 +1,6 @@
 // @ts-check
 // The route table. Each page lives in its own module under ./pages/.
+import { renderAdmin } from './pages/admin.js';
 import { renderAlerts } from './pages/alerts.js';
 import { renderAssistant } from './pages/assistant.js';
 import { renderBrowseLots } from './pages/buyer-browse.js';
@@ -69,9 +70,11 @@ export const ROUTES = {
   '/contracts': renderContracts,
   '/earnings': renderEarnings,
   '/crop-health': renderCropHealth,
+  '/admin': () => renderAdmin(),
 };
 
 export function renderDynamic(path) {
+  if (path.startsWith('/admin/')) return renderAdmin(path.slice('/admin/'.length));
   if (path.startsWith('/contracts/')) return renderContract(path.slice('/contracts/'.length));
   if (path.startsWith('/chats/')) return renderChat(path.slice('/chats/'.length));
   if (path.startsWith('/lots/')) return renderLotDetail(path.slice('/lots/'.length));

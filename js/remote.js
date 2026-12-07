@@ -289,7 +289,8 @@ export async function initRemote() {
   if (started) return;
   started = true;
   attachStore();
-  api.onUnauthorized(() => endSession(true));
+  // several requests can fail at once: sign out (and say why) only while there is still a session to end
+  api.onUnauthorized((err) => { if (api.token) endSession(err.code === 'account_suspended' ? 'suspended' : true); });
   await api.detect();
   if (isRemote()) {
     connectLive();
@@ -332,8 +333,18 @@ export async function remoteRegister(fields) {
   return user;
 }
 
-// Sign-out (or session expiry). Best-effort revoke on the server, then wipe local copies of server data.
-export async function endSession(expired = false) {
+let ending = null;
+
+// Sign-out, session expiry or suspension. Best-effort revoke on the server, then wipe local copies of server data.
+// Only one at a time: the clean-up itself calls the server, which may refuse it and ask to sign out again.
+/** @param {boolean | 'suspended'} [expired] */
+export function endSession(expired = false) {
+  ending ||= signOut(expired).finally(() => { ending = null; });
+  return ending;
+}
+
+/** @param {boolean | 'suspended'} expired */
+async function signOut(expired) {
   const hadToken = !!api.token;
   disconnectLive();
   // This phone must stop receiving the signed-out account's alerts. Never let that hold up signing out.
@@ -343,7 +354,7 @@ export async function endSession(expired = false) {
   emit('km:signed-out');
   if (hadToken) store.clearUserData(); else store.logout();
   if (expired) {
-    toast('Your session expired. Please sign in again.', { tone: 'error' });
+    toast(expired === 'suspended' ? 'This account has been suspended. Sign in to see the reason.' : 'Your session expired. Please sign in again.', { tone: 'error' });
     location.hash = '#/login';
   }
 }

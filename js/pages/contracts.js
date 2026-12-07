@@ -24,6 +24,7 @@ const HISTORY = {
   offered: 'Offer made', countered: 'New terms proposed', accepted: 'Accepted', declined: 'Declined', withdrawn: 'Withdrawn',
   expired: 'Expired', opened: 'Delivery window opened and order created', delivered: 'Marked delivered', priced: 'Price fixed',
   completed: 'Paid and completed', cancelled: 'Cancelled', defaulted: 'Recorded as a default', claimed: 'Default claimed', disputed: 'Claim disputed',
+  claim_rejected: 'Claim not accepted by support',
 };
 
 export const day = (iso) => {
@@ -57,7 +58,7 @@ export function rulesText(c) {
     tf('Either side may cancel free of cost up to and including {date}.', { date: day(c.freeCancelUntil) }),
     t('Cancelling after that date, failing to deliver in the window, or failing to pay is a default.'),
     t('A default is shown on that person’s profile to everyone who deals with them later.'),
-    t('If one side says the other defaulted, the other has 7 days to dispute it. A disputed claim goes to a grievance and is not decided automatically.'),
+    t('If one side says the other defaulted, the other has 7 days to dispute it. A disputed claim goes to support, who decide it; nothing happens automatically.'),
     t('Kisan Mitra does not hold money, collect penalties or guarantee delivery or payment.'),
   ];
 }

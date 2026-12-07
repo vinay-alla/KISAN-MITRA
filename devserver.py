@@ -9,7 +9,8 @@ Everything is standard library — no pip install. Configuration is by environme
     KM_DB_PATH           SQLite file (default data/kisanmitra.db)
     KM_SECRET            token-signing secret (default: generated once and kept in the database)
     KM_DEMO_MODE         1 (default) seeds the demo accounts; set 0 for a real deployment
-    KM_ADMIN_KEY         enables the /api/admin/* endpoints (sent as the X-Admin-Key header)
+    KM_ADMIN_KEY         lets scripts call /api/admin/* (X-Admin-Key header); people use scripts/make_admin.py
+    KM_REGISTER_LIMIT    sign-ups per hour from one address (default 10)
     KM_CORS_ORIGIN       allow a browser app hosted elsewhere (e.g. https://user.github.io)
     DATA_GOV_IN_API_KEY  enables live mandi prices at /api/mandi
 See docs/API.md for the endpoint reference.

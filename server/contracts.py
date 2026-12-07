@@ -12,7 +12,7 @@ from datetime import date, datetime, time, timedelta
 
 from . import messages, places
 from .alerts import IST, today_ist
-from .core import notify
+from .core import NOT_SUSPENDED, notify
 from .events import discard_events, queue_event, take_events
 from .util import ApiError, bad, conflict, display_date, new_id, now_ms, number, text
 
@@ -241,7 +241,9 @@ def sweep(db, today=None, now=None):
     stamp = today.isoformat()
     due = db.all("SELECT id FROM contracts WHERE (status IN ('offered','countered') AND (expires_at <= ? OR window_start <= ?))"
                  " OR (status = 'accepted' AND window_start <= ?)"
-                 " OR (status = 'active' AND claim_at IS NOT NULL AND claim_grievance IS NULL AND claim_at <= ?)"
+                 " OR (status = 'active' AND claim_at IS NOT NULL AND claim_grievance IS NULL AND claim_at <= ?"
+                 # someone locked out cannot answer, so their silence is not agreement
+                 f" AND {NOT_SUSPENDED.format('CASE WHEN claim_by = farmer_id THEN buyer_id ELSE farmer_id END')})"
                  " OR (status = 'active' AND provisional = 1 AND delivered_on IS NOT NULL)",
                  (now, stamp, stamp, now - DISPUTE_DAYS * 86_400_000))
     moved = 0

@@ -33,10 +33,13 @@ function isActive(path, navPath) {
   return path === p || path.startsWith(p + '/');
 }
 
-function navFor(role) {
-  if (role === 'buyer') return { bottom: BUYER_BOTTOM_NAV, more: BUYER_MORE_NAV };
-  if (role === 'fpo_operator') return { bottom: FPO_OPERATOR_BOTTOM_NAV, more: FPO_OPERATOR_MORE_NAV };
-  return { bottom: FARMER_BOTTOM_NAV, more: FARMER_MORE_NAV };
+const ADMIN_LINK = { path: '#/admin', label: 'Admin', icon: 'shield' };
+
+function navFor(user) {
+  const nav = user?.role === 'buyer' ? { bottom: BUYER_BOTTOM_NAV, more: BUYER_MORE_NAV }
+    : user?.role === 'fpo_operator' ? { bottom: FPO_OPERATOR_BOTTOM_NAV, more: FPO_OPERATOR_MORE_NAV }
+      : { bottom: FARMER_BOTTOM_NAV, more: FARMER_MORE_NAV };
+  return user?.isAdmin ? { bottom: nav.bottom, more: [...nav.more, ADMIN_LINK] } : nav;
 }
 
 const ROLE_BADGE = { buyer: 'BUYER', fpo_operator: 'FPO OPERATOR' };
@@ -53,7 +56,7 @@ function chatLinkHtml(user) {
 
 function renderHeader(path) {
   const user = store.get().user;
-  const { bottom, more } = navFor(user?.role);
+  const { bottom, more } = navFor(user);
   const moreActive = more.some((n) => isActive(path, n.path));
   headerEl.innerHTML = `
     <div class="max-w-5xl mx-auto flex items-center justify-between gap-3 px-4 md:px-6 py-3">
@@ -151,7 +154,7 @@ function renderHeader(path) {
 function renderOverlay(path) {
   if (!menuOpen) { overlayEl.classList.add('hidden'); overlayEl.innerHTML = ''; return; }
   const user = store.get().user;
-  const { bottom, more } = navFor(user?.role);
+  const { bottom, more } = navFor(user);
   overlayEl.classList.remove('hidden');
   const items = bottom.concat(more);
   overlayEl.innerHTML = `
@@ -175,7 +178,7 @@ function renderOverlay(path) {
 
 function renderBottomNav(path) {
   const user = store.get().user;
-  const { bottom } = navFor(user?.role);
+  const { bottom } = navFor(user);
   bottomNavEl.innerHTML = `
     <div class="grid grid-cols-5" role="list">
       ${bottom.map((n) => {
@@ -268,7 +271,7 @@ function render() {
   // Already logged in -> skip the login page.
   if (user && path === '/login') { location.hash = '#/'; return; }
   // Role-scoped routes (see ROLE_RESTRICTED_PATHS); unlisted paths are shared by every role.
-  if (user && !canAccess(user.role, path)) { location.hash = '#/'; return; }
+  if (user && !canAccess(user.role, path, user.isAdmin)) { location.hash = '#/'; return; }
 
   menuOpen = false;
   moreOpen = false;

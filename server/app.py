@@ -10,9 +10,9 @@ import urllib.parse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import alerts, contracts, webpush, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_earnings, routes_forecast, routes_mandi, routes_market  # noqa: F401  (importing registers the routes)
+from . import admin, alerts, contracts, webpush, routes_admin, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_earnings, routes_forecast, routes_mandi, routes_market  # noqa: F401  (importing registers the routes)
 from .config import ROOT, Config
-from .core import ROUTER, Ctx, admin_ok
+from .core import ROUTER, Ctx, admin_ok, is_admin, suspension
 from .db import Database
 from .events import EventHub, discard_events, take_events
 from .security import RateLimiter, TokenSigner, hash_password
@@ -40,6 +40,7 @@ class App:
         self.signer = TokenSigner(secret)
         self.limiter = RateLimiter()
         self.hub = EventHub()
+        self.activity = admin.ActivityLog(self.db)
         self.dummy_hash = hash_password('not-a-real-password')
         seed_catalogue(self.db)
         if self.cfg.demo_mode:
@@ -76,12 +77,36 @@ class App:
         if not payload:
             raise ApiError(401, 'invalid_token', 'Your session has expired. Please sign in again.')
         sess = self.db.one('SELECT * FROM sessions WHERE id = ?', (payload.get('jti'),))
-        if not sess or sess['revoked'] or sess['expires_at'] < now_ms() or sess['user_id'] != payload.get('sub'):
+        if not sess or sess['expires_at'] < now_ms() or sess['user_id'] != payload.get('sub'):
             raise ApiError(401, 'invalid_token', 'Your session has expired. Please sign in again.')
         user = self.db.one('SELECT * FROM users WHERE id = ?', (sess['user_id'],))
         if not user:
             raise ApiError(401, 'invalid_token', 'Account no longer exists.')
+        banned = suspension(self.db.conn(), user['id'])      # before "revoked", so they are told why
+        if banned:
+            raise admin.suspended_error(banned)
+        if sess['revoked']:
+            raise ApiError(401, 'invalid_token', 'Your session has expired. Please sign in again.')
         ctx.user, ctx.session_id = user, sess['id']
+        self.activity.seen(user['id'])
+
+    def require_admin(self, ctx: Ctx):
+        """A valid X-Admin-Key (scripts, price feeds), or a signed-in account that has the admin role."""
+        if ctx.headers.get('x-admin-key'):
+            bucket = f'adminkey|{ctx.ip}'
+            wait = self.limiter.blocked_for(bucket, 10, 600)
+            if wait:
+                raise ApiError(429, 'rate_limited', 'Too many wrong admin keys. Try again later.', headers={'Retry-After': str(wait)})
+            if admin_ok(ctx):
+                return
+            self.limiter.hit(bucket, 600)
+        self.authenticate(ctx)
+        if not is_admin(self.db.conn(), ctx.user['id']):
+            bucket = f"admindenied|{ctx.user['id']}"
+            if not self.limiter.blocked_for(bucket, 20, 3600):      # a script hammering it must not fill the log
+                self.limiter.hit(bucket, 3600)
+                admin.finish_entry(self.db, admin.start_entry(ctx, 'refused'), ctx, 'denied')
+            raise ApiError(403, 'forbidden', 'Only an admin can do this.')
 
     # -- dispatch ---------------------------------------------------------
     def handle(self, ctx: Ctx):
@@ -93,18 +118,25 @@ class App:
             raise ApiError(404, 'not_found', 'No such endpoint.')
         fn, auth, roles = found
         ctx.params = params
+        entry = None
         if auth == 'admin':
-            if not admin_ok(ctx):
-                raise ApiError(401, 'unauthenticated', 'Admin key required.')
+            self.require_admin(ctx)
+            # Written before the action runs, so nothing an admin does can happen without a trace.
+            if ctx.method != 'GET' or getattr(fn, 'sensitive', False):
+                entry = admin.start_entry(ctx, fn.__name__)
         elif auth == 'user':
             self.authenticate(ctx)
             if roles and ctx.user['role'] not in roles:
                 raise ApiError(403, 'forbidden', f"This action is only available to: {', '.join(roles)}.")
         try:
             result = fn(ctx)
-        except BaseException:
+        except BaseException as e:
             discard_events()          # nothing committed, so nothing to announce
+            if entry:
+                admin.finish_entry(self.db, entry, ctx, e.code if isinstance(e, ApiError) else 'error')
             raise
+        if entry:
+            admin.finish_entry(self.db, entry, ctx, 'ok')
         self._publish(ctx)
         status = 200
         if isinstance(result, tuple) and len(result) == 2 and isinstance(result[0], int):
@@ -234,7 +266,7 @@ def make_handler(app: App):
                 raise ApiError(401, 'invalid_ticket', 'Stream ticket is missing or expired.')
             sess = app.db.one('SELECT * FROM sessions WHERE id = ?', (payload.get('sid'),))
             user = app.db.one('SELECT id, role FROM users WHERE id = ?', (payload.get('sub'),))
-            if not sess or sess['revoked'] or sess['expires_at'] < now_ms() or not user:
+            if not sess or sess['revoked'] or sess['expires_at'] < now_ms() or not user or suspension(app.db.conn(), user['id']):
                 raise ApiError(401, 'invalid_ticket', 'Session is no longer valid.')
             app.db.release()   # a stream lives for hours; it must not pin a connection
             q = app.hub.subscribe(user['id'], user['role'])
@@ -261,6 +293,8 @@ def make_handler(app: App):
                         self.wfile.write(b': ping\n\n')   # keeps proxies from idling the connection out
                         self.wfile.flush()
                         continue
+                    if event_type == 'close':            # the account was suspended
+                        return
                     self._emit(event_type, data)
                     # Re-check the session now and then so a logged-out tab stops receiving data.
                     if event_type in ('notification',) or time.time() % 60 < 1:

@@ -20,8 +20,10 @@ python -m unittest discover -s server/tests -t .     # API tests
 - **Money / quantity:** rupees and quintals as JSON numbers. `amount` is **always computed server-side**
   (price × quantity); a client-sent amount is ignored.
 - **Limits:** 2 MB request bodies (`413`), JSON content type required (`415`), 5 failed logins per
-  phone+IP per 5 min (`429` + `Retry-After`), 10 sign-ups/hour/IP.
+  phone+IP per 5 min (`429` + `Retry-After`), 10 sign-ups/hour/IP (`KM_REGISTER_LIMIT`).
 - **Roles:** `farmer`, `buyer`, `fpo_operator`. A route restricted to other roles returns `403 forbidden`.
+  **Admin** is an extra permission on one of these accounts, not a sign-up choice (see [Admin](#admin)).
+- **Suspended accounts** get `403 account_suspended` (with `details.reason`) at sign-in and on every request.
 
 ## Endpoints
 
@@ -40,7 +42,7 @@ python -m unittest discover -s server/tests -t .     # API tests
 | POST | `/auth/register` | `{role, fullName, phone, password, location?, company?, fpo?, language?, weather?}` → `201 {token, user}` |
 | POST | `/auth/login` | `{phone, password, role?}` → `{token, user}`. `401 invalid_credentials` (identical for unknown number and wrong password), `403 role_mismatch` only after the password is correct |
 | POST | `/auth/logout`, `/auth/logout-all` | revoke this / every session |
-| GET | `/auth/me` | current user |
+| GET | `/auth/me` | current user; `isAdmin` says whether the admin role is held |
 | PATCH | `/me` | `fullName, location, company (buyer), fpo, language, weather, designation` |
 | POST | `/me/password` | `{currentPassword, newPassword}`; revokes the other sessions |
 | DELETE | `/me` | `{password}` — deletes the account and everything it owns |
@@ -70,6 +72,7 @@ python -m unittest discover -s server/tests -t .     # API tests
 |---|---|---|
 | GET/POST | `/grievances` | `{type, description (10–1000 chars), ref?, id?}` |
 | POST | `/grievances/{id}/advance` | **demo mode only** — stands in for a support agent |
+| GET / PUT | `/kyc` | buyer: `{pan, gstin, fssai?}` · FPO operator: `{registration}` → `{application}` with `status` `pending`, `approved` or `rejected` and the admin's `note`. Format checks only (the GSTIN must contain the PAN). Not for demo accounts |
 | GET | `/pools` | rounds with live totals, tier status and the caller's share |
 | PUT/DELETE | `/pools/{id}/contribution` | farmer commits `{qty}`; limited to the quintals they have unsold of that crop and to the pool's remaining room |
 | GET | `/trips` | shared trips with seats left |
@@ -146,7 +149,7 @@ A buyer agrees today to buy a harvest to be delivered later. Only the two partie
 - When the window opens an accepted contract becomes an ordinary lot and order. That order cannot be undone with the 24-hour "cancel acceptance".
 - **Formula price** = the mandi's modal price on the delivery day × (100 + pct) / 100, rounded to the rupee. "Delivery day" is the day the order is marked *Delivered*. The order shows a provisional price until then. If that day's price has not arrived 2 days later, the latest price of the 3 days before delivery is used; if there is none, the price stays provisional. An amount is never rewritten after payment is confirmed.
 - **Free cancellation** up to and including 7 days before the window starts. Later cancellation is a default.
-- A **default can be claimed** by either side if the goods are not delivered when the window has closed, and by the farmer if payment is not confirmed 7 days after delivery. Unless disputed within 7 days it is recorded; a disputed claim stays open as a grievance for a person to decide.
+- A **default can be claimed** by either side if the goods are not delivered when the window has closed, and by the farmer if payment is not confirmed 7 days after delivery. Unless disputed within 7 days it is recorded; a disputed claim stays open as a grievance until an admin decides it.
 - A default shows on the profile (`reputation.contractsDefaulted`; completed ones as `contractsCompleted`). No money is held and no penalty is collected. An account with an accepted contract cannot be deleted (`409 open_contracts`).
 - **Live updates:** `contracts` events carrying `{id}`, plus notifications in the reader's language. Time-based steps run when someone looks, and every `KM_CONTRACT_SWEEP_MINUTES`.
 - Phone numbers typed into notes and reasons are masked. The printable agreement is a record of the terms, not legal advice.
@@ -184,8 +187,47 @@ Prices arrive from the data.gov.in poller (every `KM_PRICE_CHECK_MINUTES`, when 
 
 **Web Push** needs `pip install -r requirements-push.txt` and three settings made with `python scripts/make_vapid_keys.py`. Messages are encrypted for the browser (RFC 8291) and signed with VAPID (RFC 8292). Tested against a stand-in push service that decrypts and verifies them; **not yet tried with a real browser vendor's push service**. On iPhones it works only after the app is added to the home screen.
 
-### Admin (`X-Admin-Key`, enabled by `KM_ADMIN_KEY`)
-`GET /admin/stats` · `GET /admin/users` · `GET /admin/grievances` · `POST /admin/grievances/{id}/advance`
+### Admin
+
+Every `/admin/…` route accepts either a signed-in account with the **admin role**, or the header `X-Admin-Key`
+matching `KM_ADMIN_KEY` (for scripts; ten wrong keys in ten minutes block the address). Signed out: `401`.
+Signed in without the role: `403 forbidden`. A test calls every admin route as each kind of non-admin.
+
+The role is given only on the server itself, never through the API, and never to a demo account:
+
+```bash
+python scripts/make_admin.py <phone>             # the account must exist already
+python scripts/make_admin.py <phone> --revoke
+```
+
+| | | |
+|---|---|---|
+| GET | `/admin/metrics` | `{metrics: {users, activeUsers, lots, bids, orders, firstBid, alertTriggers}, grievances, queues}` |
+| GET | `/admin/kyc?status=pending` | applications with the applicant's name, phone and numbers |
+| POST | `/admin/kyc/{userId}/decision` | `{decision: "approve" \| "reject", note (required to reject), version}`; `409 stale_application` if the details changed since they were read |
+| GET | `/admin/grievances?status=all\|open\|resolved` | queue (escalated first, then oldest) with assignee, times and `overdue`, plus a response-time summary and the list of admins |
+| POST | `/admin/grievances/{id}/assign` | `{adminId?}` (default: yourself); a new grievance moves to *Under Review* |
+| POST | `/admin/grievances/{id}/escalate` | `{note}`, seen by admins only; the person is told it was escalated. Once only |
+| POST | `/admin/grievances/{id}/resolve` | `{note}`: the answer the person sees. `409 decision_required` for a chat report or a disputed contract claim |
+| POST | `/admin/grievances/{id}/advance` | one step along, for scripts |
+| GET | `/admin/contract-claims` | disputed default claims, and claims against a suspended account |
+| POST | `/admin/contract-claims/{contractId}/decide` | `{decision: "uphold" \| "reject", note}` |
+| GET | `/admin/chat-reports?status=open\|reviewed` | reported chats |
+| GET | `/admin/chat-reports/{id}` | that chat's last 200 messages, phone numbers masked. There is no route to a chat nobody reported |
+| POST | `/admin/chat-reports/{id}/review` | `{action: "dismiss" \| "warn" \| "suspend", note}`; closes the grievance with the note |
+| GET | `/admin/users?q=` | accounts (200 at most) with suspension, KYC and admin status |
+| POST | `/admin/users/{id}/suspend` | `{reason}` → `{openOrders, openContracts}`. Not yourself, another admin or a demo account |
+| POST | `/admin/users/{id}/unsuspend` | lift it (the person signs in again) |
+| GET | `/admin/audit?limit=&before=` | the audit log, newest first |
+| GET | `/admin/stats`, `/admin/feedback` | simple counts / pilot feedback |
+| POST | `/admin/mandi-prices` | price feed (see [Price alerts](#price-alerts)) |
+
+- **Audit log (`admin_audit`):** every request that changes something, successful or not, is written *before* it runs and marked with the outcome afterwards; so are reads of private data (`/admin/users`, `/admin/kyc`, a reported chat) and refused attempts by signed-in non-admins (up to 20 an hour per account). Granting and removing the role is logged too. No route edits or deletes entries; anyone with access to the database file still can.
+- **Own cases:** an admin cannot decide their own KYC, grievance, chat or contract (`409 own_case`).
+- **Suspension:** signs the account out everywhere and closes its live connection; hides its lots and demands; stops new bids, accepted bids, contract steps and chat messages with it; stops its price alerts. Orders and contracts already running are left as they are (the response counts them). A default claim against a suspended account does not take effect by itself, and the days to answer start again when the suspension is lifted.
+- **KYC:** approval shows as `reputation.kycApproved` on a buyer, and for an FPO operator unlocks the member totals. Changing the name it was approved for sends it back to the queue. Nothing is checked against a government registry.
+- **Grievance times:** a *response* is the first status change made by someone other than the person who raised it. Open and unanswered for more than 48 hours is *overdue*.
+- **Metrics:** counted from this database, demo accounts left out. *Active* means made a signed-in request that day (India time), recorded from the day this version first ran. *Time to first bid* is over lots that got a bid; lots without one are counted beside it, and lots created by forward contracts are left out.
 
 ## Price forecasts
 
@@ -213,13 +255,14 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 | `KM_SECRET` | generated, stored in the DB | token-signing secret |
 | `KM_TOKEN_TTL` | `604800` | session lifetime, seconds |
 | `KM_DEMO_MODE` | `1` | seeds demo accounts (password `demo123`) and enables grievance advancing. **Set `0` for any real deployment** |
-| `KM_ADMIN_KEY` | unset | enables `/admin/*` |
+| `KM_ADMIN_KEY` | unset | lets scripts call `/admin/*` with `X-Admin-Key` (people use the admin role instead) |
 | `KM_CORS_ORIGIN` | unset | allow a browser app on another origin (e.g. GitHub Pages); set the front end's backend with `localStorage['kisanmitra:apiBase']` |
 | `ANTHROPIC_API_KEY` | unset | assistant and grading |
 | `KM_AI_MODEL` | `claude-haiku-5-5` | model name |
 | `KM_AI_PER_HOUR` / `KM_AI_MAX_STEPS` / `KM_AI_DEADLINE` | `30` / `5` / `60` | per-user quota, model calls per question, seconds |
 | `KM_DEMO_RESET_HOURS` | `24` | demo data reset interval (0 = never) |
 | `KM_TRUST_PROXY` | `0` | trust `X-Forwarded-For` (only behind a proxy) |
+| `KM_REGISTER_LIMIT` | `10` | sign-ups per hour from one address (raise it where many people share one connection) |
 | `DATA_GOV_IN_API_KEY` | unset | live mandi prices (also used by `ml/fetch_data.py`) |
 | `KM_PRICE_CHECK_MINUTES` | `180` | how often alerts are checked in the background (0 = never) |
 | `KM_VAPID_PUBLIC_KEY` / `KM_VAPID_PRIVATE_KEY` / `KM_VAPID_SUBJECT` | unset | Web Push; the private key is a secret |
@@ -236,6 +279,8 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 - All SQL is parameterised. Only `index.html`, `manifest.json`, `sw.js`, `css/`, `js/`, `assets/`, `docs/` are
   web-visible — never `server/`, `data/`, tests or dotfiles (tested, including `..` and `%2e%2e`).
 - Responses carry `nosniff`, `X-Frame-Options: DENY` and a strict referrer policy; API responses are `no-store`.
+- Admin routes are declared as such and checked centrally; the role cannot be granted over HTTP. There is no second factor for admins.
+- PAN, GSTIN and registration numbers are stored unencrypted and shown in full to admins and their owner only.
 - Not included (deliberately out of prototype scope): TLS (put it behind a reverse proxy), email/SMS OTP,
   a CSP (the app loads Tailwind from a CDN), password-reset, and real payment rails.
 

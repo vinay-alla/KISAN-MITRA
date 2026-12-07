@@ -4,7 +4,9 @@ import secrets
 from datetime import date
 
 from . import forecasts
-from .core import refuse_for_demo, reputations, audit, lot_dict, offer_dict, order_dict, grievance_dict, route, user_public, require_role
+from .admin import suspended_error
+from .core import (NOT_SUSPENDED, account, audit, grievance_dict, lot_dict, offer_dict, order_dict, refuse_for_demo, reputations, require_role,
+                   route, suspension, user_public)
 from .db import loads
 from .routes_chat import unread_total
 from .security import hash_password, verify_password
@@ -113,11 +115,14 @@ def login(ctx):
     if b.get('role') in ROLES and b['role'] != row['role']:
         raise ApiError(403, 'role_mismatch', f"This number is registered as a {row['role']}.", {'role': row['role']})
     ctx.app.limiter.clear(bucket)
+    banned = suspension(ctx.db.conn(), row['id'])      # only after the password matched
+    if banned:
+        raise suspended_error(banned)
     ctx.db.write('UPDATE users SET last_login_at = ? WHERE id = ?', (now_ms(), row['id']))
     ctx.user = row
     audit(ctx, 'login', 'user', str(row['id']))
     token, exp = _issue_token(ctx, row['id'])
-    return {'token': token, 'expiresAt': iso(exp), 'user': user_public(row)}
+    return {'token': token, 'expiresAt': iso(exp), 'user': account(ctx.db, row)}
 
 
 @route('POST', '/api/auth/logout')
@@ -135,7 +140,7 @@ def logout_all(ctx):
 
 @route('GET', '/api/auth/me')
 def me(ctx):
-    return {'user': user_public(ctx.user)}
+    return {'user': account(ctx.db, ctx.user)}
 
 
 @route('PATCH', '/api/me')
@@ -171,8 +176,22 @@ def update_profile(ctx):
         else:
             sets.append('profile_json = ?'); args.append(json.dumps(profile))
     if sets:
-        ctx.db.write(f'UPDATE users SET {", ".join(sets)} WHERE id = ?', (*args, ctx.user['id']))
-    return {'user': user_public(_user_by_id(ctx, ctx.user['id']))}
+        with ctx.db.transaction() as c:
+            c.execute(f'UPDATE users SET {", ".join(sets)} WHERE id = ?', (*args, ctx.user['id']))
+            _recheck_if_renamed(c, ctx.user)
+    return {'user': account(ctx.db, _user_by_id(ctx, ctx.user['id']))}
+
+
+def _recheck_if_renamed(conn, before):
+    """An approval is for the name it was given to: renaming sends it back to the queue."""
+    after = conn.execute('SELECT * FROM users WHERE id = ?', (before['id'],)).fetchone()
+    watched = ('full_name', 'company') if before['role'] == 'buyer' else ('fpo',) if before['role'] == 'fpo_operator' else ()
+    if all(after[k] == before[k] for k in watched):
+        return
+    conn.execute("UPDATE kyc_applications SET status = 'pending', note = '', version = version + 1, submitted_at = ?, reviewed_at = NULL,"
+                 ' reviewed_by = NULL, fpo = CASE WHEN kind = \'fpo\' THEN ? ELSE fpo END WHERE user_id = ?',
+                 (now_ms(), after['fpo'], before['id']))
+    conn.execute('DELETE FROM fpo_verifications WHERE user_id = ?', (before['id'],))
 
 
 @route('POST', '/api/me/password')
@@ -209,7 +228,8 @@ def _marketplace_rows(ctx):
     skip = {l['farmerLotId'] for l in catalogue()['availableLots'] if l.get('farmerLotId')}
     rows = ctx.db.all(
         "SELECT l.*, u.full_name AS owner_name, u.fpo AS owner_fpo FROM lots l JOIN users u ON u.id = l.user_id"
-        " WHERE l.status NOT IN ('Sold','Payment Received','Offer Accepted') AND l.user_id != ? ORDER BY l.created_at DESC LIMIT 200",
+        " WHERE l.status NOT IN ('Sold','Payment Received','Offer Accepted') AND l.user_id != ?"
+        f" AND {NOT_SUSPENDED.format('l.user_id')} ORDER BY l.created_at DESC LIMIT 200",
         (ctx.user['id'],))
     return [r for r in rows if r['id'] not in skip]
 
@@ -251,7 +271,7 @@ def sync(ctx):
     reps = reputations(db, [o['buyer_id'] for o in offers] + [r['user_id'] for r in market] + [uid])
     rated = [r['order_id'] for r in db.all('SELECT order_id FROM ratings WHERE rater_id = ?', (uid,))]
     return {
-        'user': user_public(ctx.user),
+        'user': account(db, ctx.user),
         'lots': [lot_dict(l) for l in lots],
         'lotStatus': {l['id']: l['status'] for l in lots},
         'acceptedOption': {l['id']: l['accepted_option'] for l in accepted},

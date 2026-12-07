@@ -9,7 +9,7 @@ import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
 from . import forecasts, messages, places, webpush
-from .core import notify
+from .core import NOT_SUSPENDED, notify
 from .events import discard_events, take_events
 from .util import now_ms
 
@@ -150,7 +150,7 @@ def evaluate(app, *, alert_id=None, today=None):
     pushes = []
     with app.db.transaction() as c:
         where, args = ("status = 'active' AND id = ?", (alert_id,)) if alert_id else ("status = 'active'", ())
-        alerts = c.execute(f'SELECT * FROM price_alerts WHERE {where}', args).fetchall()
+        alerts = c.execute(f"SELECT * FROM price_alerts WHERE {where} AND {NOT_SUSPENDED.format('price_alerts.user_id')}", args).fetchall()
         prices = {}
         for alert in alerts:
             if alert['crop'] not in prices:

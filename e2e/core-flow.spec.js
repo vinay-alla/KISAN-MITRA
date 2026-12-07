@@ -1,5 +1,6 @@
 // The core marketplace flow with two real users in two browser windows, against the real server.
 import { test, expect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 
 const APP = 'http://127.0.0.1:8810/';
 const STATIC = 'http://127.0.0.1:8811/';
@@ -225,6 +226,75 @@ test('a buyer offers a forward contract, the farmer counters, the buyer accepts 
 
   expect(errors).toEqual([]);
   await farmerContext.close();
+  await buyerContext.close();
+});
+
+test('an admin checks a buyer, answers a grievance and suspends the account, which is signed out at once', async ({ browser }) => {
+  const adminContext = await browser.newContext();
+  const buyerContext = await browser.newContext();
+  const admin = await adminContext.newPage();
+  const buyer = await buyerContext.newPage();
+  const errors = [];
+  for (const p of [admin, buyer]) p.on('pageerror', (e) => errors.push(e.message));
+
+  const buyerPhone = phone('7');
+  await signUp(buyer, 'buyer', 'Kiran Buyer', buyerPhone, { company: 'Check Me Foods' });
+  await buyer.goto(`${APP}#/admin`);
+  await expect(buyer).toHaveURL(`${APP}#/`);                       // not an admin: sent home
+  await buyer.goto(`${APP}#/profile`);
+  await buyer.locator('#kyc-pan').fill('ABCDE1234F');             // made-up numbers in the right shape
+  await buyer.locator('#kyc-gstin').fill('27ABCDE1234F1Z5');
+  await buyer.locator('#kyc-form button[type="submit"]').click();
+  await expect(buyer.locator('#kyc-slot')).toContainText('Waiting for review');
+  await buyer.goto(`${APP}#/grievances`);
+  await buyer.locator('#gr-new').click();
+  await buyer.locator('#gr-type').selectOption('Other');
+  await buyer.locator('#gr-desc').fill('I cannot find the weighing slip for my order.');
+  const raised = buyer.waitForResponse((r) => r.url().endsWith('/api/grievances') && r.request().method() === 'POST');
+  await buyer.locator('#gr-form button[type="submit"]').click();
+  await raised;
+
+  const adminPhone = phone('6');
+  await signUp(admin, 'farmer', 'Asha Admin', adminPhone);
+  execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['scripts/make_admin.py', adminPhone],
+    { env: { ...process.env, KM_DB_PATH: process.env.KM_E2E_DB } });
+  await admin.reload();                                           // the next sync brings the new role
+  await expect(async () => {
+    await admin.goto(`${APP}#/admin`);
+    await expect(admin.locator('#admin-body')).toContainText('Waiting for you', { timeout: 2000 });
+  }).toPass();
+
+  await admin.goto(`${APP}#/admin/kyc`);
+  const application = admin.locator('#admin-body .card', { hasText: 'Check Me Foods' });
+  await application.getByRole('button', { name: 'Approve' }).click();
+  await admin.locator('#note-form button[type="submit"]').click();
+  await expect(application).toHaveCount(0);
+  await expect(buyer.locator('#toast-root')).toContainText('approved', { timeout: 8000 });   // told live
+
+  await admin.goto(`${APP}#/admin/grievances`);
+  const grievance = admin.locator('#admin-body .card', { hasText: 'weighing slip' });
+  await grievance.getByRole('button', { name: 'Resolve' }).click();
+  await admin.locator('#note-text').fill('The slip is attached to your order page.');
+  await admin.locator('#note-form button[type="submit"]').click();
+  await expect(grievance).toHaveCount(0);
+  await expect(buyer.locator('#gr-list')).toContainText('The slip is attached', { timeout: 8000 });
+
+  await admin.goto(`${APP}#/admin/users`);
+  await admin.locator('#user-q').fill(buyerPhone);
+  await admin.locator('#user-search button[type="submit"]').click();
+  await expect(admin.locator('[data-suspend]')).toHaveCount(1);
+  await admin.locator('[data-suspend]').click();
+  await admin.locator('#note-text').fill('Testing the suspension screen.');
+  await admin.locator('#note-form button[type="submit"]').click();
+  await expect(admin.locator('#admin-body')).toContainText('Testing the suspension screen.');
+  await expect(buyer).toHaveURL(/#\/login$/, { timeout: 15_000 });
+
+  await admin.goto(`${APP}#/admin/log`);
+  for (const action of ['suspend_user', 'resolve_grievance', 'decide_kyc', 'grant_admin']) {
+    await expect(admin.locator('#admin-body')).toContainText(action);
+  }
+  expect(errors).toEqual([]);
+  await adminContext.close();
   await buyerContext.close();
 });
 

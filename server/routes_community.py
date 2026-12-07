@@ -393,7 +393,7 @@ def mandi_proxy(ctx):
     return ('raw', body)
 
 
-# ------------------------------------------------------------------ admin (X-Admin-Key)
+# ------------------------------------------------------------------ admin (the rest is in routes_admin.py)
 
 @route('GET', '/api/admin/stats', auth='admin')
 def admin_stats(ctx):
@@ -408,27 +408,9 @@ def admin_stats(ctx):
     }
 
 
-@route('GET', '/api/admin/grievances', auth='admin')
-def admin_grievances(ctx):
-    rows = ctx.db.all('SELECT g.*, u.full_name AS who FROM grievances g JOIN users u ON u.id = g.user_id ORDER BY g.created_at DESC LIMIT 200')
-    return {'grievances': [{**grievance_dict(ctx.db, r), 'user': r['who']} for r in rows]}
-
-
-@route('POST', '/api/admin/grievances/<gid>/advance', auth='admin')
-def admin_advance(ctx):
-    return {'grievance': _advance(ctx, ctx.params['gid'], None)}
-
-
 @route('GET', '/api/admin/feedback', auth='admin')
 def admin_feedback(ctx):
     rows = ctx.db.all('SELECT * FROM feedback ORDER BY id DESC LIMIT 500')
     return {'feedback': [{'id': r['id'], 'role': r['role'], 'rating': r['rating'], 'category': r['category'], 'message': r['message'], 'page': r['page'],
                           'at': iso(r['created_at'])} for r in rows],
             'averageRating': (ctx.db.one('SELECT AVG(rating) AS a FROM feedback')['a'] or 0)}
-
-
-@route('GET', '/api/admin/users', auth='admin')
-def admin_users(ctx):
-    rows = ctx.db.all('SELECT id, phone_display, role, full_name, created_at, last_login_at, is_demo FROM users ORDER BY id LIMIT 500')
-    return {'users': [{'id': r['id'], 'phone': r['phone_display'], 'role': r['role'], 'name': r['full_name'], 'createdAt': iso(r['created_at']),
-                       'lastLoginAt': iso(r['last_login_at']), 'demo': bool(r['is_demo'])} for r in rows]}

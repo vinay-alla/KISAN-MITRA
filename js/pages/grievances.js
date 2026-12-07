@@ -32,7 +32,9 @@ export function renderGrievances() {
     </div>
     <div class="px-4 md:px-6 mt-4 grid grid-cols-3 gap-3" id="gr-stats"></div>
     <div class="px-4 md:px-6 mt-4 space-y-3" id="gr-list"></div>
-    <p class="px-4 md:px-6 mt-4 text-[11px] text-muted-foreground">${t('Prototype: there is no live support desk. Use “Simulate support response” to see how a grievance moves through Under Review to Resolved.')}</p>
+    <p class="px-4 md:px-6 mt-4 text-[11px] text-muted-foreground">${isRemote() && !api.demoMode
+      ? t('Grievances are answered by this server’s support admins.')
+      : t('Prototype: there is no live support desk. Use “Simulate support response” to see how a grievance moves through Under Review to Resolved.')}</p>
   `);
 
   function stepper(g) {
@@ -64,6 +66,7 @@ export function renderGrievances() {
         </div>
       </div>
       ${stepper(g)}
+      ${(g.history || []).filter((h) => h.note).map((h) => `<p class="text-sm mt-2 rounded-lg bg-primary-light px-3 py-2 break-words"><b>${t('Answer from support')}:</b> ${esc(h.note)}</p>`).join('')}
       ${resolved || (isRemote() && !api.demoMode) ? '' : `<button data-advance="${esc(g.id)}" class="mt-3 w-full border border-dashed border-border text-xs font-bold text-muted-foreground py-2 rounded-lg hover:bg-muted transition">${t('Simulate support response')} → ${esc(t(nextGrievanceStatus(g.status)))}</button>`}
     `);
   }

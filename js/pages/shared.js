@@ -603,6 +603,9 @@ export function fpoLotStatusTone(status) {
 
 /* ---------------- FPO OPERATOR: PROFILE ---------------- */
 
+// Signed in to a server with an account of one's own (the demo accounts and the static copy show samples).
+function realAccount() { return isRemote() && !store.get().user?.isDemo; }
+
 export function renderFpoOperatorProfile() {
   const op = currentFpoOperator();
   const F = D.FPO_INFO;
@@ -649,6 +652,8 @@ export function renderFpoOperatorProfile() {
         </div>
       `)}
     </div>
+
+    ${realAccount() ? '<div class="px-4 md:px-6 mt-5" id="kyc-slot"></div>' : ''}
 
     <div class="px-4 md:px-6 mt-6">
       <button id="logout-btn" class="w-full inline-flex items-center justify-center gap-2 border border-destructive/40 text-destructive font-bold py-3 rounded-xl hover:bg-destructive/10 transition">${icon('logout', 'w-4 h-4')}${t('Log Out')}</button>
@@ -712,7 +717,7 @@ export function renderBuyerProfile() {
             <div class="text-xs text-muted-foreground">${esc(B.phone)} · ${esc(B.location)}</div>
           </div>
           <div class="flex flex-col items-end gap-1.5 shrink-0">
-            ${B.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t('Verified')}</span>` : ''}
+            ${B.verified && !realAccount() ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t('Verified')}</span>` : ''}
             <button id="edit-profile-btn" class="text-xs font-bold text-primary inline-flex items-center gap-1">${icon('edit', 'w-3.5 h-3.5')}${t('Edit Profile')}</button>
           </div>
         </div>
@@ -726,7 +731,7 @@ export function renderBuyerProfile() {
 
     <div class="px-4 md:px-6 mt-6">
       <h3 class="font-extrabold mb-3 flex items-center gap-2 text-white drop-shadow-md">${icon('shield', 'w-4 h-4')}${t('Business Verification')}</h3>
-      ${card(matched ? `
+      ${realAccount() ? '<div id="kyc-slot"></div>' : card(matched ? `
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 text-primary">${icon('badgeCheck', 'w-5 h-5')}</div>
           <div class="flex-1 min-w-0">
@@ -889,7 +894,9 @@ function contractRecordHtml(rep) {
 }
 
 export function reputationChipHtml(rep) {
-  return starChipHtml(rep) + contractRecordHtml(rep);
+  const approved = rep?.kycApproved
+    ? ` <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary" title="${t('An admin reviewed this buyer’s business details')}">${icon('badgeCheck', 'w-3 h-3')}${t('KYC approved')}</span>` : '';
+  return starChipHtml(rep) + approved + contractRecordHtml(rep);
 }
 
 function starChipHtml(rep) {

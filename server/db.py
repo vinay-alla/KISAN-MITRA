@@ -445,6 +445,71 @@ CREATE TABLE IF NOT EXISTS fpo_verifications (
   verified_at INTEGER NOT NULL
 );
 
+-- The admin role. Granted only from the server's own console (scripts/make_admin.py), never through the API.
+CREATE TABLE IF NOT EXISTS admins (
+  user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  granted_at INTEGER NOT NULL
+);
+
+-- Every admin action. No foreign keys on purpose: an entry outlives the accounts it mentions.
+CREATE TABLE IF NOT EXISTS admin_audit (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  at         INTEGER NOT NULL,
+  admin_id   INTEGER,
+  admin_name TEXT NOT NULL,
+  action     TEXT NOT NULL,
+  method     TEXT NOT NULL,
+  path       TEXT NOT NULL,
+  entity     TEXT,
+  entity_id  TEXT,
+  note       TEXT,
+  outcome    TEXT NOT NULL,          -- 'started', 'ok', 'denied' or the error code
+  ip         TEXT
+);
+
+CREATE TABLE IF NOT EXISTS kyc_applications (
+  user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  kind         TEXT NOT NULL CHECK (kind IN ('buyer','fpo')),
+  pan          TEXT,
+  gstin        TEXT,
+  fssai        TEXT,
+  fpo          TEXT,
+  registration TEXT,
+  status       TEXT NOT NULL CHECK (status IN ('pending','approved','rejected')),
+  note         TEXT NOT NULL DEFAULT '',
+  version      INTEGER NOT NULL DEFAULT 1,
+  submitted_at INTEGER NOT NULL,
+  reviewed_at  INTEGER,
+  reviewed_by  INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS suspensions (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reason     TEXT NOT NULL,
+  by_admin   INTEGER,
+  created_at INTEGER NOT NULL,
+  lifted_at  INTEGER,
+  lifted_by  INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_suspensions_user ON suspensions(user_id, lifted_at);
+
+CREATE TABLE IF NOT EXISTS grievance_staff (
+  grievance_id    TEXT PRIMARY KEY REFERENCES grievances(id) ON DELETE CASCADE,
+  assignee_id     INTEGER,
+  assigned_at     INTEGER,
+  escalated_at    INTEGER,
+  escalation_note TEXT
+);
+
+-- One row per signed-in user per day (Indian time), for the active-user counts.
+CREATE TABLE IF NOT EXISTS user_activity (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day     TEXT NOT NULL,
+  PRIMARY KEY (user_id, day)
+);
+CREATE INDEX IF NOT EXISTS idx_user_activity_day ON user_activity(day);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   at        INTEGER NOT NULL,

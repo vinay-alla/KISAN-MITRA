@@ -26,7 +26,7 @@ class Config:
         self.max_body = int(overrides.get('max_body') or 2 * 1024 * 1024)
         self.login_attempts = int(overrides.get('login_attempts') or 5)       # failures allowed ...
         self.login_window_s = int(overrides.get('login_window_s') or 300)     # ... per this window
-        self.register_limit = int(overrides.get('register_limit') or 10)      # sign-ups per hour per address
+        self.register_limit = int(overrides.get('register_limit') or env('KM_REGISTER_LIMIT') or 10)      # sign-ups per hour per address
         # Behind a reverse proxy (Caddy/nginx/Render) the socket peer is the proxy; trust X-Forwarded-For
         # only when explicitly told to, otherwise clients could spoof their IP to dodge rate limits.
         self.trust_proxy = overrides.get('trust_proxy', _flag('KM_TRUST_PROXY', False))

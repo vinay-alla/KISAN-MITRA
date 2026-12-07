@@ -46,8 +46,19 @@ See the table in [API.md](API.md#configuration). The ones that matter for a publ
 | `KM_DEMO_MODE` | `1` for a portfolio demo, `0` for real users | seeds locked demo accounts, enables the grievance simulator |
 | `KM_DEMO_RESET_HOURS` | `24` | clears what visitors did to the demo accounts |
 | `KM_TRUST_PROXY` | `1` behind Render or Caddy | rate limits see real client addresses |
-| `KM_ADMIN_KEY` | long random value | enables `/api/admin/*` |
+| `KM_ADMIN_KEY` | long random value, or unset | lets scripts call `/api/admin/*`; leave unset if only people use the admin panel |
 | `ANTHROPIC_API_KEY`, `KM_AI_PER_HOUR` | your key, `30` | the AI costs money per request; the quota is per user, so watch your usage |
+
+## Making someone an admin
+
+Have them register in the app, then run this where the database is (a shell on the server):
+
+```bash
+python scripts/make_admin.py <their phone number>
+```
+
+It uses `KM_DB_PATH`, like the server. `--revoke` takes the role away. The **Admin** page appears in their
+menu after the app next syncs.
 
 ## Price alerts and push notifications
 

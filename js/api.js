@@ -74,7 +74,9 @@ export const api = {
     if (!res.ok) {
       const e = data?.error || {};
       const err = new ApiError(res.status, e.code || 'error', e.message || `Request failed (${res.status}).`, e.details);
-      if (auth && res.status === 401 && ['invalid_token', 'unauthenticated'].includes(err.code) && onUnauthorized) onUnauthorized(err);
+      const signedOut = (res.status === 401 && ['invalid_token', 'unauthenticated'].includes(err.code))
+        || (res.status === 403 && err.code === 'account_suspended');
+      if (auth && token && signedOut && onUnauthorized) onUnauthorized(err);
       throw err;
     }
     return data;

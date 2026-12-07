@@ -1,9 +1,11 @@
 """Throws malformed input at every route as every role. The only acceptable answers are clean 2xx/4xx
 JSON — never a 5xx, a traceback, or a non-JSON body."""
+import http.client
 import itertools
 import json
 import re
 import unittest
+import urllib.parse
 
 from server.core import ROUTER
 from server.tests.helpers import ApiTestCase
@@ -14,7 +16,8 @@ PATH_JUNK = ['x', "1'OR'1'='1", 'LOT-0000', '%00', '..', 'a' * 300, '😀', '-1'
 SKIP = {('DELETE', '/api/me'), ('POST', '/api/auth/logout'), ('POST', '/api/auth/logout-all'), ('POST', '/api/me/password'), ('GET', '/api/stream')}
 BODY_KEYS = ['id', 'qty', 'quantity', 'price', 'crop', 'grade', 'type', 'name', 'description', 'ref', 'lotId', 'farmerLotId', 'stage', 'optionId',
              'offerId', 'orderId', 'clientId', 'quick', 'body', 'reason', 'block', 'crop', 'mandi', 'targetPrice', 'radiusKm', 'endpoint', 'keys', 'records', 'buyer', 'rate', 'message', 'history', 'image', 'ids', 'fullName', 'location', 'language', 'weather', 'photo',
-             'harvestDate', 'askingPrice', 'phone', 'password', 'role', 'company', 'fpo', 'revertStatus', 'designation', 'rating', 'text']
+             'harvestDate', 'askingPrice', 'phone', 'password', 'role', 'company', 'fpo', 'revertStatus', 'designation', 'rating', 'text',
+             'decision', 'action', 'note', 'adminId', 'version', 'pan', 'gstin', 'fssai', 'registration']
 
 
 def concrete(pattern, value):
@@ -26,9 +29,44 @@ class Fuzz(ApiTestCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.cfg = cls.httpd.app.cfg
+        cls.conn = http.client.HTTPConnection(*cls.httpd.server_address[:2], timeout=10)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.conn.close()
+        super().tearDownClass()
+
+    def call(self, method, path, body=None, token=None, headers=None, raw=None):
+        """As ApiTestCase.call, over one kept-alive connection. A new connection for each of these requests
+        leaves Windows with no free ports (thousands of sockets in TIME_WAIT) and later tests time out."""
+        data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+        send = dict(headers or {})
+        if data is not None:
+            send['Content-Type'] = 'application/json'
+        if token:
+            send['Authorization'] = f'Bearer {token}'
+        for attempt in (1, 2):
+            try:
+                self.conn.request(method, urllib.parse.quote(path, safe="/?=&%:"), body=data, headers=send)
+                response = self.conn.getresponse()
+                payload, status, got = response.read(), response.status, dict(response.getheaders())
+                break
+            except (http.client.HTTPException, ConnectionError):
+                self.conn.close()
+                if attempt == 2:
+                    raise
+        try:
+            return status, json.loads(payload), got
+        except ValueError:
+            return status, payload, got
 
     def tokens(self):
         return {r: self.register(r)[0] for r in ('farmer', 'buyer', 'fpo_operator')}
+
+    def admin_token(self):
+        token, user, _ = self.register('buyer')
+        self.httpd.app.db.write('INSERT INTO admins(user_id, granted_at) VALUES (?, 0)', (user['id'],))
+        return token
 
     def check(self, method, path, body, token, raw=None):
         s, data, h = self.call(method, path, body, token, raw=raw)
@@ -44,6 +82,7 @@ class Fuzz(ApiTestCase):
 
     def test_every_route_survives_junk(self):
         toks = self.tokens()
+        admin = self.admin_token()      # without it the admin handlers would never get past the 403
         # give each role something to chew on so deeper code paths run, not just the validators
         lot = self.ok('POST', '/api/lots', {'crop': 'Tomato', 'quantity': 30, 'grade': 'Grade A'}, toks['farmer'], status=201)['lot']
         self.ok('POST', '/api/offers', {'lotId': lot['id'], 'farmerLotId': lot['id'], 'price': 1500, 'quantity': 5}, toks['buyer'], status=201)
@@ -54,7 +93,7 @@ class Fuzz(ApiTestCase):
             if (method, pattern) in SKIP:
                 continue
             for role, tok in toks.items():
-                token = None if auth == 'none' else tok
+                token = None if auth == 'none' else admin if auth == 'admin' and role == 'buyer' else tok
                 for pj in (PATH_JUNK if '<' in pattern else ['']):
                     path = concrete(pattern, pj)
                     # no body, non-JSON, wrong JSON types
@@ -72,7 +111,7 @@ class Fuzz(ApiTestCase):
                 # one authorised role is enough for the value-level sweep (all roles already got the structural one above)
                 allowed = [r for r in toks if not roles or r in roles][:1]
                 for role in allowed:
-                    token = None if auth == 'none' else toks[role]
+                    token = None if auth == 'none' else admin if auth == 'admin' else toks[role]
                     for key, val in itertools.product(BODY_KEYS, JUNK_VALUES[:14]):
                         self.check(method, path, {key: val}, token)
                         count += 1

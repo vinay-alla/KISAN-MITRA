@@ -40,7 +40,8 @@ Built for Smart India Hackathon 2026, **Problem Statement 26132** (*strengthenin
 | Earnings, spend and FPO totals | **Real** sums over the orders in the database. "Did I beat the market?" uses only mandi prices the server received for the same day and says how many sales that covers. "Savings from net-return choices" is an **estimate built on the app's sample prices and distances**, and pool premiums are **expected, not earned** |
 | Price alerts | **Real** checks and in-app (SSE) notifications. They need incoming prices (a data.gov.in key or the admin price feed), and forecast alerts need a current forecast, which the committed data is not. Web Push is implemented and tested against a stand-in; **not yet tried with a real push service** |
 | Mandi price cards and 7-day chart | **Live Agmarknet prices when `DATA_GOV_IN_API_KEY` is set** (cards from today's list, chart = median of the modal prices reported each day); **labelled sample data** without a key or if the service fails. Tested against a stand-in service only, not yet against the real API |
-| Buyers, KYC records, transport and storage providers, FPO members | **Sample data** |
+| Admin panel | **Real** with the backend: server-checked role, KYC decisions, grievance queue with response times, suspension, reported-chat review, contract claim decisions, metrics counted from the database, audit log. **KYC is a format check plus a person's decision; nothing is verified against government records.** Not available in the static demo |
+| Buyers shown in the sample list and their KYC badges, transport and storage providers, FPO members | **Sample data** |
 | Farmer-reported prices, "Is this price fair?" and ratings | **Real** with the backend, but only as good as the number of users reporting: a comparison needs reports from 3 farmers. Nothing is shown from invented data |
 | MSP figures (wheat, soybean, cotton) | **Hand-entered** and checked against the linked PIB press releases on 2 December 2026; they must be updated by hand each season. None shown for onion or tomato (no MSP) |
 | Payments, OTP, password reset | **Not built** |
@@ -52,6 +53,7 @@ Built for Smart India Hackathon 2026, **Problem Statement 26132** (*strengthenin
 | 🧑‍🌾 **Farmer** | Sell-or-hold advice with reasons, net return after transport and commission, live reverse bidding, 24-hour cancel window, order tracking and receipts, FPO pooling with price tiers, shared trucks, storage calculator, photo grading, grievances, **demand board** (see what buyers want and offer a lot), **price alerts** (a target price or a forecast rise, at one market or within a distance, with push notifications), **fair-price check** against prices other farmers reported plus MSP, **buyer ratings** (paid on time), **chat with bidders** (quick replies in three languages, photos, report and block), **create a lot by speaking** (Hindi, Marathi or English, checked on screen before saving), **crop health check** from a leaf photo (not a diagnosis), **forward contracts** (sell a coming harvest at a fixed or mandi-linked price), **My Earnings** (by crop and month, against the same-day mandi average, pending payments, CSV), works offline and syncs later |
 | 🏢 **Buyer** | Browse real farmers' lots, bid, withdraw, follow orders, business verification profile, **chat with the farmer** about a lot or order, **forward contracts** with a printable agreement, **spend by crop and supplier** with CSV export, **demand board** (say what you want and your ceiling price; farmers growing it are told) |
 | 🤝 **FPO operator** | Members and pooled lots, verified buyers, market view, **member totals and expected pool premiums** (only for farmers who chose to share, after verification) |
+| 🛡️ **Admin** | Approve or reject buyer KYC and FPO operators with notes, **grievance queue** (assign, escalate, resolve, response times), suspend accounts, **review reported chats**, decide disputed contract defaults, **metrics** and an **audit log** of every admin action |
 | 🤖 **Assistant** | Looks up prices, forecasts, net returns, weather, your lots and government schemes (with source links); drafts a lot that you confirm. It cannot create, accept or cancel anything |
 
 <div align="center">
@@ -130,11 +132,11 @@ The naive baseline is the price on the same weekday a week before the day being 
 
 | Suite | Tests |
 |---|---:|
-| Front end (`node --test`) | 251 |
-| API (`unittest`) | 216 |
+| Front end (`node --test`) | 262 |
+| API (`unittest`) | 248 |
 | ML pipeline (`unittest`) | 36 |
-| Browser end-to-end (Playwright) | 10 |
-| **Total** | **513** |
+| Browser end-to-end (Playwright) | 11 |
+| **Total** | **557** |
 
 Interface languages: 3 (English, हिंदी, मराठी).
 
@@ -233,6 +235,7 @@ CI runs all of these (except the long simulation) and builds the Docker image.
 - **Render:** [`render.yaml`](render.yaml) blueprint. Step-by-step: [docs/DEPLOY.md](docs/DEPLOY.md).
 - **Backups:** `python scripts/backup.py` takes a consistent snapshot while the server runs.
 - **Pilot feedback:** the in-app *Send feedback* form (profile screen) stores messages; read them at `/api/admin/feedback`.
+- **Admins:** register in the app, then run `python scripts/make_admin.py <phone>` on the server ([details](docs/DEPLOY.md#making-someone-an-admin)).
 - **Public demo safety:** shared demo accounts are locked and reset daily.
 
 ## 👤 My contribution
@@ -251,8 +254,9 @@ CI runs all of these (except the long simulation) and builds the Docker image.
 - Speaking a lot depends on the browser's speech recognition (not available in every browser; typing works everywhere). The browser may send audio to its maker, and with a Claude key the words go to Anthropic.
 - Payment is confirmed by the farmer's tap; the app does not move money.
 - The earnings comparison depends on prices having been collected on the sale day (it cannot be filled in afterwards from this server's data), averages all reporting markets rather than the nearest one, and ignores grade.
-- Forward contracts rest on trust: a default only shows on a profile, and a person who opens a new account starts clean (sign-up does not verify identity). Disputed claims wait for someone to decide them, which cannot yet be done inside the app. The delivery day of a formula price is the day either side marks the order delivered. Contract actions need a connection (they are not queued offline).
-- Chat messages and photos are stored unencrypted in the server's database, chat notifications reach a closed app only as in-app notices on next open (no push), and nobody can yet review a reported chat from inside the app.
+- Forward contracts rest on trust: a default only shows on a profile, and a person who opens a new account starts clean (sign-up does not verify identity). Disputed claims wait until an admin decides them, on the evidence the two sides typed. The delivery day of a formula price is the day either side marks the order delivered. Contract actions need a connection (they are not queued offline).
+- Chat messages and photos are stored unencrypted in the server's database, and chat notifications reach a closed app only as in-app notices on next open (no push). Admins can read a chat only if someone reported it.
+- Admin: no second factor; KYC numbers are stored unencrypted and checked for format only; the audit log lives in the same database, so whoever holds the file can change it; a suspended person has no way to appeal inside the app and could register again with another number; metrics describe this one server and count active users only from when this version first ran.
 
 ## 🛣️ Roadmap
 

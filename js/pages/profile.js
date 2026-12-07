@@ -6,13 +6,25 @@ import { allLots, allOrders, endSession } from '../remote.js';
 import { store } from '../store.js';
 import { toast } from '../ui.js';
 import { esc, initials } from '../util.js';
+import { mountKyc } from './kyc.js';
 import { card, currentFarmer, navigateTo, openEditProfileModal, pageWrap, prototypeDisclaimerHtml, renderBuyerProfile, renderFpoOperatorProfile } from './shared.js';
 
 export function renderProfile() {
   const role = store.get().user?.role;
-  if (role === 'buyer') return renderBuyerProfile();
-  if (role === 'fpo_operator') return renderFpoOperatorProfile();
+  if (role === 'buyer') return withKyc(renderBuyerProfile(), role);
+  if (role === 'fpo_operator') return withKyc(renderFpoOperatorProfile(), role);
   return renderFarmerProfile();
+}
+
+function withKyc(page, role) {
+  return {
+    html: page.html,
+    mount(root) {
+      page.mount(root);
+      const slot = root.querySelector('#kyc-slot');
+      if (slot) mountKyc(slot, role);
+    },
+  };
 }
 
 function renderFarmerProfile() {

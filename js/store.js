@@ -231,7 +231,8 @@ export const store = {
       offerAcceptedAt: snap.offerAcceptedAt || {},
       offers: snap.offers || [],
       orders: snap.orders || [],
-      grievances: snap.grievances || [],
+      // the server only sends this account's own; the page filters on the owner, which the offline copy needs
+      grievances: (snap.grievances || []).map((g) => ({ ...g, ownerPhone: phoneKey((snap.user || state.user)?.phone) })),
       poolContributions: snap.poolContributions || {},
       sharedTripBookings: snap.sharedTripBookings || {},
       bookings: (snap.bookings || []).map((b) => ({ ...b, date: asDate(b.date) })),

@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from . import contracts
 from .alerts import today_ist
 from .contracts import BINDING, DELIVERED_STAGE, DISPUTE_DAYS, NEGOTIATING, PAYMENT_DAYS, record, tell
-from .core import audit, reputations, route
+from .core import audit, refuse_suspended_party, reputations, route, suspension
 from .routes_chat import mask_phones
 from .routes_market import CLOSED_STATUSES
 from .util import ApiError, bad, client_id, conflict, iso, new_id, not_found, now_ms, text
@@ -145,7 +145,7 @@ def create_contract(ctx):
     me, now = ctx.user['id'], now_ms()
     with ctx.db.transaction() as c:
         lot = c.execute('SELECT l.*, u.is_demo AS owner_demo, u.role AS owner_role FROM lots l JOIN users u ON u.id = l.user_id WHERE l.id = ?', (lot_id,)).fetchone()
-        if not lot or lot['owner_role'] != 'farmer' or lot['status'] in CLOSED_STATUSES:
+        if not lot or lot['owner_role'] != 'farmer' or lot['status'] in CLOSED_STATUSES or suspension(c, lot['user_id']):
             raise not_found('Lot')
         if bool(lot['owner_demo']) != bool(ctx.user['is_demo']):
             raise ApiError(403, 'demo_locked', 'Demo accounts can only make contracts with each other.')
@@ -208,6 +208,8 @@ def _step(ctx, action):
     with ctx.db.transaction() as c:
         row = _answerable(c, ctx, b, my_turn=action != 'withdraw', seen_terms=action == 'accept')
         other = _other(row, me)
+        if action in ('accept', 'counter'):
+            refuse_suspended_party(c, other)
         if action == 'accept':
             row = contracts.update(c, row, status='accepted', turn=None)
             record(c, row['id'], me, 'accepted', _snapshot(row))
