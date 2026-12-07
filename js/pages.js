@@ -12,6 +12,7 @@ import { renderContract, renderContracts } from './pages/contracts.js';
 import { renderCropHealth } from './pages/crop-health.js';
 import { renderCropSuggestions } from './pages/crop-suggestions.js';
 import { renderDemands } from './pages/demands.js';
+import { renderEarnings } from './pages/earnings.js';
 import { renderFpoOperatorHome } from './pages/fpo-home.js';
 import { renderFpoMembers } from './pages/fpo-members.js';
 import { renderFPO } from './pages/fpo.js';
@@ -66,6 +67,7 @@ export const ROUTES = {
   '/alerts': renderAlerts,
   '/chats': renderChats,
   '/contracts': renderContracts,
+  '/earnings': renderEarnings,
   '/crop-health': renderCropHealth,
 };
 

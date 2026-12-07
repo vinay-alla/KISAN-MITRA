@@ -1,7 +1,7 @@
 """Marketplace: lots, buyer demands, offers/bids and orders."""
 from datetime import date, timedelta
 
-from . import contracts
+from . import contracts, earnings
 from .core import audit, lot_dict, no_ratings, notify, offer_dict, order_dict, reputations, route, require_role
 from .routes_auth import market_lot
 from .seed import catalogue
@@ -371,6 +371,8 @@ def accept_option(ctx):
             ' VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,?)',
             (order_id, lot['id'], ctx.user['id'], buyer_id, offer['id'] if offer else None, lot['crop'], qty, lot['unit'], buyer_name, rate, rate * qty, now, now))
         c.execute('INSERT INTO order_events(order_id, stage, at, user_id) VALUES (?,0,?,?)', (order_id, now, ctx.user['id']))
+        if not offer:
+            earnings.record_choice(c, order_id, ctx.user['id'], lot['crop'], lot['grade'], option_id, qty)
         c.execute("UPDATE lots SET status = 'Offer Accepted', accepted_option = ?, accepted_at = ?, updated_at = ? WHERE id = ?", (option_id, now, now, lot['id']))
         if offer:
             c.execute("UPDATE offers SET status = 'Accepted', updated_at = ? WHERE id = ?", (now, offer['id']))

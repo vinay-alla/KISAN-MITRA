@@ -423,6 +423,28 @@ CREATE TABLE IF NOT EXISTS contract_events (
 );
 CREATE INDEX IF NOT EXISTS idx_contract_events ON contract_events(contract_id, id);
 
+-- Earnings: what a pick from "Compare Options" was worth against the nearest mandi, as estimated then.
+CREATE TABLE IF NOT EXISTS sale_choices (
+  order_id       TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+  farmer_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  chosen_net     REAL NOT NULL,
+  baseline_net   REAL NOT NULL,
+  baseline_label TEXT NOT NULL,
+  quantity       REAL NOT NULL,
+  created_at     INTEGER NOT NULL
+);
+-- A farmer's consent to show their totals to their FPO, and the check that an operator really runs it.
+CREATE TABLE IF NOT EXISTS fpo_shares (
+  farmer_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  fpo       TEXT NOT NULL,
+  shared_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS fpo_verifications (
+  user_id     INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  fpo         TEXT NOT NULL,
+  verified_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   at        INTEGER NOT NULL,

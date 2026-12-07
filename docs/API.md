@@ -151,6 +151,19 @@ A buyer agrees today to buy a harvest to be delivered later. Only the two partie
 - **Live updates:** `contracts` events carrying `{id}`, plus notifications in the reader's language. Time-based steps run when someone looks, and every `KM_CONTRACT_SWEEP_MINUTES`.
 - Phone numbers typed into notes and reasons are masked. The printable agreement is a record of the terms, not legal advice.
 
+### Earnings
+| | | |
+|---|---|---|
+| GET | `/earnings` | the caller's view, by role (below) |
+| PUT | `/earnings/fpo-share` | farmer: `{share: true \| false}`. Off by default; `409 no_fpo` without an FPO on the profile |
+
+- **Farmer:** `{totals, byCrop, byMonth, market, savings, pending, sales, share}`. **Buyer:** `{totals, byCrop, bySupplier, byMonth, pending, sales}`.
+- **Paid** means the farmer confirmed payment. Totals count only paid orders, by the month (India time) of confirmation; every other order is `pending`.
+- **`market`:** each sale's rate against the plain average of the mandi prices this server holds for that crop on the same day: the day the order was agreed, or for a forward contract the delivery day. No neighbouring day is substituted and provisional prices are left out. `compared` of `of` sales had a price; the summary is weighted by quantity. Mandi prices are gross (before transport and commission), across whatever markets were reported, not the nearest one.
+- **`savings`:** recorded only when a farmer accepts an entry from "Compare Options": that entry's estimated net per quintal minus the nearest mandi's, times quantity, both computed by the server from the app's **sample** prices, distances and commission. It is an estimate. Bids accepted from buyers are not counted (their transport cost is unknown).
+- **FPO operator:** `{fpo, verified, members, totals, byCrop, pools, expectedPremium}`. Empty unless an administrator has verified the operator for that exact FPO name (demo accounts excepted), and then only farmers who turned sharing on for the same name; demo and real accounts never mix. Names and totals only. `expectedPremium` is the pool's current price tier uplift times member quantity: not earned until the pooled sale happens.
+- **CSV** is built in the browser from this response; text that a spreadsheet would run as a formula is prefixed with `'`.
+
 ### Price alerts
 | | | |
 |---|---|---|

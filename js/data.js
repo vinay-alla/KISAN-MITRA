@@ -25,6 +25,7 @@ export const FARMER_MORE_NAV = [
   { path: '#/alerts', label: 'Price Alerts', icon: 'bell' },
   { path: '#/chats', label: 'Messages', icon: 'message' },
   { path: '#/contracts', label: 'Forward Contracts', icon: 'receipt' },
+  { path: '#/earnings', label: 'My Earnings', icon: 'trending' },
 ];
 
 export const BUYER_BOTTOM_NAV = [
@@ -45,6 +46,7 @@ export const BUYER_MORE_NAV = [
   { path: '#/demands', label: 'Demand Board', icon: 'trending' },
   { path: '#/chats', label: 'Messages', icon: 'message' },
   { path: '#/contracts', label: 'Forward Contracts', icon: 'receipt' },
+  { path: '#/earnings', label: 'My Spend', icon: 'trending' },
 ];
 
 export const FPO_OPERATOR_BOTTOM_NAV = [
@@ -62,6 +64,7 @@ export const FPO_OPERATOR_MORE_NAV = [
   { path: '#/assistant', label: 'AI Assistant', icon: 'message' },
   { path: '#/grievances', label: 'Grievances', icon: 'shield' },
   { path: '#/demands', label: 'Demand Board', icon: 'trending' },
+  { path: '#/earnings', label: 'FPO Earnings', icon: 'barChart' },
 ];
 
 // Path -> roles allowed to view it. A path with no entry here is shared across every role.

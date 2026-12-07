@@ -228,6 +228,26 @@ test('a buyer offers a forward contract, the farmer counters, the buyer accepts 
   await buyerContext.close();
 });
 
+test('the demo farmer sees earnings with charts and can export them', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${APP}#/login`);
+  await page.locator('#demo-login').click();
+  await expect(page.locator('h1').first()).toContainText('Ramesh');
+  await page.goto(`${APP}#/earnings`);
+  await expect(page.locator('#earnings')).toContainText('Did I beat the market?');
+  await expect(page.locator('#earnings')).toContainText('1,32,600');          // the paid wheat order in the demo history
+  await expect(page.locator('#earnings svg').first()).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.locator('#export-csv').click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^kisan-mitra-farmer-\d{4}-\d{2}-\d{2}\.csv$/);
+  let text = '';
+  for await (const chunk of await file.createReadStream()) text += chunk;
+  expect(text).toContain('ORD-8845');
+  expect(errors).toEqual([]);
+});
+
 test('a farmer creates a lot from a sentence, checks the fields and saves it (Hindi screen)', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -284,7 +304,7 @@ test('without a backend (as on GitHub Pages) the demo still works', async ({ pag
   await expect(page.getByText('account data stays in this browser only')).toBeVisible();
   await page.locator('#demo-login').click();
   await expect(page.locator('h1').first()).toContainText('Ramesh');
-  for (const route of ['lots', 'orders', 'market', 'logistics', 'fpo', 'assistant', 'quality-check', 'crop-health', 'grievances', 'contracts']) {
+  for (const route of ['lots', 'orders', 'market', 'logistics', 'fpo', 'assistant', 'quality-check', 'crop-health', 'grievances', 'contracts', 'earnings']) {
     await page.goto(`${STATIC}#/${route}`);
     await expect(page.locator('#app-main h1').first()).toBeVisible();
     await expect(page.locator('#app-main')).not.toContainText('Something went wrong');
@@ -296,9 +316,9 @@ test('without a backend (as on GitHub Pages) the demo still works', async ({ pag
 
 test('every page of each role opens against the backend without a script error', async ({ browser }) => {
   const roles = {
-    farmer: ['', 'demands', 'market', 'lots', 'orders', 'profile', 'buyers', 'fpo', 'quality-check', 'logistics', 'weather', 'history', 'crop-suggestions', 'assistant', 'grievances', 'alerts', 'chats', 'contracts', 'crop-health', 'lots/LOT-1042'],
-    buyer: ['', 'demands', 'browse', 'offers', 'market', 'profile', 'farmers', 'logistics', 'history', 'assistant', 'chats', 'contracts'],
-    fpo_operator: ['', 'demands', 'fpo-members', 'buyers', 'market', 'profile', 'logistics'],
+    farmer: ['', 'demands', 'market', 'lots', 'orders', 'profile', 'buyers', 'fpo', 'quality-check', 'logistics', 'weather', 'history', 'crop-suggestions', 'assistant', 'grievances', 'alerts', 'chats', 'contracts', 'earnings', 'crop-health', 'lots/LOT-1042'],
+    buyer: ['', 'demands', 'browse', 'offers', 'market', 'profile', 'farmers', 'logistics', 'history', 'assistant', 'chats', 'contracts', 'earnings'],
+    fpo_operator: ['', 'demands', 'fpo-members', 'buyers', 'market', 'profile', 'logistics', 'earnings'],
   };
   for (const [role, routes] of Object.entries(roles)) {
     const context = await browser.newContext();

@@ -54,6 +54,8 @@ def seed_demo_users(db):
         row = c.execute("SELECT id FROM users WHERE role = 'farmer' AND is_demo = 1 ORDER BY id LIMIT 1").fetchone()
         farmer_id = row['id'] if row else None
         if farmer_id:
+            # the demo farmer shares totals with the demo FPO operator, so that view has something to show
+            c.execute('INSERT OR IGNORE INTO fpo_shares(farmer_id, fpo, shared_at) SELECT id, fpo, ? FROM users WHERE id = ? AND fpo IS NOT NULL', (now, farmer_id))
             for lot in cat['demoLots']:
                 c.execute(
                     'INSERT OR IGNORE INTO lots(id, user_id, crop, quantity, unit, grade, harvest_date, location, status, created_at, updated_at)'
@@ -86,7 +88,7 @@ def reset_demo_data(db):
         for table, column in (('offers', 'buyer_id'), ('lots', 'user_id'), ('grievances', 'user_id'), ('pool_contributions', 'user_id'),
                               ('trip_bookings', 'user_id'), ('bookings', 'user_id'), ('notifications', 'user_id'),
                               ('price_alerts', 'user_id'), ('alert_events', 'user_id'), ('push_subscriptions', 'user_id'),
-                              ('crop_checks', 'user_id')):
+                              ('crop_checks', 'user_id'), ('fpo_shares', 'farmer_id')):
             c.execute(f'DELETE FROM {table} WHERE {column} IN ({demo})')
         c.execute(f'DELETE FROM conversations WHERE farmer_id IN ({demo}) OR buyer_id IN ({demo})')
         c.execute(f'DELETE FROM contracts WHERE farmer_id IN ({demo}) OR buyer_id IN ({demo})')
