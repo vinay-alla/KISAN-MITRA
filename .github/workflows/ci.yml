@@ -32,8 +32,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      # The server is standard library only, except Web Push encryption.
+      # The running server is standard library only, except Web Push encryption.
       - run: pip install -r requirements-push.txt
+      # For the PostgreSQL schema tests. They check it offline; no database runs here yet.
+      - run: pip install -r requirements.txt
       - run: python -m unittest discover -s server/tests -t .
       # The data pipeline also runs without packages (LightGBM tests are skipped here).
       - run: python -m unittest discover -s ml/tests -t .
