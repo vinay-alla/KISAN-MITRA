@@ -5,9 +5,11 @@ pesticide name or dose is removed: a farmer should get that only from someone wh
 """
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 from .ai import LANG_NAME, request_claude
+from .messages import code as language_code
 from .util import ApiError
 
 REFERENCE = json.loads((Path(__file__).parent / 'knowledge' / 'crop_health.json').read_text(encoding='utf-8'))
@@ -15,34 +17,70 @@ CROPS = tuple(REFERENCE['crops'])
 CONFIDENCE = ('low', 'medium', 'high')
 OTHER_IDS = ('healthy', 'other', 'unsure')
 
-_DOSE = re.compile(
-    r'\d\s*(?:ml|millilit(?:er|re)s?|lit(?:er|re)s?|l\b|mg|g\b|gm|grams?|kg|ec\b|sc\b|wp\b|wg\b|sl\b'
-    r'|मिली|मि\.?\s?ली|मिलि|ग्राम|ग्रॅम|किलो|लीटर|लिटर)'
-    r'|\d\s*%\s*(?:ec|sc|wp|wg|sl)\b', re.IGNORECASE)
+def _pattern(*parts):
+    return re.compile(unicodedata.normalize('NFC', '|'.join(parts)), re.IGNORECASE)
+
+
+# A number followed by a unit, in the scripts the app answers in. \d also matches Indian digits.
+_UNITS = (
+    r'ml|millilit(?:er|re)s?|lit(?:er|re)s?|l\b|mg|g\b|gm|grams?|kg|ec\b|sc\b|wp\b|wg\b|sl\b',
+    r'मिली|मि\.?\s?ली|मिलि|ग्राम|ग्रॅम|किलो(?!मी)|लीटर|लिटर',                                    # Hindi, Marathi
+    r'মিলি|মি\.\s?লি|গ্রাম|গ্রা\.|কেজি|কিলো(?!মি)|লিটার|সি\.?সি',                                  # Bengali
+    # Telugu and Tamil words for "village" start like "gram", so the unit endings are spelled out.
+    r'మి\.?\s?లీ|మిల్లీ(?!మీ)|ఎం\.?\s?ఎల్|గ్రాము|గ్రామ్|గ్రా(?![\u0C00-\u0C7F])|కిలో(?!మీ)|కేజీ|కేజి|లీటర',
+    r'மி\.?\s?லி|மில்லி(?!மீ)|எம்\.?\s?எல்|கிராம்|கிராமு|கி\.\s?(?!மீ)|கிலோ(?!மீ)|லிட்டர|லி\.',            # Tamil
+)
+_DOSE = _pattern(r'\d\s*(?:' + '|'.join(_UNITS) + ')', r'\d\s*%\s*(?:ec|sc|wp|wg|sl)\b')
+
 # Common active ingredients. Not exhaustive: the prompt asks for none, and this catches the usual slips.
-_CHEMICAL = re.compile(
-    r'mancozeb|chlorothalonil|carbendazim|hexaconazole|propiconazole|tebuconazole|azoxystrobin|metalaxyl|copper\s+oxychloride|streptomycin|streptocycline'
-    r'|imidacloprid|thiamethoxam|acetamiprid|fipronil|chlorpyri|cypermethrin|deltamethrin|lambda[\s-]?cyhalothrin|emamectin|spinosad|profenophos|monocrotophos'
-    r'|quinalphos|dimethoate|indoxacarb|chlorantraniliprole|acephate|triazophos'
-    r'|मैंकोज|मॅन्कोझ|कार्बेंडाज|कार्बेन्डाझ|इमिडाक्लो|इमिडॅक्लो|क्लोरपायरी|क्लोरोपायरी|साइपरमेथ्रिन|सायपरमेथ्रीन|इमामेक्टिन|इमामेक्टीन', re.IGNORECASE)
+# Indian-language entries are the distinctive part of each name, because spellings vary.
+_CHEMICAL = _pattern(
+    r'mancozeb|chlorothalonil|carbendazim|hexaconazole|propiconazole|tebuconazole|azoxystrobin|metalaxyl|copper\s+oxychloride|streptomycin|streptocycline',
+    r'imidacloprid|thiamethoxam|acetamiprid|fipronil|chlorpyri|cypermethrin|deltamethrin|lambda[\s-]?cyhalothrin|emamectin|spinosad|profenophos|profenofos',
+    r'monocrotophos|quinalphos|dimethoate|indoxacarb|chlorantraniliprole|acephate|triazophos',
+    # Devanagari
+    r'मैंकोज|मॅन्कोझ|कोज़?ेब|कोझेब|क्लोरोथ[ाैॅे]लोनिल|बेंडा[जझ]|बेन्डा[जझ]|कोन[ाॅे]?[जझ]़?ोल|स्ट्र[ोॉ]बिन|ल[ैेॅा]क्सिल|क्स[ीि]\s?क्लोर|स्ट्रेप्टो',
+    r'इमिडाक्लो|इमिडॅक्लो|क्लोप्रिड|म[ेि]थ[ोॉ]क्साम|मिप्रिड|फिप्रोनिल|क्लोरो?पायरी|पा[यइ]र[ीि]फ|मेथ्र[िी]न|लोथ्र[िी]न|मेक्ट[िी]न|स्प[ाि]इ?नोस',
+    r'प्रोफेनो|क्रोटोफ|क्विन[ाॉ]लफ|ज[ोॉ]फ[ाॉ]स|म[ेि]थोएट|क्साकार्ब|निलिप्रोल|[एऍअ]स[ीि]फेट|ऐस[ीि]?फेट',
+    # Bengali
+    r'ম্যানকো|ম্যাঙ্কো|কোজেব|ক্লোরোথ্যালোনিল|বেন্ডাজ|বেনডাজ|কোনা?[জয]ো?ল|স্ট্রোবিন|ল(?:্য)?াক্সিল|ক্সি\s?ক্লোর|স্ট্রেপ্টো',
+    r'ইমিডাক্লো|ক্লোপ্রিড|ম[েি]থোক্সাম|মিপ্রিড|ফিপ্রোনিল|ক্লোরো?পাইরি|পাইরিফ|মেথ্রিন|লোথ্রিন|মেক্টিন|স্পিনোস',
+    r'প্রোফেনো|ক্রোটোফ|কুইনালফ|জোফস|মেথোয়েট|ক্সাকার্ব|নিলিপ্রোল|অ্যাসিফেট|এসিফেট',
+    # Telugu
+    r'మ(?:్య)?ాంకోజ|కోజెబ|క్లోరోథలోనిల్|బెండ[ాి]?జి|కోన[ాే]?జోల్|స్ట్రోబిన్|లాక్సిల్|క్స[ిీ]\s?క్లోరై|స్ట్రెప్టో',
+    r'ఇమిడాక్లో|క్లోప్రిడ్|మ[ెి]థాక్సా|మిప్రిడ్|ఫిప్రోనిల్|క్లోర[ిో]?పైరి|పైరిఫా|మెత్రిన్|లోత్రిన్|మెక్టిన్|స్పినోస',
+    r'ఫెనోఫా|క్రోటోఫా|క్వినాల్|జోఫాస్|థోయేట్|క్సాకార్బ్|నిలిప్రోల్|ఎసిఫేట్|అసిఫేట్',
+    # Tamil
+    r'ன்கோ[செஸ]|கோ[சஸ]ெப்|குளோரோதலோனில்|பெ[ன்ண]்டா?[சஜ]ி|கோன[சஜஸ]ோல்|ஸ்ட்ரோபின்|லாக்[சஸ]ில்|ஆக்[ஸச]ி\s?(?:குளோர|க்ளோர)|ஸ்ட்ரெப்ட',
+    r'இமிடா(?:க்|குள)|(?:குளோ|க்ளோ)(?:பி|ப்)ரிட|மெத்தாக்[சஸ]ா|மி(?:ப்|பி)ரிட|ிப்ரோ[னந]ில்|(?:குளோர்|க்ளோர்)\s?பைரி|பைரி[பஃ]|மெத்ரின்|லோத்ரின்|மெக்(?:ட்)?டின்|ஸ்ப[ைி]னோ[சஸ]',
+    r'ரோ[பஃ]ெனோ|(?:குரோ|க்ரோ)(?:ட்)?டோ|கு[யவ]ினால்|சோபாஸ்|மெத்தோயேட்|க்[சஸ]ாகார்ப்|[னந]ிலி(?:ப்ரோ|புரோ)ல்|அசி[பஃ]ேட்',
+)
 
 SAFE_STEP = {
     'en': 'Remove badly affected leaves and show a sample to your Krishi Vigyan Kendra before spraying anything.',
     'hi': 'बुरी तरह प्रभावित पत्तियाँ हटाएँ और कुछ भी छिड़कने से पहले नमूना कृषि विज्ञान केंद्र को दिखाएँ।',
     'mr': 'जास्त बाधित पाने काढा आणि काहीही फवारण्यापूर्वी नमुना कृषी विज्ञान केंद्राला दाखवा.',
+    'bn': 'বেশি আক্রান্ত পাতা তুলে ফেলুন এবং কিছু স্প্রে করার আগে নমুনা কৃষি বিজ্ঞান কেন্দ্রে দেখান।',
+    'te': 'ఎక్కువగా దెబ్బతిన్న ఆకులను తీసివేయండి, ఏదైనా పిచికారీ చేసే ముందు నమూనాను కృషి విజ్ఞాన కేంద్రంలో చూపించండి.',
+    'ta': 'அதிகம் பாதிக்கப்பட்ட இலைகளை அகற்றுங்கள்; எதையும் தெளிப்பதற்கு முன் மாதிரியை வேளாண் அறிவியல் நிலையத்தில் காட்டுங்கள்.',
 }
 SAFE_KVK = {
     'en': 'Contact your Krishi Vigyan Kendra if it spreads, covers much of the field, or before using any chemical.',
     'hi': 'यदि यह फैले, खेत के बड़े हिस्से में हो, या कोई रसायन इस्तेमाल करने से पहले कृषि विज्ञान केंद्र से संपर्क करें।',
     'mr': 'हे पसरत असल्यास, शेताच्या मोठ्या भागात असल्यास किंवा कोणतेही रसायन वापरण्यापूर्वी कृषी विज्ञान केंद्राशी संपर्क साधा.',
+    'bn': 'রোগ ছড়ালে, খেতের বড় অংশে দেখা দিলে, বা কোনো রাসায়নিক ব্যবহারের আগে কৃষি বিজ্ঞান কেন্দ্রে যোগাযোগ করুন।',
+    'te': 'ఇది వ్యాపిస్తే, పొలంలో ఎక్కువ భాగంలో కనిపిస్తే, లేదా ఏదైనా రసాయనం వాడే ముందు కృషి విజ్ఞాన కేంద్రాన్ని సంప్రదించండి.',
+    'ta': 'இது பரவினால், வயலின் பெரும் பகுதியில் இருந்தால், அல்லது எந்த இரசாயனத்தையும் பயன்படுத்தும் முன் வேளாண் அறிவியல் நிலையத்தைத் தொடர்பு கொள்ளுங்கள்.',
 }
 # Shown when the server has no AI key. It says plainly that the photo was not looked at.
 DEMO = {
     'en': {'issue': 'Example only: your photo was not analysed', 'symptoms': ['Brown spots on older leaves (an example, not from your photo)']},
     'hi': {'issue': 'केवल उदाहरण: आपकी फ़ोटो की जाँच नहीं हुई', 'symptoms': ['पुरानी पत्तियों पर भूरे धब्बे (उदाहरण, आपकी फ़ोटो से नहीं)']},
     'mr': {'issue': 'फक्त उदाहरण: तुमचा फोटो तपासलेला नाही', 'symptoms': ['जुन्या पानांवर तपकिरी ठिपके (उदाहरण, तुमच्या फोटोतून नाही)']},
+    'bn': {'issue': 'শুধু উদাহরণ: আপনার ছবি বিশ্লেষণ করা হয়নি', 'symptoms': ['পুরনো পাতায় বাদামি দাগ (একটি উদাহরণ, আপনার ছবি থেকে নয়)']},
+    'te': {'issue': 'ఉదాహరణ మాత్రమే: మీ ఫోటోను విశ్లేషించలేదు', 'symptoms': ['పాత ఆకులపై గోధుమ రంగు మచ్చలు (ఉదాహరణ మాత్రమే, మీ ఫోటో నుండి కాదు)']},
+    'ta': {'issue': 'எடுத்துக்காட்டு மட்டுமே: உங்கள் படம் ஆராயப்படவில்லை', 'symptoms': ['பழைய இலைகளில் பழுப்புப் புள்ளிகள் (எடுத்துக்காட்டு, உங்கள் படத்திலிருந்து அல்ல)']},
 }
-_CODES = {'English': 'en', 'हिंदी': 'hi', 'मराठी': 'mr'}
 
 
 def reference(crop):
@@ -50,7 +88,7 @@ def reference(crop):
 
 
 def demo_result(language):
-    code = _CODES.get(language, 'en')
+    code = language_code(language)
     return {'issueId': 'unsure', 'issue': DEMO[code]['issue'], 'confidence': 'low', 'symptoms': DEMO[code]['symptoms'],
             'firstSteps': [SAFE_STEP[code]], 'kvk': SAFE_KVK[code]}
 
@@ -81,7 +119,9 @@ def _unreadable():
 
 
 def _safe(line):
-    return not (_DOSE.search(line) or _CHEMICAL.search(line))
+    # Typing in Indian scripts often leaves invisible joiners inside a word.
+    plain = unicodedata.normalize('NFC', line).replace('\u200c', '').replace('\u200d', '')
+    return not (_DOSE.search(plain) or _CHEMICAL.search(plain))
 
 
 def validate(raw, crop, language):
@@ -107,8 +147,9 @@ def validate(raw, crop, language):
         issue_id = 'other'
     if confidence not in CONFIDENCE:
         raise _unreadable()
-    code = _CODES.get(language, 'en')
-    issue, symptoms = line(raw['issue'], 100), lines(raw['symptoms'], 200)
+    code = language_code(language)
+    issue = line(raw['issue'], 100)
+    symptoms = [s for s in lines(raw['symptoms'], 200) if _safe(s)]
     steps = [s for s in lines(raw['first_steps'], 220) if _safe(s)]
     kvk = line(raw['kvk_advice'], 300)
     return {'issueId': issue_id, 'issue': issue if _safe(issue) else SAFE_STEP[code], 'confidence': confidence, 'symptoms': symptoms,
@@ -116,6 +157,7 @@ def validate(raw, crop, language):
 
 
 def analyse(cfg, media_type, data_b64, crop, language):
+    # The reference file has local names in Hindi and Marathi only.
     notes = '\n'.join(f"- {x['id']}: {x['name']['en']} (Hindi: {x['name']['hi']}; Marathi: {x['name']['mr']}). {x['symptoms']} "
                       f"First steps: {'; '.join(x['firstSteps'])}." for x in reference(crop))
     system = (

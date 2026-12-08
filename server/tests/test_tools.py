@@ -34,6 +34,16 @@ class SchemeRetrieval(unittest.TestCase):
         ]:
             self.assertIn(expected, self.top(query) or '', query)
 
+    def test_bengali_telugu_and_tamil_questions_find_the_right_note(self):
+        for query, expected in [
+            ('ফসল বীমা প্রিমিয়াম', 'PMFBY'), ('పంట బీమా నష్టం', 'PMFBY'), ('பயிர் காப்பீடு பிரீமியம்', 'PMFBY'),
+            ('পিএম কিষাণ কিস্তি যোগ্যতা', 'PM-KISAN'), ('పీఎం కిసాన్ విడత అర్హత', 'PM-KISAN'), ('பிஎம் கிசான் தவணை தகுதி', 'PM-KISAN'),
+            ('ই-নাম নিবন্ধন', 'e-NAM'), ('ఈ-నామ్ నమోదు', 'e-NAM'), ('இ-நாம் பதிவு', 'e-NAM'),
+            ('গমের ন্যূনতম সহায়ক মূল্য', 'Minimum Support Price'), ('పత్తి కనీస మద్దతు ధర', 'Minimum Support Price'), ('பருத்தி குறைந்தபட்ச ஆதரவு விலை', 'Minimum Support Price'),
+        ]:
+            with self.subTest(query=query):
+                self.assertIn(expected, self.top(query) or '')
+
     def test_every_note_cites_an_official_https_source_and_a_date(self):
         chunks, _, _ = knowledge.load()
         self.assertEqual({c['note'] for c in chunks}, {'pm-kisan', 'pmfby', 'enam', 'msp'})

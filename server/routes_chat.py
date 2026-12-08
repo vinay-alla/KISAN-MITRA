@@ -14,9 +14,9 @@ from .events import queue_event
 from .util import ApiError, bad, client_id, conflict, iso, new_id, not_found, now_ms, text
 
 QUICK_REPLIES = {
-    'price_final': {'en': 'Price is final', 'hi': 'भाव अंतिम है', 'mr': 'भाव अंतिम आहे'},
-    'tomorrow': {'en': 'Can deliver tomorrow', 'hi': 'कल पहुँचा सकता हूँ', 'mr': 'उद्या पोहोचवू शकतो'},
-    'send_photo': {'en': 'Send photo', 'hi': 'फ़ोटो भेजें', 'mr': 'फोटो पाठवा'},
+    'price_final': {'en': 'Price is final', 'hi': 'भाव अंतिम है', 'mr': 'भाव अंतिम आहे', 'bn': 'দাম চূড়ান্ত', 'te': 'ఇదే చివరి ధర', 'ta': 'விலை இறுதியானது'},
+    'tomorrow': {'en': 'Can deliver tomorrow', 'hi': 'कल पहुँचा सकता हूँ', 'mr': 'उद्या पोहोचवू शकतो', 'bn': 'কাল পৌঁছে দিতে পারব', 'te': 'రేపు డెలివరీ చేయగలను', 'ta': 'நாளை டெலிவரி செய்ய முடியும்'},
+    'send_photo': {'en': 'Send photo', 'hi': 'फ़ोटो भेजें', 'mr': 'फोटो पाठवा', 'bn': 'ছবি পাঠান', 'te': 'ఫోటో పంపండి', 'ta': 'படம் அனுப்புங்கள்'},
 }
 MAX_BODY = 1000
 MAX_IMAGE_CHARS = 450_000
@@ -24,11 +24,11 @@ PER_MINUTE = 40
 PHOTOS_PER_DAY = 30       # photos are stored in the database, so they are capped per sender
 CLIENT_ID_RE = re.compile(r'^[A-Za-z0-9_-]{6,40}$')
 # An Indian mobile number however it is spaced, in any script's digits, with or without +91 / 0.
-_PHONE = re.compile(r'(?<!\d)(?:(?:\+|00)?(?:91|९१)[\s.\-]{0,2}|[0०][\s.\-]?)?\d(?:[\s.\-()]{0,2}\d){9}(?!\d)')
+_PHONE = re.compile(r'(?<!\d)(?:(?:\+|00)?(?:91|९१|৯১|౯౧|௯௧)[\s.\-]{0,2}|[0०০౦௦][\s.\-]?)?\d(?:[\s.\-()]{0,2}\d){9}(?!\d)')
 
 messages.add({
-    'chat.new.title': {'en': 'New message from {name}', 'hi': '{name} का नया संदेश', 'mr': '{name} कडून नवीन संदेश'},
-    'chat.photo': {'en': 'Photo', 'hi': 'फ़ोटो', 'mr': 'फोटो'},
+    'chat.new.title': {'en': 'New message from {name}', 'hi': '{name} का नया संदेश', 'mr': '{name} कडून नवीन संदेश', 'bn': '{name}-এর নতুন বার্তা', 'te': '{name} నుండి కొత్త సందేశం', 'ta': '{name} அனுப்பிய புதிய செய்தி'},
+    'chat.photo': {'en': 'Photo', 'hi': 'फ़ोटो', 'mr': 'फोटो', 'bn': 'ছবি', 'te': 'ఫోటో', 'ta': 'படம்'},
 })
 
 

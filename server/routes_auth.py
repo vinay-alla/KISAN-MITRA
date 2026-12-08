@@ -3,7 +3,7 @@ import json
 import secrets
 from datetime import date
 
-from . import forecasts
+from . import forecasts, messages
 from .admin import suspended_error
 from .core import (NOT_SUSPENDED, account, audit, grievance_dict, lot_dict, offer_dict, order_dict, refuse_for_demo, reputations, require_role,
                    route, suspension, user_public)
@@ -14,7 +14,7 @@ from .seed import catalogue
 from .util import ApiError, bad, conflict, iso, now_ms, phone_key, text, valid_mobile
 
 ROLES = ('farmer', 'buyer', 'fpo_operator')
-LANGUAGES = ('English', 'हिंदी', 'मराठी')
+LANGUAGES = tuple(messages.LANGUAGE_CODES)
 
 
 def _issue_token(ctx, user_id):

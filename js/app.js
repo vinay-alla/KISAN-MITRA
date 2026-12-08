@@ -91,7 +91,7 @@ function renderHeader(path) {
           ${iconFilled('bell', 'w-5 h-5')}
           ${!isRemote() || store.get().remote.unread > 0 ? '<span class="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-destructive"></span>' : ''}
         </button>
-        <button id="menu-toggle" aria-label="${menuOpen ? 'Close menu' : 'Open menu'}" aria-expanded="${menuOpen}" class="lg:hidden w-10 h-10 rounded-full border border-border flex items-center justify-center hover:bg-muted transition">
+        <button id="menu-toggle" aria-label="${menuOpen ? t('Close menu') : t('Open menu')}" aria-expanded="${menuOpen}" class="lg:hidden w-10 h-10 rounded-full border border-border flex items-center justify-center hover:bg-muted transition">
           ${menuOpen ? icon('x', 'w-5 h-5') : iconFilled('menu', 'w-5 h-5')}
         </button>
       </div>

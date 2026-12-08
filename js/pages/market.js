@@ -97,7 +97,7 @@ export function renderMarket(initialId) {
       <div class="flex items-center gap-2 mb-4">
         ${cropBadge(commodity.name, 'w-11 h-11', 'w-6 h-6')}
         <div>
-          <div class="font-extrabold text-lg">${esc(commodity.name)}</div>
+          <div class="font-extrabold text-lg">${esc(t(commodity.name))}</div>
           <div class="text-xs text-muted-foreground">${t('Best price today:')} <b class="text-foreground" id="today-price">${inr(todayPrice)}</b>/${commodity.unit}</div>
         </div>
         <div class="ml-auto">${forecastFor(commodity.name) ? '' : trendBadge(commodity.forecast)}</div>
@@ -120,7 +120,7 @@ export function renderMarket(initialId) {
         ${[...commodity.mandis].sort((a, b) => b.price - a.price).map(mandiRowHtml).join('')}
       </div>
       <p id="live-note" class="text-[10px] text-muted-foreground mt-2"></p>
-      <a href="#/lots" id="create-lot-cta" class="mt-5 w-full inline-flex items-center justify-center gap-1.5 bg-primary text-primary-foreground font-bold py-3 rounded-xl hover:opacity-90 transition">${icon('plus', 'w-4 h-4')}Create Lot for ${esc(commodity.name)}</a>
+      <a href="#/lots" id="create-lot-cta" class="mt-5 w-full inline-flex items-center justify-center gap-1.5 bg-primary text-primary-foreground font-bold py-3 rounded-xl hover:opacity-90 transition">${icon('plus', 'w-4 h-4')}${tf('Create Lot for {crop}', { crop: esc(t(commodity.name)) })}</a>
     `;
   }
 
@@ -130,7 +130,7 @@ export function renderMarket(initialId) {
       <p class="text-white/90 mt-1 drop-shadow">${t('Mandi prices, price outlook &amp; the best time to sell')}</p>
     </div>
     <div class="px-4 md:px-6 flex gap-2 flex-wrap mb-4" id="commodity-chips">
-      ${D.COMMODITIES.map((c) => `<button data-c="${c.id}" class="commodity-btn inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border shadow-soft ${c.id === selected.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-white/95 backdrop-blur border-border text-muted-foreground'}">${cropThumb(c.name)}${esc(c.name)}</button>`).join('')}
+      ${D.COMMODITIES.map((c) => `<button data-c="${c.id}" class="commodity-btn inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border shadow-soft ${c.id === selected.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-white/95 backdrop-blur border-border text-muted-foreground'}">${cropThumb(c.name)}${esc(t(c.name))}</button>`).join('')}
     </div>
     <div class="px-4 md:px-6">
       <div class="card p-4" id="market-body">${body(selected)}</div>
@@ -181,7 +181,7 @@ export function renderMarket(initialId) {
       } catch (e) {
         if (current !== commodity) return;
         badge.innerHTML = liveBadgeHtml('fallback');
-        note.textContent = 'Live eNAM feed unavailable right now — showing recent mandi trend.';
+        note.textContent = t('Live eNAM feed unavailable right now — showing recent mandi trend.');
       }
     }
 

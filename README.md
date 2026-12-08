@@ -2,7 +2,7 @@
 
 <img src="docs/banner.jpg" alt="Kisan Mitra — market intelligence for farmers, buyers and FPOs" width="100%" />
 
-**A full-stack, trilingual marketplace that helps farmers decide _when_, _where_ and _to whom_ to sell — live bidding, price forecasting on real mandi data, and a tool-using AI assistant.**
+**A full-stack marketplace in six languages that helps farmers decide _when_, _where_ and _to whom_ to sell — live bidding, price forecasting on real mandi data, and a tool-using AI assistant.**
 
 <!-- TODO(owner): live link — after deploying (docs/DEPLOY.md), replace the line below with the URL -->
 Live demo: _not deployed yet_ · [Run it locally in one command](#-run-it) · [Results](#-results) · [Architecture](#%EF%B8%8F-architecture) · [API](docs/API.md)
@@ -15,7 +15,7 @@ Live demo: _not deployed yet_ · [Run it locally in one command](#-run-it) · [R
 ![JavaScript](https://img.shields.io/badge/app-vanilla%20JS%20%2B%20PWA-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![ML](https://img.shields.io/badge/ML-LightGBM%20walk--forward-0F766E?style=flat-square)
 ![AI](https://img.shields.io/badge/AI-Claude%20tool%20use-7C3AED?style=flat-square)
-![Languages](https://img.shields.io/badge/UI-English%20%C2%B7%20%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A5%80%20%C2%B7%20%E0%A4%AE%E0%A4%B0%E0%A4%BE%E0%A4%A0%E0%A5%80-16A34A?style=flat-square)
+![Languages](https://img.shields.io/badge/UI-6%20languages-16A34A?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-2563EB?style=flat-square)
 
 </div>
@@ -50,7 +50,7 @@ Built for Smart India Hackathon 2026, **Problem Statement 26132** (*strengthenin
 
 | Role | Highlights |
 |---|---|
-| 🧑‍🌾 **Farmer** | Sell-or-hold advice with reasons, net return after transport and commission, live reverse bidding, 24-hour cancel window, order tracking and receipts, FPO pooling with price tiers, shared trucks, storage calculator, photo grading, grievances, **demand board** (see what buyers want and offer a lot), **price alerts** (a target price or a forecast rise, at one market or within a distance, with push notifications), **fair-price check** against prices other farmers reported plus MSP, **buyer ratings** (paid on time), **chat with bidders** (quick replies in three languages, photos, report and block), **create a lot by speaking** (Hindi, Marathi or English, checked on screen before saving), **crop health check** from a leaf photo (not a diagnosis), **forward contracts** (sell a coming harvest at a fixed or mandi-linked price), **My Earnings** (by crop and month, against the same-day mandi average, pending payments, CSV), works offline and syncs later |
+| 🧑‍🌾 **Farmer** | Sell-or-hold advice with reasons, net return after transport and commission, live reverse bidding, 24-hour cancel window, order tracking and receipts, FPO pooling with price tiers, shared trucks, storage calculator, photo grading, grievances, **demand board** (see what buyers want and offer a lot), **price alerts** (a target price or a forecast rise, at one market or within a distance, with push notifications), **fair-price check** against prices other farmers reported plus MSP, **buyer ratings** (paid on time), **chat with bidders** (quick replies in your language, photos, report and block), **create a lot by speaking** (English, Hindi, Bengali, Marathi, Telugu or Tamil, checked on screen before saving), **crop health check** from a leaf photo (not a diagnosis), **forward contracts** (sell a coming harvest at a fixed or mandi-linked price), **My Earnings** (by crop and month, against the same-day mandi average, pending payments, CSV), works offline and syncs later |
 | 🏢 **Buyer** | Browse real farmers' lots, bid, withdraw, follow orders, business verification profile, **chat with the farmer** about a lot or order, **forward contracts** with a printable agreement, **spend by crop and supplier** with CSV export, **demand board** (say what you want and your ceiling price; farmers growing it are told) |
 | 🤝 **FPO operator** | Members and pooled lots, verified buyers, market view, **member totals and expected pool premiums** (only for farmers who chose to share, after verification) |
 | 🛡️ **Admin** | Approve or reject buyer KYC and FPO operators with notes, **grievance queue** (assign, escalate, resolve, response times), suspend accounts, **review reported chats**, decide disputed contract defaults, **metrics** and an **audit log** of every admin action |
@@ -132,13 +132,13 @@ The naive baseline is the price on the same weekday a week before the day being 
 
 | Suite | Tests |
 |---|---:|
-| Front end (`node --test`) | 262 |
-| API (`unittest`) | 248 |
+| Front end (`node --test`) | 283 |
+| API (`unittest`) | 265 |
 | ML pipeline (`unittest`) | 36 |
 | Browser end-to-end (Playwright) | 11 |
-| **Total** | **557** |
+| **Total** | **595** |
 
-Interface languages: 3 (English, हिंदी, मराठी).
+Interface languages: 6 (English, हिंदी, বাংলা, मराठी, తెలుగు, தமிழ்).
 
 <sub>Generated by `python scripts/readme_results.py`; do not edit by hand.</sub>
 
@@ -247,7 +247,8 @@ CI runs all of these (except the long simulation) and builds the Docker image.
 - The forecasting model does not beat simple baselines overall, and the committed data is out of date; price data after October 2025 is thin in the source copy.
 - The assistant and photo grading have not been evaluated against the live API or labelled photos.
 - Single server with SQLite and in-process events: one instance only. No TLS of its own (use a proxy), OTP, password reset or payments.
-- Hindi and Marathi cover the fixed interface text (tests enforce that no English label sits in a page template untranslated). Still English: the sell/hold advice sentences generated in `js/logic.js`, sample-data names and descriptions, and text written by other users (buyer names, notes). The Hindi/Marathi wording was written by me and has not been reviewed by a native speaker.
+- Hindi, Bengali, Marathi, Telugu and Tamil cover the fixed interface text (tests enforce that no English label sits in a page template untranslated). Still English: the sell/hold advice sentences generated in `js/logic.js`, sample-data names, descriptions and advisories (weather, soil), units and dates, and text written by other users (buyer names, notes). The translations were largely written with an AI assistant and **have not been reviewed by a native speaker**.
+- Voice input and spoken replies depend on what the browser and device offer for each language, and have not been tested with recorded speech.
 - Without a backend, data stays in the browser and can be edited by whoever uses it. The demand board, ratings, farmer-reported prices and the offline outbox need the backend.
 - Ratings and the fair-price check start empty: they become useful only once enough real users take part. Reputation is shown as "new" until 3 ratings.
 - The crop health check is not a diagnosis: it has not been tested on labelled field photos, its reference notes are unreviewed, and the filter that removes pesticide names and doses is a word list that can miss things.

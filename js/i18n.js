@@ -4,9 +4,15 @@
 // missing, so untranslated copy never breaks — it just stays in English.
 import { store } from './store.js';
 import { esc } from './util.js';
+import { LANGS } from './langs.js';
+import BN from './lang/bn.js';
+import TE from './lang/te.js';
+import TA from './lang/ta.js';
 
-const LANG_CODE = { English: 'en', 'हिंदी': 'hi', 'मराठी': 'mr' };
+const LANG_CODE = Object.fromEntries(LANGS.map((l) => [l.name, l.code]));
 
+// Hindi and Marathi sit beside each English string here; the other languages are in js/lang/.
+/** @type {Record<string, Record<string, string>>} */
 export const DICT = {
   // nav
   'Home': { hi: 'होम', mr: 'मुख्यपृष्ठ' },
@@ -1076,7 +1082,56 @@ export const DICT = {
   'Farm help': { hi: 'खेती में मदद', mr: 'शेतीसाठी मदत' },
   'Delivery & money': { hi: 'ढुलाई और पैसा', mr: 'वाहतूक आणि पैसे' },
   'Help & support': { hi: 'मदद और सहायता', mr: 'मदत आणि सहाय्य' },
+  'This browser cannot listen in this language. Type instead.': { hi: 'यह ब्राउज़र इस भाषा में सुन नहीं सकता। लिखकर पूछें।', mr: 'हा ब्राउझर या भाषेत ऐकू शकत नाही. टाइप करा.' },
+  'Voice recognition needs an internet connection.': { hi: 'आवाज़ पहचानने के लिए इंटरनेट चाहिए।', mr: 'आवाज ओळखण्यासाठी इंटरनेट लागते.' },
+  'No microphone was found.': { hi: 'कोई माइक्रोफ़ोन नहीं मिला।', mr: 'मायक्रोफोन सापडला नाही.' },
+  'This device has no {lang} voice, so replies are shown as text. You can add one in the text-to-speech settings.': { hi: 'इस डिवाइस में {lang} आवाज़ नहीं है, इसलिए जवाब लिखकर दिखेंगे। टेक्स्ट-टू-स्पीच सेटिंग में आवाज़ जोड़ सकते हैं।', mr: 'या डिव्हाइसमध्ये {lang} आवाज नाही, म्हणून उत्तरे मजकुरात दिसतील. टेक्स्ट-टू-स्पीच सेटिंगमध्ये आवाज जोडू शकता.' },
+
+  // fixed text on the quality, FPO, market and profile screens; chart days
+  'AI visual pre-grading across 6 compliance checks — colour, size, shape, defects, maturity &amp; disease/pest damage': { hi: 'फ़ोटो से एआई द्वारा 6 जाँचें — रंग, आकार, बनावट, खराबी, पकाव और रोग/कीट क्षति', mr: 'फोटोवरून एआयच्या 6 तपासण्या — रंग, आकार, घडण, दोष, पक्वता आणि रोग/कीड नुकसान' },
+  'Upload Produce Image': { hi: 'उपज की फ़ोटो अपलोड करें', mr: 'मालाचा फोटो अपलोड करा' },
+  'Click to upload or take a photo — supports JPG, PNG up to 10MB': { hi: 'अपलोड करने या फ़ोटो लेने के लिए दबाएँ — JPG, PNG, 10MB तक', mr: 'अपलोड करण्यासाठी किंवा फोटो काढण्यासाठी दाबा — JPG, PNG, 10MB पर्यंत' },
+  'Tips for Better Grading': { hi: 'बेहतर ग्रेडिंग के लिए सुझाव', mr: 'चांगल्या ग्रेडिंगसाठी सूचना' },
+  'Take clear, well-lit photos of the produce sample': { hi: 'उपज के नमूने की साफ़, अच्छी रोशनी वाली फ़ोटो लें', mr: 'मालाच्या नमुन्याचे स्पष्ट, चांगल्या प्रकाशातील फोटो काढा' },
+  'Include a representative scoop, not just the best-looking pieces': { hi: 'सिर्फ़ सबसे अच्छे दाने नहीं, पूरे माल जैसा नमूना रखें', mr: 'फक्त सर्वात चांगले नग नाही, एकूण मालासारखा नमुना घ्या' },
+  'Avoid blurry or dark images for accurate grading': { hi: 'सही ग्रेड के लिए धुंधली या अँधेरी फ़ोटो न लें', mr: 'अचूक ग्रेडसाठी अस्पष्ट किंवा काळोखातील फोटो टाळा' },
+  'Grading result determines which buyers/specs your lot matches': { hi: 'ग्रेड से तय होता है कि आपका लॉट किन खरीदारों की शर्तों से मेल खाता है', mr: 'ग्रेडवरून तुमचा लॉट कोणत्या खरेदीदारांच्या अटींशी जुळतो हे ठरते' },
+  'Uniform, deep colour typical of the variety at peak quality.': { hi: 'किस्म के अनुसार एक-सा, गहरा और बढ़िया रंग।', mr: 'वाणानुसार एकसारखा, गडद आणि उत्तम रंग.' },
+  'Some colour variation detected — within range for most buyers, but below premium spec.': { hi: 'रंग में कुछ अंतर दिखा — अधिकतर खरीदारों को चलेगा, पर प्रीमियम स्तर से कम।', mr: 'रंगात थोडा फरक आढळला — बहुतेक खरेदीदारांना चालेल, पण प्रीमियम दर्जापेक्षा कमी.' },
+  'Size falls within the standard grading bracket for this crop.': { hi: 'आकार इस फसल के मानक दायरे में है।', mr: 'आकार या पिकाच्या प्रमाणित मर्यादेत आहे.' },
+  'Noticeable size variation across the sample — may affect premium-grade pricing.': { hi: 'नमूने में आकार का साफ़ अंतर — प्रीमियम भाव पर असर पड़ सकता है।', mr: 'नमुन्यात आकारात लक्षणीय फरक — प्रीमियम भावावर परिणाम होऊ शकतो.' },
+  'Regular, well-formed shape with no notable irregularities.': { hi: 'नियमित, सुडौल आकृति; कोई खास गड़बड़ी नहीं।', mr: 'नियमित, सुबक घडण; विशेष अनियमितता नाही.' },
+  'Minor shape irregularities detected — cosmetic, unlikely to affect price much.': { hi: 'आकृति में थोड़ी गड़बड़ी — सिर्फ़ दिखावट की, भाव पर ज़्यादा असर नहीं।', mr: 'घडणीत किरकोळ अनियमितता — फक्त दिसण्यापुरती, भावावर फारसा परिणाम नाही.' },
+  'No visible cuts, bruising or blemishes detected.': { hi: 'कोई कट, चोट या दाग नहीं दिखा।', mr: 'काप, मार किंवा डाग आढळले नाहीत.' },
+  'Minor surface blemishes detected — worth a closer manual check before listing.': { hi: 'सतह पर हल्के दाग — लॉट डालने से पहले हाथ से जाँच लें।', mr: 'पृष्ठभागावर किरकोळ डाग — लॉट टाकण्यापूर्वी हाताने तपासा.' },
+  'Harvested at optimal maturity for transport and shelf life.': { hi: 'ढुलाई और टिकाऊपन के लिए सही पकाव पर तोड़ा गया।', mr: 'वाहतूक आणि टिकवणीसाठी योग्य पक्वतेवर काढणी.' },
+  'Slightly under- or over-ripe — still sellable, but sell sooner rather than hold.': { hi: 'थोड़ा कच्चा या ज़्यादा पका — बिक सकता है, पर रोकने के बजाय जल्दी बेचें।', mr: 'थोडे कच्चे किंवा जास्त पिकलेले — विकता येईल, पण साठवण्यापेक्षा लवकर विका.' },
+  'No signs of disease or pest damage detected.': { hi: 'रोग या कीट से नुकसान के कोई निशान नहीं।', mr: 'रोग किंवा किडीच्या नुकसानीची चिन्हे नाहीत.' },
+  'Possible early-stage pest or disease marks detected — inspect the full lot closely.': { hi: 'कीट या रोग के शुरुआती निशान हो सकते हैं — पूरे लॉट को ध्यान से देखें।', mr: 'कीड किंवा रोगाची सुरुवातीची चिन्हे असू शकतात — संपूर्ण लॉट नीट तपासा.' },
+  'Combine your lot with nearby farmers for stronger bargaining power': { hi: 'मोलभाव की ताकत बढ़ाने के लिए अपना लॉट आस-पास के किसानों के साथ मिलाएँ', mr: 'सौदेबाजीची ताकद वाढवण्यासाठी तुमचा लॉट जवळच्या शेतकऱ्यांसोबत एकत्र करा' },
+  'Access bulk buyers who need consistent volume & quality': { hi: 'एक-सी मात्रा और गुणवत्ता चाहने वाले थोक खरीदारों तक पहुँचें', mr: 'सातत्याने प्रमाण आणि दर्जा हवा असणाऱ्या घाऊक खरेदीदारांपर्यंत पोहोचा' },
+  'Shared logistics reduces per-farmer transport cost': { hi: 'साझा ढुलाई से हर किसान का भाड़ा घटता है', mr: 'सामायिक वाहतुकीमुळे प्रत्येक शेतकऱ्याचा खर्च कमी होतो' },
+  'FPO-verified quality records speed up buyer trust': { hi: 'एफपीओ से जाँचे गुणवत्ता रिकॉर्ड से खरीदार का भरोसा जल्दी बनता है', mr: 'एफपीओने तपासलेल्या दर्जा नोंदींमुळे खरेदीदाराचा विश्वास लवकर बसतो' },
+  'Create Lot for {crop}': { hi: '{crop} के लिए लॉट बनाएँ', mr: '{crop} साठी लॉट तयार करा' },
+  'Live eNAM feed unavailable right now — showing recent mandi trend.': { hi: 'लाइव eNAM भाव अभी उपलब्ध नहीं — हाल का मंडी रुझान दिखाया जा रहा है।', mr: 'लाइव्ह eNAM भाव सध्या उपलब्ध नाहीत — अलीकडचा बाजार कल दाखवत आहोत.' },
+  'Member since {date}': { hi: '{date} से सदस्य', mr: '{date} पासून सदस्य' },
+  'Avg. Gain': { hi: 'औसत लाभ', mr: 'सरासरी फायदा' },
+  'Members': { hi: 'सदस्य', mr: 'सदस्य' },
+  'Open menu': { hi: 'मेनू खोलें', mr: 'मेनू उघडा' },
+  'Close menu': { hi: 'मेनू बंद करें', mr: 'मेनू बंद करा' },
+  'Today': { hi: 'आज', mr: 'आज' },
+  'Mon': { hi: 'सोम', mr: 'सोम' },
+  'Tue': { hi: 'मंगल', mr: 'मंगळ' },
+  'Wed': { hi: 'बुध', mr: 'बुध' },
+  'Thu': { hi: 'गुरु', mr: 'गुरु' },
+  'Fri': { hi: 'शुक्र', mr: 'शुक्र' },
+  'Sat': { hi: 'शनि', mr: 'शनि' },
+  'Sun': { hi: 'रवि', mr: 'रवि' },
 };
+
+for (const [code, table] of Object.entries({ bn: BN, te: TE, ta: TA })) {
+  for (const [key, text] of Object.entries(table)) if (DICT[key]) DICT[key][code] = text;
+}
 
 export function currentLangCode() {
   return LANG_CODE[store.get().language] || 'en';
@@ -1094,7 +1149,7 @@ export function tf(key, params = {}) {
   return t(key).replace(/\{(\w+)\}/g, (m, name) => (name in params ? String(params[name]) : m));
 }
 
-const GREETING = { en: 'Namaste', hi: 'नमस्ते', mr: 'नमस्कार' };
+const GREETING = Object.fromEntries(LANGS.map((l) => [l.code, l.greeting]));
 export function greet(name) {
   return `${GREETING[currentLangCode()]}, ${esc(name)}!`;
 }

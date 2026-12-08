@@ -39,7 +39,7 @@ export function renderWeather() {
       <div class="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0">
         ${w.daily.map((d) => `
           <div class="card p-3 text-center shrink-0 w-[92px]">
-            <div class="text-xs font-bold">${d.day}</div>
+            <div class="text-xs font-bold">${t(d.day)}</div>
             <div class="text-primary flex justify-center my-1.5">${icon(d.icon, 'w-6 h-6')}</div>
             <div class="text-sm font-extrabold">${d.max}°</div>
             <div class="text-xs text-muted-foreground">${d.min}°</div>

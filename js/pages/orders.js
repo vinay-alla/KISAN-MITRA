@@ -51,10 +51,10 @@ export function renderOrders() {
         </div>
         <div class="flex items-center mt-4 mb-1">
           ${D.ORDER_STAGES.map((s, i) => `
-            <div class="flex-1 flex flex-col items-center relative">
+            <div class="flex-1 min-w-0 flex flex-col items-center relative">
               ${i > 0 ? `<div class="absolute right-1/2 top-3 w-full h-0.5 ${i <= stage ? 'bg-primary' : 'bg-border'}" style="left:-50%"></div>` : ''}
               <div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold z-10 ${i <= stage ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}">${i < stage ? icon('check', 'w-3.5 h-3.5') : i + 1}</div>
-              <span class="text-[9px] font-semibold text-center mt-1 ${i <= stage ? 'text-foreground' : 'text-muted-foreground'}">${esc(t(s))}</span>
+              <span class="text-[9px] font-semibold text-center mt-1 w-full break-words px-0.5 ${i <= stage ? 'text-foreground' : 'text-muted-foreground'}">${esc(t(s))}</span>
             </div>`).join('')}
         </div>
         ${stage === 0 ? `<a href="#/logistics" class="mt-3 flex items-center gap-1.5 text-xs font-bold text-primary">${icon('truck', 'w-3.5 h-3.5')}${t('Arrange transport or storage')}</a>` : ''}

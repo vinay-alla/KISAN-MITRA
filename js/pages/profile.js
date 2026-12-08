@@ -7,7 +7,7 @@ import { store } from '../store.js';
 import { toast } from '../ui.js';
 import { esc, initials } from '../util.js';
 import { mountKyc } from './kyc.js';
-import { card, currentFarmer, navigateTo, openEditProfileModal, pageWrap, prototypeDisclaimerHtml, renderBuyerProfile, renderFpoOperatorProfile } from './shared.js';
+import { card, currentFarmer, languageButtonsHtml, navigateTo, openEditProfileModal, pageWrap, prototypeDisclaimerHtml, renderBuyerProfile, renderFpoOperatorProfile } from './shared.js';
 
 export function renderProfile() {
   const role = store.get().user?.role;
@@ -42,7 +42,7 @@ function renderFarmerProfile() {
           <div class="flex-1 min-w-0">
             <div class="font-extrabold text-lg">${esc(F.fullName)}</div>
             <div class="text-xs text-muted-foreground">${esc(F.phone)}</div>
-            <div class="text-xs text-muted-foreground">${esc(F.location)} · Member since ${esc(F.memberSince)}</div>
+            <div class="text-xs text-muted-foreground">${esc(F.location)} · ${tf('Member since {date}', { date: esc(F.memberSince) })}</div>
           </div>
           <button id="edit-profile-btn" class="text-xs font-bold text-primary shrink-0 inline-flex items-center gap-1">${icon('edit', 'w-3.5 h-3.5')}${t('Edit Profile')}</button>
         </div>
@@ -57,7 +57,7 @@ function renderFarmerProfile() {
       <h3 class="font-extrabold mb-3 flex items-center gap-2 text-white drop-shadow-md">${icon('languages', 'w-4 h-4')}${t('Language')}</h3>
       ${card(`
         <div class="grid grid-cols-3 gap-2" id="lang-options">
-          ${['English', 'हिंदी', 'मराठी'].map((l) => `<button data-lang="${l}" class="lang-btn text-sm font-bold py-2.5 rounded-xl border ${st.language === l ? 'bg-primary text-primary-foreground border-primary' : 'border-border'}">${l}</button>`).join('')}
+          ${languageButtonsHtml(st.language)}
         </div>
       `)}
     </div>

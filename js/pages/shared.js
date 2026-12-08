@@ -5,6 +5,8 @@ import { api } from '../api.js';
 import * as D from '../data.js';
 import { forecastFor } from '../forecast.js';
 import { currentLangCode, t, tf } from '../i18n.js';
+import { LANGS } from '../langs.js';
+import { SPEECH_LOCALE, listenError, sayAloud, stopSpeaking } from '../speech.js';
 import { icon } from '../icons.js';
 import { GRIEVANCE_TYPES, currentMsp, mspGap, priceCheck, sellOrHoldAnalysis, validateGrievance } from '../logic.js';
 import { allLots, allOrders, endSession, isRemote, pull as pullNow } from '../remote.js';
@@ -131,7 +133,7 @@ export function sparkline(trend, days) {
         : `height:${h}px;background-image:linear-gradient(180deg, hsl(142 45% 82%), hsl(142 40% 72%))`;
       return `<div class="flex-1 flex flex-col items-center gap-1.5">
         <div class="w-full rounded-t-md transition-all" style="${style}"></div>
-        <span class="text-[10px] font-semibold ${isLast ? 'text-primary' : 'text-muted-foreground'}">${days[i]}</span>
+        <span class="text-[10px] font-semibold ${isLast ? 'text-primary' : 'text-muted-foreground'}">${t(days[i])}</span>
       </div>`;
     }).join('')}
   </div>`;
@@ -164,12 +166,13 @@ export function currentFpoOperator() {
   return { ...D.DEFAULT_FPO_OPERATOR, ...(u && u.role === 'fpo_operator' ? u : {}) };
 }
 
-export const SPEECH_LOCALE = { en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' };
+export { SPEECH_LOCALE };
 
 export function speakOrToast(input) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toast('Voice input not supported in this browser — try Chrome on Android/desktop.', { tone: 'error', icon: 'mic' }); return; }
   try {
+    stopSpeaking();
     const rec = new SR();
     rec.lang = SPEECH_LOCALE[currentLangCode()] || 'en-IN';
     rec.interimResults = false;
@@ -180,28 +183,33 @@ export function speakOrToast(input) {
       input.value = text;
       toast(tf('Heard: "{text}"', { text }), { tone: 'success', icon: 'mic' });
     };
-    rec.onerror = () => toast('Could not hear you clearly. Try again.', { tone: 'error', icon: 'mic' });
+    rec.onerror = (e) => { const message = listenError(e?.error); if (message) toast(message, { tone: 'error', icon: 'mic' }); };
     rec.start();
   } catch (e) {
     toast('Voice input unavailable right now.', { tone: 'error', icon: 'mic' });
   }
 }
 
-// Text-to-speech for the assistant's replies — turns the chat from "type into a bot" into
-// an actual voice assistant that talks back, in the farmer/buyer's selected language.
-// Respects the same voiceEnabled preference set on the Profile page.
+// Spoken replies, in the language the reply is written in. Respects the preference set on the Profile page.
+// A device without a voice for that language is told once, rather than staying silent without a word.
+const voiceMissingTold = new Set();
 export function speak(text) {
   if (!window.speechSynthesis || store.get().voiceEnabled === false) return;
   try {
-    window.speechSynthesis.cancel();
-    const clean = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
-    if (!clean) return;
-    const utter = new SpeechSynthesisUtterance(clean);
-    utter.lang = SPEECH_LOCALE[currentLangCode()] || 'en-IN';
-    utter.rate = 0.98;
-    utter.pitch = 1;
-    window.speechSynthesis.speak(utter);
-  } catch (e) {}
+    sayAloud(text, {
+      appCode: currentLangCode(),
+      onNoVoice: (code) => {
+        if (voiceMissingTold.has(code)) return;
+        voiceMissingTold.add(code);
+        const name = LANGS.find((l) => l.code === code)?.name || code;
+        toast(tf('This device has no {lang} voice, so replies are shown as text. You can add one in the text-to-speech settings.', { lang: name }), { icon: 'volumeOff' });
+      },
+    });
+  } catch (e) { /* speaking is a convenience: the text is on screen */ }
+}
+
+export function languageButtonsHtml(current) {
+  return LANGS.map((l) => `<button data-lang="${l.name}" lang="${l.code}" aria-pressed="${current === l.name}" class="lang-btn text-sm font-bold py-2.5 rounded-xl border ${current === l.name ? 'bg-primary text-primary-foreground border-primary' : 'border-border'}">${l.name}</button>`).join('');
 }
 
 // Reads the device's real GPS position, reverse-geocodes it to a place name (OpenStreetMap
@@ -637,7 +645,7 @@ export function renderFpoOperatorProfile() {
       <h3 class="font-extrabold mb-3 flex items-center gap-2 text-white drop-shadow-md">${icon('languages', 'w-4 h-4')}${t('Language')}</h3>
       ${card(`
         <div class="grid grid-cols-3 gap-2">
-          ${['English', 'हिंदी', 'मराठी'].map((l) => `<button data-lang="${l}" class="lang-btn text-sm font-bold py-2.5 rounded-xl border ${st.language === l ? 'bg-primary text-primary-foreground border-primary' : 'border-border'}">${l}</button>`).join('')}
+          ${languageButtonsHtml(st.language)}
         </div>
       `)}
     </div>
@@ -754,7 +762,7 @@ export function renderBuyerProfile() {
       <h3 class="font-extrabold mb-3 flex items-center gap-2 text-white drop-shadow-md">${icon('languages', 'w-4 h-4')}${t('Language')}</h3>
       ${card(`
         <div class="grid grid-cols-3 gap-2">
-          ${['English', 'हिंदी', 'मराठी'].map((l) => `<button data-lang="${l}" class="lang-btn text-sm font-bold py-2.5 rounded-xl border ${st.language === l ? 'bg-primary text-primary-foreground border-primary' : 'border-border'}">${l}</button>`).join('')}
+          ${languageButtonsHtml(st.language)}
         </div>
       `)}
     </div>

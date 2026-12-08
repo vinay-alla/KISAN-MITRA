@@ -137,7 +137,7 @@ REGISTRY = {
     'get_weather': (get_weather, _spec('get_weather', 'Five day weather outlook for a Maharashtra district.', {'district': {'type': 'string', 'enum': list(DISTRICTS)}})),
     'list_my_lots': (list_my_lots, _spec('list_my_lots', "The signed-in user's own produce lots and their status.")),
     'draft_lot': (draft_lot, _spec('draft_lot', 'Prepare (not create) a new lot for a farmer to review and confirm. Only use when they ask to list produce and you know crop, quantity and grade.', {'crop': _CROP, 'quantity': _QTY, 'grade': _GRADE}, ['crop', 'quantity', 'grade'])),
-    'search_schemes': (search_schemes, _spec('search_schemes', 'Search notes on government schemes (PM-KISAN, e-NAM, MSP, PMFBY). Use for questions about schemes, eligibility, insurance or support prices. Queries may be in English, Hindi or Marathi.', {'query': {'type': 'string'}}, ['query'])),
+    'search_schemes': (search_schemes, _spec('search_schemes', 'Search notes on government schemes (PM-KISAN, e-NAM, MSP, PMFBY). Use for questions about schemes, eligibility, insurance or support prices. Queries may be in English, Hindi, Bengali, Marathi, Telugu or Tamil.', {'query': {'type': 'string'}}, ['query'])),
 }
 
 

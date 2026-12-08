@@ -20,7 +20,7 @@ export function renderFpoMembers() {
       ${[[F.members, 'Members'], [totalVolume, 'Total Qtl'], [new Set(D.FPO_MEMBER_LOTS.map((m) => m.farmer)).size, 'Active Contributors']].map(([v, l]) => card(`<div class="text-center"><div class="text-lg font-extrabold text-primary">${v}</div><div class="text-[10px] text-muted-foreground font-semibold mt-0.5">${t(l)}</div></div>`)).join('')}
     </div>
     <div class="px-4 md:px-6 flex gap-2 flex-wrap mb-4">
-      ${crops.map((c, i) => `<button data-crop="${c}" class="crop-btn text-xs font-bold px-3 py-1.5 rounded-full border shadow-soft ${i === 0 ? 'bg-primary text-primary-foreground border-primary' : 'bg-white/95 backdrop-blur border-border text-muted-foreground'}">${c}</button>`).join('')}
+      ${crops.map((c, i) => `<button data-crop="${c}" class="crop-btn text-xs font-bold px-3 py-1.5 rounded-full border shadow-soft ${i === 0 ? 'bg-primary text-primary-foreground border-primary' : 'bg-white/95 backdrop-blur border-border text-muted-foreground'}">${t(c)}</button>`).join('')}
     </div>
     <div class="px-4 md:px-6 space-y-3" id="members-list"></div>
   `);

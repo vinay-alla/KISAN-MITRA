@@ -17,12 +17,12 @@ _HOUR = 3_600_000
 _DAY = 24 * _HOUR
 
 messages.add({
-    'kyc.approved.title': {'en': 'Your details were approved', 'hi': 'आपका विवरण मंज़ूर हो गया', 'mr': 'तुमचा तपशील मंजूर झाला'},
-    'kyc.rejected.title': {'en': 'Your details were not approved', 'hi': 'आपका विवरण मंज़ूर नहीं हुआ', 'mr': 'तुमचा तपशील मंजूर झाला नाही'},
-    'grievance.review.title': {'en': 'Grievance {id}: Under Review', 'hi': 'शिकायत {id}: समीक्षा में', 'mr': 'तक्रार {id}: तपासणी सुरू'},
-    'grievance.escalated.title': {'en': 'Grievance {id}: escalated', 'hi': 'शिकायत {id}: आगे भेजी गई', 'mr': 'तक्रार {id}: वरिष्ठांकडे पाठवली'},
-    'grievance.resolved.title': {'en': 'Grievance {id}: Resolved', 'hi': 'शिकायत {id}: सुलझ गई', 'mr': 'तक्रार {id}: सोडवली'},
-    'chat.warning.title': {'en': 'Warning from support about a chat', 'hi': 'एक चैट के बारे में सहायता टीम की चेतावनी', 'mr': 'एका चॅटबद्दल सहाय्य टीमचा इशारा'},
+    'kyc.approved.title': {'en': 'Your details were approved', 'hi': 'आपका विवरण मंज़ूर हो गया', 'mr': 'तुमचा तपशील मंजूर झाला', 'bn': 'আপনার তথ্য অনুমোদিত হয়েছে', 'te': 'మీ వివరాలు ఆమోదించబడ్డాయి', 'ta': 'உங்கள் விவரங்கள் ஒப்புதல் பெற்றன'},
+    'kyc.rejected.title': {'en': 'Your details were not approved', 'hi': 'आपका विवरण मंज़ूर नहीं हुआ', 'mr': 'तुमचा तपशील मंजूर झाला नाही', 'bn': 'আপনার তথ্য অনুমোদিত হয়নি', 'te': 'మీ వివరాలు ఆమోదించబడలేదు', 'ta': 'உங்கள் விவரங்களுக்கு ஒப்புதல் கிடைக்கவில்லை'},
+    'grievance.review.title': {'en': 'Grievance {id}: Under Review', 'hi': 'शिकायत {id}: समीक्षा में', 'mr': 'तक्रार {id}: तपासणी सुरू', 'bn': 'অভিযোগ {id}: পর্যালোচনায়', 'te': 'ఫిర్యాదు {id}: పరిశీలనలో ఉంది', 'ta': 'புகார் {id}: பரிசீலனையில்'},
+    'grievance.escalated.title': {'en': 'Grievance {id}: escalated', 'hi': 'शिकायत {id}: आगे भेजी गई', 'mr': 'तक्रार {id}: वरिष्ठांकडे पाठवली', 'bn': 'অভিযোগ {id}: উপরে পাঠানো হয়েছে', 'te': 'ఫిర్యాదు {id}: పై స్థాయికి పంపబడింది', 'ta': 'புகார் {id}: மேல்நிலைக்கு அனுப்பப்பட்டது'},
+    'grievance.resolved.title': {'en': 'Grievance {id}: Resolved', 'hi': 'शिकायत {id}: सुलझ गई', 'mr': 'तक्रार {id}: सोडवली', 'bn': 'অভিযোগ {id}: মীমাংসিত', 'te': 'ఫిర్యాదు {id}: పరిష్కరించబడింది', 'ta': 'புகார் {id}: தீர்க்கப்பட்டது'},
+    'chat.warning.title': {'en': 'Warning from support about a chat', 'hi': 'एक चैट के बारे में सहायता टीम की चेतावनी', 'mr': 'एका चॅटबद्दल सहाय्य टीमचा इशारा', 'bn': 'একটি চ্যাট নিয়ে সহায়তা দলের সতর্কবার্তা', 'te': 'ఒక చాట్ గురించి సహాయ బృందం నుండి హెచ్చరిక', 'ta': 'ஒரு அரட்டை குறித்து உதவிக் குழுவின் எச்சரிக்கை'},
 })
 
 

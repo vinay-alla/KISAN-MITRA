@@ -4,6 +4,8 @@ import { api } from '../api.js';
 import * as D from '../data.js';
 import { currentLangCode, t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
+import { LANGS } from '../langs.js';
+import { listenError, stopSpeaking } from '../speech.js';
 import { isRemote } from '../remote.js';
 import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
@@ -12,7 +14,7 @@ import { parseLot, toQuintals } from '../voice-lot.js';
 import { currentFarmer, findLot, SPEECH_LOCALE } from './shared.js';
 
 const GRADES = ['Premium Quality', 'Grade A', 'Grade B'];
-const LANGUAGES = [['en', 'English'], ['hi', 'हिंदी'], ['mr', 'मराठी']];
+const LANGUAGES = LANGS.map((l) => [l.code, l.name]);
 const UNIT_NAMES = { kg: 'kg', tonne: 'tonnes' };
 const field = 'w-full border rounded-xl px-3 py-2.5 bg-background mt-1';
 const labelClass = 'block text-xs font-bold text-muted-foreground mt-3';
@@ -103,6 +105,7 @@ export function openVoiceLot({ onSaved } = {}) {
 
       m.querySelector('#vl-mic')?.addEventListener('click', () => {
         stop();
+        stopSpeaking();
         error.textContent = '';
         const rec = new Recognition();
         recognition = rec;
@@ -111,7 +114,8 @@ export function openVoiceLot({ onSaved } = {}) {
         rec.maxAlternatives = 1;
         rec.onresult = (e) => { input.value = Array.from(e.results, (r) => r[0].transcript).join(' ').slice(0, 300); };
         rec.onerror = (e) => {
-          error.textContent = e.error === 'not-allowed' ? t('Microphone permission was refused. Type the sentence instead.') : t('Could not hear that. Try again, or type it.');
+          const message = e.error === 'no-speech' ? 'Could not hear that. Try again, or type it.' : listenError(e.error);
+          if (message) error.textContent = t(message);
         };
         rec.onend = () => { micLabel.textContent = t('Tap and speak'); };
         try { rec.start(); micLabel.textContent = t('Listening… speak now'); } catch { error.textContent = t('Could not hear that. Try again, or type it.'); }

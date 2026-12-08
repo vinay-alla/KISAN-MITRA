@@ -1,10 +1,12 @@
 // @ts-check
 // The assistant page.
 import { api } from '../api.js';
+import { REPLIES, mentions } from '../assistant-replies.js';
 import * as D from '../data.js';
 import { currentLangCode, t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { isRemote } from '../remote.js';
+import { listenError, stopSpeaking } from '../speech.js';
 import { store } from '../store.js';
 import { toast } from '../ui.js';
 import { esc } from '../util.js';
@@ -12,57 +14,61 @@ import { SPEECH_LOCALE, navigateTo, pageWrap, speak, validLotDraft } from './sha
 
 /* ---------------- AI ASSISTANT ---------------- */
 
-// Returns the string matching the app's current language (falls back to English), so the
-// assistant's replies — not just its UI chrome — are genuinely spoken/read in Hindi/Marathi.
-function pick(en, hi, mr) {
+// The reply in the app's current language, so that replies, not just the screen around them, are read and
+// spoken in it. `id` finds the Bengali, Telugu and Tamil texts; English is the last resort.
+function pick(id, en, hi, mr) {
   const code = currentLangCode();
-  return code === 'hi' ? hi : code === 'mr' ? mr : en;
+  if (code === 'hi') return hi;
+  if (code === 'mr') return mr;
+  const other = REPLIES[id]?.[code];
+  return typeof other === 'function' ? other(D.LOTS[0]) : other || en;
 }
 
-// Keyword lists include English, Hindi and Marathi terms so a query typed or *spoken* in any
-// of the app's languages is recognised — matching purely on the English substring would miss
-// every Hindi/Marathi question entirely.
-function has(t, ...words) { return words.some((w) => t.includes(w)); }
-
 function botReplyBuyer(text) {
-  const t = text.toLowerCase();
-  if (has(t, 'tomato', 'टमाटर', 'टोमॅटो', 'farmer', 'किसान', 'शेतकरी', 'supply', 'आपूर्ति', 'पुरवठा', 'available', 'उपलब्ध'))
+  if (mentions(text, 'fpo'))
     return pick(
-      `Ramesh Patil and Suresh Jadhav both have Premium Quality Tomato lots available near Nashik (30–40 Quintals, verified). Nashik Valley Farmers FPO can also aggregate larger volumes. Open Browse Lots to make an offer.`,
-      `रमेश पाटिल और सुरेश जाधव दोनों के पास नाशिक के पास प्रीमियम क्वालिटी टमाटर के लॉट उपलब्ध हैं (30–40 क्विंटल, सत्यापित)। नाशिक वैली फार्मर्स एफपीओ बड़ी मात्रा भी जुटा सकता है। ऑफ़र देने के लिए "लॉट ब्राउज़ करें" खोलें।`,
-      `रमेश पाटील आणि सुरेश जाधव या दोघांकडे नाशिकजवळ प्रीमियम दर्जाचे टोमॅटो लॉट उपलब्ध आहेत (30–40 क्विंटल, सत्यापित). नाशिक व्हॅली फार्मर्स एफपीओ मोठ्या प्रमाणात एकत्रीकरण करू शकते. ऑफर देण्यासाठी "लॉट ब्राउझ करा" उघडा.`,
-    );
-  if (has(t, 'price', 'mandi', 'market', 'कीमत', 'भाव', 'मंडी', 'बाज़ार', 'किंमत', 'बाजार'))
-    return pick(
-      "Tomato is trending up (+4-6% expected over 3 days) at Nashik APMC and Lasalgaon Mandi. Onion is trending down on higher arrivals — a good time to source at lower cost. Open Market Intelligence for the full breakdown.",
-      `नाशिक एपीएमसी और लासलगांव मंडी में टमाटर की कीमत बढ़ रही है (3 दिनों में +4-6% अनुमानित)। प्याज की कीमत ज़्यादा आवक के कारण घट रही है — कम कीमत पर खरीदने का अच्छा समय है। पूरी जानकारी के लिए "बाज़ार जानकारी" खोलें।`,
-      `नाशिक एपीएमसी आणि लासलगाव मंडईत टोमॅटोच्या किमती वाढत आहेत (3 दिवसांत +4-6% अपेक्षित). कांद्याची किंमत जास्त आवकमुळे घटत आहे — कमी किमतीत खरेदीसाठी चांगली वेळ आहे. संपूर्ण माहितीसाठी "बाजार माहिती" उघडा.`,
-    );
-  if (has(t, 'offer', 'status', 'ऑफ़र', 'स्थिति', 'ऑफर', 'स्थिती'))
-    return pick(
-      "Open My Offers to see the status of every offer you've sent — Pending, Accepted or Declined, with the farmer and amount for each.",
-      `आपके भेजे गए हर ऑफ़र की स्थिति देखने के लिए "मेरे ऑफ़र" खोलें — लंबित, स्वीकृत या अस्वीकृत, हर एक के साथ किसान और राशि।`,
-      `तुम्ही पाठवलेल्या प्रत्येक ऑफरची स्थिती पाहण्यासाठी "माझे ऑफर" उघडा — प्रलंबित, स्वीकृत किंवा नाकारलेले, प्रत्येकासह शेतकरी आणि रक्कम.`,
-    );
-  if (has(t, 'fpo', 'bulk', 'volume', 'एफपीओ', 'थोक', 'मात्रा', 'मोठ्या प्रमाणात'))
-    return pick(
+      'buyer.fpo',
       "Nashik Valley Farmers FPO pools 1,240+ quintals weekly across Tomato, Onion and Wheat — the most reliable option for consistent bulk volume. Open Verified Farmers & FPOs to view their lots.",
       `नाशिक वैली फार्मर्स एफपीओ हर हफ़्ते टमाटर, प्याज और गेहूँ में 1,240+ क्विंटल जुटाता है — लगातार थोक मात्रा के लिए सबसे भरोसेमंद विकल्प। उनके लॉट देखने के लिए "सत्यापित किसान और एफपीओ" खोलें।`,
       `नाशिक व्हॅली फार्मर्स एफपीओ दर आठवड्याला टोमॅटो, कांदा आणि गहू मिळून 1,240+ क्विंटल एकत्र करते — सातत्यपूर्ण मोठ्या प्रमाणासाठी सर्वात विश्वासार्ह पर्याय. त्यांचे लॉट पाहण्यासाठी "सत्यापित शेतकरी आणि एफपीओ" उघडा.`,
     );
-  if (has(t, 'quality', 'grade', 'गुणवत्ता', 'ग्रेड'))
+  if (mentions(text, 'supply'))
     return pick(
+      'buyer.supply',
+      `Ramesh Patil and Suresh Jadhav both have Premium Quality Tomato lots available near Nashik (30–40 Quintals, verified). Nashik Valley Farmers FPO can also aggregate larger volumes. Open Browse Lots to make an offer.`,
+      `रमेश पाटिल और सुरेश जाधव दोनों के पास नाशिक के पास प्रीमियम क्वालिटी टमाटर के लॉट उपलब्ध हैं (30–40 क्विंटल, सत्यापित)। नाशिक वैली फार्मर्स एफपीओ बड़ी मात्रा भी जुटा सकता है। ऑफ़र देने के लिए "लॉट ब्राउज़ करें" खोलें।`,
+      `रमेश पाटील आणि सुरेश जाधव या दोघांकडे नाशिकजवळ प्रीमियम दर्जाचे टोमॅटो लॉट उपलब्ध आहेत (30–40 क्विंटल, सत्यापित). नाशिक व्हॅली फार्मर्स एफपीओ मोठ्या प्रमाणात एकत्रीकरण करू शकते. ऑफर देण्यासाठी "लॉट ब्राउझ करा" उघडा.`,
+    );
+  if (mentions(text, 'price'))
+    return pick(
+      'buyer.price',
+      "Tomato is trending up (+4-6% expected over 3 days) at Nashik APMC and Lasalgaon Mandi. Onion is trending down on higher arrivals — a good time to source at lower cost. Open Market Intelligence for the full breakdown.",
+      `नाशिक एपीएमसी और लासलगांव मंडी में टमाटर की कीमत बढ़ रही है (3 दिनों में +4-6% अनुमानित)। प्याज की कीमत ज़्यादा आवक के कारण घट रही है — कम कीमत पर खरीदने का अच्छा समय है। पूरी जानकारी के लिए "बाज़ार जानकारी" खोलें।`,
+      `नाशिक एपीएमसी आणि लासलगाव मंडईत टोमॅटोच्या किमती वाढत आहेत (3 दिवसांत +4-6% अपेक्षित). कांद्याची किंमत जास्त आवकमुळे घटत आहे — कमी किमतीत खरेदीसाठी चांगली वेळ आहे. संपूर्ण माहितीसाठी "बाजार माहिती" उघडा.`,
+    );
+  if (mentions(text, 'offer'))
+    return pick(
+      'buyer.offer',
+      "Open My Offers to see the status of every offer you've sent — Pending, Accepted or Declined, with the farmer and amount for each.",
+      `आपके भेजे गए हर ऑफ़र की स्थिति देखने के लिए "मेरे ऑफ़र" खोलें — लंबित, स्वीकृत या अस्वीकृत, हर एक के साथ किसान और राशि।`,
+      `तुम्ही पाठवलेल्या प्रत्येक ऑफरची स्थिती पाहण्यासाठी "माझे ऑफर" उघडा — प्रलंबित, स्वीकृत किंवा नाकारलेले, प्रत्येकासह शेतकरी आणि रक्कम.`,
+    );
+  if (mentions(text, 'quality'))
+    return pick(
+      'buyer.quality',
       "Each lot lists its AI-assessed grade (Premium / Grade A / Grade B) so you can match your specification before making an offer.",
       `हर लॉट का एआई-मूल्यांकित ग्रेड (प्रीमियम / ग्रेड ए / ग्रेड बी) दिखाया जाता है, ताकि आप ऑफ़र करने से पहले अपनी ज़रूरत से मिला सकें।`,
       `प्रत्येक लॉटचा एआय-मूल्यांकित ग्रेड (प्रीमियम / ग्रेड ए / ग्रेड बी) दाखवला जातो, जेणेकरून ऑफर करण्यापूर्वी तुम्ही तुमच्या गरजेशी जुळवू शकता.`,
     );
-  if (has(t, 'hi', 'hello', 'namaste', 'नमस्ते', 'नमस्कार'))
+  if (mentions(text, 'hello'))
     return pick(
+      'buyer.hello',
       "Namaste! Ask me which farmers have your crop available, today's mandi prices, or your offer status — I'll help you source reliably.",
       `नमस्ते! मुझसे पूछें किस किसान के पास आपकी फ़सल उपलब्ध है, आज के मंडी भाव, या आपके ऑफ़र की स्थिति — मैं आपको भरोसे से खरीदने में मदद करूँगा।`,
       `नमस्कार! मला विचारा कोणत्या शेतकऱ्याकडे तुमचे पीक उपलब्ध आहे, आजचे बाजार भाव, किंवा तुमच्या ऑफरची स्थिती — मी तुम्हाला विश्वासाने खरेदी करण्यास मदत करेन.`,
     );
   return pick(
+    'buyer.other',
     "I can help you find verified farmers/FPOs, check mandi prices, and track your offers. Try asking a specific question, or tap one of the suggestions below.",
     `मैं आपको सत्यापित किसान/एफपीओ खोजने, मंडी भाव देखने और आपके ऑफ़र ट्रैक करने में मदद कर सकता हूँ। कोई खास सवाल पूछें, या नीचे दिए सुझावों में से किसी पर टैप करें।`,
     `मी तुम्हाला सत्यापित शेतकरी/एफपीओ शोधण्यास, बाजार भाव पाहण्यास आणि तुमचे ऑफर ट्रॅक करण्यास मदत करू शकतो. एखादा विशिष्ट प्रश्न विचारा, किंवा खालील सूचनांपैकी एकावर टॅप करा.`,
@@ -71,56 +77,64 @@ function botReplyBuyer(text) {
 
 function botReply(text) {
   if (store.get().user?.role === 'buyer') return botReplyBuyer(text);
-  const t = text.toLowerCase();
-  if (has(t, 'tomato', 'टमाटर', 'टोमॅटो') || (has(t, 'when', 'कब', 'कधी') && has(t, 'sell', 'बेच', 'विक')))
+  if (mentions(text, 'tomato') || (mentions(text, 'when') && mentions(text, 'sell')))
     return pick(
+      'farmer.lot',
       `Your Tomato lot (${D.LOTS[0].quantity} Quintals) is ready to sell now — the FPO Combined Lot option gives the best net return at ₹1,520/qtl after transport & commission. Prices are rising, so selling within 2 days is recommended. Check My Lots → ${D.LOTS[0].id} to accept the offer.`,
       `आपका टमाटर लॉट (${D.LOTS[0].quantity} क्विंटल) अभी बेचने के लिए तैयार है — एफपीओ संयुक्त लॉट विकल्प परिवहन और कमीशन के बाद ₹1,520/क्विंटल का सबसे अच्छा शुद्ध रिटर्न देता है। कीमतें बढ़ रही हैं, इसलिए 2 दिनों के भीतर बेचना बेहतर होगा। ऑफ़र स्वीकार करने के लिए "मेरे लॉट" → ${D.LOTS[0].id} देखें।`,
       `तुमचा टोमॅटो लॉट (${D.LOTS[0].quantity} क्विंटल) आता विकण्यासाठी तयार आहे — एफपीओ संयुक्त लॉट पर्याय वाहतूक आणि कमिशननंतर ₹1,520/क्विंटल हा सर्वोत्तम निव्वळ परतावा देतो. किमती वाढत आहेत, त्यामुळे 2 दिवसांत विकणे योग्य ठरेल. ऑफर स्वीकारण्यासाठी "माझे लॉट" → ${D.LOTS[0].id} पहा.`,
     );
-  if (has(t, 'buyer', 'verified', 'whom', 'खरीदार', 'सत्यापित', 'किसे', 'खरेदीदार', 'कोणाला'))
+  if (mentions(text, 'buyers'))
     return pick(
+      'farmer.buyers',
       "AgroFresh Exports Pvt Ltd (4.8★, verified, 8 km away) and Nashik Valley Farmers FPO (4.9★) are your top-matched verified buyers. Open Verified Buyers to request a quote.",
       `एग्रोफ्रेश एक्सपोर्ट्स प्रा. लि. (4.8★, सत्यापित, 8 किमी दूर) और नाशिक वैली फार्मर्स एफपीओ (4.9★) आपके लिए सबसे उपयुक्त सत्यापित खरीदार हैं। कोटेशन माँगने के लिए "सत्यापित खरीदार" खोलें।`,
       `अ‍ॅग्रोफ्रेश एक्सपोर्ट्स प्रा. लि. (4.8★, सत्यापित, 8 किमी दूर) आणि नाशिक व्हॅली फार्मर्स एफपीओ (4.9★) हे तुमच्यासाठी सर्वोत्तम जुळणारे सत्यापित खरेदीदार आहेत. कोटेशन मागवण्यासाठी "सत्यापित खरेदीदार" उघडा.`,
     );
-  if (has(t, 'net', 'return', 'profit', 'शुद्ध', 'रिटर्न', 'मुनाफ़ा', 'लाभ', 'निव्वळ', 'परतावा', 'नफा'))
+  if (mentions(text, 'net'))
     return pick(
+      'farmer.net',
       "Net return = base price − transport cost − commission − storage cost. For your Tomato lot, the best option nets ₹1,520/qtl versus ₹1,450/qtl at the local mandi — a ₹70/qtl improvement from smarter buyer matching.",
       `शुद्ध रिटर्न = आधार कीमत − परिवहन लागत − कमीशन − भंडारण लागत। आपके टमाटर लॉट के लिए, सबसे अच्छा विकल्प स्थानीय मंडी के ₹1,450/क्विंटल की तुलना में ₹1,520/क्विंटल देता है — बेहतर खरीदार मिलान से ₹70/क्विंटल का सुधार।`,
       `निव्वळ परतावा = मूळ किंमत − वाहतूक खर्च − कमिशन − साठवणूक खर्च. तुमच्या टोमॅटो लॉटसाठी, सर्वोत्तम पर्याय स्थानिक मंडईतील ₹1,450/क्विंटलच्या तुलनेत ₹1,520/क्विंटल देतो — चांगल्या खरेदीदार जुळणीमुळे ₹70/क्विंटलची सुधारणा.`,
     );
-  if (has(t, 'fpo', 'aggregat', 'pool', 'एफपीओ', 'समूह', 'एकत्र'))
+  if (mentions(text, 'fpo'))
     return pick(
+      'farmer.fpo',
       "Joining the FPO Combined Lot typically improves your price by about 9% versus selling individually, since pooled volume gives stronger bargaining power with bulk buyers. Open FPO Aggregation to join.",
       `एफपीओ संयुक्त लॉट में शामिल होने से आमतौर पर अकेले बेचने की तुलना में कीमत में लगभग 9% सुधार होता है, क्योंकि इकट्ठी मात्रा से थोक खरीदारों के साथ बेहतर सौदेबाज़ी होती है। शामिल होने के लिए "एफपीओ एकत्रीकरण" खोलें।`,
       `एफपीओ संयुक्त लॉटमध्ये सामील झाल्यास सहसा एकट्याने विकण्याच्या तुलनेत किंमतीत सुमारे 9% सुधारणा होते, कारण एकत्रित प्रमाणामुळे मोठ्या खरेदीदारांशी अधिक चांगली सौदेबाजी होते. सामील होण्यासाठी "एफपीओ एकत्रीकरण" उघडा.`,
     );
-  if (has(t, 'price', 'market', 'trend', 'कीमत', 'बाज़ार', 'भाव', 'किंमत', 'बाजार'))
+  if (mentions(text, 'price'))
     return pick(
+      'farmer.price',
       "Tomato is trending up (+4-6% expected over 3 days), Onion is trending down on higher arrivals, and Wheat is stable. Open Market Intelligence for the full mandi-wise breakdown.",
       `टमाटर की कीमत बढ़ रही है (3 दिनों में +4-6% अनुमानित), प्याज की कीमत ज़्यादा आवक से घट रही है, और गेहूँ स्थिर है। पूरी मंडी-वार जानकारी के लिए "बाज़ार जानकारी" खोलें।`,
       `टोमॅटोची किंमत वाढत आहे (3 दिवसांत +4-6% अपेक्षित), कांद्याची किंमत जास्त आवकमुळे घटत आहे, आणि गहू स्थिर आहे. संपूर्ण मंडईनिहाय माहितीसाठी "बाजार माहिती" उघडा.`,
     );
-  if (has(t, 'quality', 'grade', 'grading', 'गुणवत्ता', 'ग्रेड'))
+  if (mentions(text, 'quality'))
     return pick(
+      'farmer.quality',
       "Upload a photo in Quality Grading to get an instant AI grade (Premium / Grade A / Grade B). Higher grades match you with premium exporters and better net prices.",
       `तुरंत एआई ग्रेड (प्रीमियम / ग्रेड ए / ग्रेड बी) पाने के लिए "गुणवत्ता ग्रेडिंग" में फ़ोटो अपलोड करें। ऊँचा ग्रेड आपको प्रीमियम निर्यातकों और बेहतर शुद्ध कीमतों से जोड़ता है।`,
       `त्वरित एआय ग्रेड (प्रीमियम / ग्रेड ए / ग्रेड बी) मिळवण्यासाठी "गुणवत्ता ग्रेडिंग" मध्ये फोटो अपलोड करा. उच्च ग्रेड तुम्हाला प्रीमियम निर्यातदार आणि चांगल्या निव्वळ किमतींशी जोडतो.`,
     );
-  if (has(t, 'logistics', 'transport', 'pickup', 'परिवहन', 'लॉजिस्टिक्स', 'वाहतूक'))
+  if (mentions(text, 'logistics'))
     return pick(
+      'farmer.logistics',
       "Once you accept an offer, logistics coordination and pickup scheduling happen automatically — track status under Orders. You can also book transport or reserve storage anytime from Transport & Storage.",
       `ऑफ़र स्वीकार करते ही, लॉजिस्टिक्स समन्वय और पिकअप शेड्यूलिंग अपने आप हो जाती है — स्थिति "ऑर्डर" में देखें। आप कभी भी "परिवहन और भंडारण" से ट्रांसपोर्ट बुक या भंडारण आरक्षित कर सकते हैं।`,
       `ऑफर स्वीकारताच, लॉजिस्टिक्स समन्वय आणि पिकअप वेळापत्रक आपोआप होते — स्थिती "ऑर्डर" मध्ये पहा. तुम्ही कधीही "वाहतूक आणि साठवण" मधून वाहतूक बुक किंवा साठवण आरक्षित करू शकता.`,
     );
-  if (has(t, 'hi', 'hello', 'namaste', 'नमस्ते', 'नमस्कार'))
+  if (mentions(text, 'hello'))
     return pick(
+      'farmer.hello',
       "Namaste! Ask me when to sell, which buyers are verified, or what your expected net return is — I'll help you get the best price for your produce.",
       `नमस्ते! मुझसे पूछें कब बेचें, कौन से खरीदार सत्यापित हैं, या आपका अपेक्षित शुद्ध रिटर्न क्या है — मैं आपकी उपज के लिए सबसे अच्छी कीमत दिलाने में मदद करूँगा।`,
       `नमस्कार! मला विचारा कधी विकायचे, कोणते खरेदीदार सत्यापित आहेत, किंवा तुमचा अपेक्षित निव्वळ परतावा किती आहे — मी तुमच्या उत्पादनासाठी सर्वोत्तम किंमत मिळवण्यास मदत करेन.`,
     );
   return pick(
+    'farmer.other',
     "I can help with price discovery, buyer matching, net-return calculations, FPO aggregation and quality grading. Try asking a specific question, or tap one of the suggestions below.",
     `मैं कीमत जानकारी, खरीदार मिलान, शुद्ध रिटर्न गणना, एफपीओ एकत्रीकरण और गुणवत्ता ग्रेडिंग में मदद कर सकता हूँ। कोई खास सवाल पूछें, या नीचे दिए सुझावों में से किसी पर टैप करें।`,
     `मी किंमत माहिती, खरेदीदार जुळणी, निव्वळ परतावा गणना, एफपीओ एकत्रीकरण आणि गुणवत्ता ग्रेडिंगमध्ये मदत करू शकतो. एखादा विशिष्ट प्रश्न विचारा, किंवा खालील सूचनांपैकी एकावर टॅप करा.`,
@@ -167,7 +181,7 @@ export function renderAssistant() {
     <div class="px-4 md:px-6" id="suggestions-wrap">
       <p class="text-xs font-bold text-muted-foreground mb-2">${t('Suggested questions:')}</p>
       <div class="flex flex-col gap-2 mb-3" id="suggestions">
-        ${suggestions.map((q) => `<button data-suggest="${esc(q)}" class="text-left text-sm border border-border rounded-xl px-3 py-2.5 hover:bg-muted transition">${t(q)}</button>`).join('')}
+        ${suggestions.map((q) => `<button data-suggest="${esc(t(q))}" class="text-left text-sm border border-border rounded-xl px-3 py-2.5 hover:bg-muted transition">${t(q)}</button>`).join('')}
       </div>
     </div>
     <div class="sticky bottom-16 md:bottom-0 bg-background px-4 md:px-6 py-3 border-t border-border mt-2">
@@ -196,11 +210,13 @@ export function renderAssistant() {
     const history = store.get().chat;
     const initialText = isBuyer
       ? pick(
+          'buyer.welcome',
           "🙏 Namaste! I'm Kisan Mitra AI. Ask me which verified farmers or FPOs have your crop available, today's mandi prices, or your offer status.",
           `🙏 नमस्ते! मैं किसान मित्र एआई हूँ। मुझसे पूछें किस सत्यापित किसान या एफपीओ के पास आपकी फ़सल उपलब्ध है, आज के मंडी भाव, या आपके ऑफ़र की स्थिति।`,
           `🙏 नमस्कार! मी किसान मित्र एआय आहे. मला विचारा कोणत्या सत्यापित शेतकऱ्याकडे किंवा एफपीओकडे तुमचे पीक उपलब्ध आहे, आजचे बाजार भाव, किंवा तुमच्या ऑफरची स्थिती.`,
         )
       : pick(
+          'farmer.welcome',
           "🙏 Namaste! I'm Kisan Mitra AI. Ask me when, where, or whom to sell your produce to — I'll factor in prices, transport, commission and buyer reliability to find your best net return.",
           `🙏 नमस्ते! मैं किसान मित्र एआई हूँ। मुझसे पूछें कब, कहाँ, या किसे अपनी उपज बेचें — मैं कीमत, परिवहन, कमीशन और खरीदार की विश्वसनीयता को ध्यान में रखकर आपका सबसे अच्छा शुद्ध रिटर्न निकालूँगा।`,
           `🙏 नमस्कार! मी किसान मित्र एआय आहे. मला विचारा कधी, कुठे, किंवा कोणाला तुमचे उत्पादन विकायचे — मी किंमत, वाहतूक, कमिशन आणि खरेदीदाराची विश्वासार्हता लक्षात घेऊन तुमचा सर्वोत्तम निव्वळ परतावा शोधेन.`,
@@ -219,7 +235,7 @@ export function renderAssistant() {
     muteBtn.addEventListener('click', () => {
       const next = store.get().voiceEnabled === false;
       store.set({ voiceEnabled: next });
-      if (!next) window.speechSynthesis?.cancel();
+      if (!next) stopSpeaking();
       styleMuteBtn();
       toast(next ? 'Spoken replies on' : 'Spoken replies off', { icon: next ? 'volume' : 'volumeOff' });
     });
@@ -279,14 +295,14 @@ export function renderAssistant() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) { toast('Voice input not supported in this browser', { tone: 'error', icon: 'mic' }); return; }
       try {
-        window.speechSynthesis?.cancel();
+        stopSpeaking();
         const rec = new SR();
         rec.lang = SPEECH_LOCALE[currentLangCode()] || 'en-IN';
         rec.interimResults = false;
         rec.maxAlternatives = 1;
         toast('Listening… speak now', { icon: 'mic' });
         rec.onresult = (e) => send(e.results[0][0].transcript);
-        rec.onerror = () => toast('Could not hear you clearly. Try again.', { tone: 'error', icon: 'mic' });
+        rec.onerror = (e) => { const message = listenError(e?.error); if (message) toast(message, { tone: 'error', icon: 'mic' }); };
         rec.start();
       } catch (e) {
         toast('Voice input unavailable right now.', { tone: 'error', icon: 'mic' });
