@@ -1,0 +1,50 @@
+# API contract tests
+
+These record what the **current** server accepts and answers on every route, so that a rewrite can be checked
+against it. They talk to a running server over HTTP and need only the Python standard library.
+
+```bash
+python tests/contract/run_local.py            # boot a throwaway server, compare with snapshots.json
+python tests/contract/run_local.py --record   # rewrite snapshots.json from this server
+```
+
+Against a server you started yourself (use a **fresh database**; the tests create accounts and data):
+
+```bash
+KM_CONTRACT_BASE_URL=http://127.0.0.1:8800 python -m unittest discover -s tests/contract
+```
+
+| Variable | Needed for |
+|---|---|
+| `KM_CONTRACT_BASE_URL` | everything; without it all tests are skipped |
+| `KM_CONTRACT_ADMIN_PHONE`, `KM_CONTRACT_ADMIN_PASSWORD` | admin routes and anything that loads prices (an account you gave the admin role with `scripts/make_admin.py`) |
+| `KM_CONTRACT_ADMIN_KEY` | the `X-Admin-Key` case |
+| `KM_CONTRACT_STUBS=1`, `KM_CONTRACT_PUSH_ENDPOINT` | success shapes of AI, live price and push routes; the server must point at the stand-ins in `stubs.py` |
+| `KM_CONTRACT_DB_PATH` | contract claim and dispute cases, which need a delivery window moved into the past (SQLite only) |
+| `KM_CONTRACT_RECORD=1` | record instead of compare |
+
+The server needs `KM_REGISTER_LIMIT=100000` and should run with `KM_DEMO_MODE=0`.
+
+## What is compared
+
+For each case (`METHOD /path [case]` in `snapshots.json`): the status, content type, `Cache-Control`, whether
+`X-Request-Id` and `Retry-After` are present, the error code, and the **shape** of the body (field names and
+JSON types). For each protected route, an `[access]` entry holds who is refused and with which code. Values are
+not compared, apart from those listed here. A new, missing or retyped field fails.
+
+- `routes.py` lists every route and who may call it. While `server/` exists, a test fails if the two differ.
+- `test_contract.py` has the cases route by route; `test_populated.py` repeats routes with the optional parts
+  filled in, so that fields which are usually `null` still have a type on record.
+
+## What is not covered
+
+- Business rules, calculations and wording. `server/tests/` covers those and must be ported with the rewrite.
+- Success shapes of AI, price and push routes come from **local stand-ins**, never the real services.
+- `POST /grievances/{id}/advance` is recorded only with demo mode off (it answers `403`).
+- Static file serving, CORS headers, and every error code a route can return.
+- `KM_CONTRACT_DB_PATH` writes to SQLite directly. After the move to PostgreSQL, `backdate_contract` in
+  `harness.py` needs a PostgreSQL version or those cases are skipped.
+
+## When the contract is changed on purpose
+
+Record again and review the diff of `snapshots.json` in the same commit as the change, with the reason.

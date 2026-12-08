@@ -1,0 +1,123 @@
+"""Boot a throwaway copy of the server and run the contract tests against it.
+
+    python tests/contract/run_local.py              # compare with snapshots.json
+    python tests/contract/run_local.py --record     # rewrite snapshots.json from this server
+
+Two passes: one with the AI, price and push services pointed at local stand-ins (stubs.py), one with no keys
+at all, so both the success shapes and the "not set up" answers are covered. Nothing leaves this machine and
+the database is deleted afterwards. Push is covered only if the `cryptography` package is installed.
+"""
+import argparse
+import json
+import os
+import secrets
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path[:0] = [str(HERE), str(ROOT)]
+
+import stubs      # noqa: E402
+
+# Settings that would change what the server does, cleared so a developer's own environment cannot leak in.
+CLEARED = ('ANTHROPIC_API_KEY', 'DATA_GOV_IN_API_KEY', 'KM_VAPID_PUBLIC_KEY', 'KM_VAPID_PRIVATE_KEY', 'KM_VAPID_SUBJECT',
+           'KM_PUSH_ALLOWED_HOSTS', 'KM_AI_BASE_URL', 'KM_MANDI_BASE_URL', 'KM_WEATHER_BASE_URL', 'KM_AI_MODEL', 'KM_AI_PER_HOUR',
+           'KM_CORS_ORIGIN', 'KM_TRUST_PROXY', 'KM_FORECAST_PATH', 'KM_FORECAST_MAX_AGE_DAYS', 'KM_ALLOW_SYNTHETIC_FORECAST', 'KM_TOKEN_TTL')
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        return s.getsockname()[1]
+
+
+def wait_for(base, process):
+    for _ in range(150):
+        if process.poll() is not None:
+            raise SystemExit('the server stopped while starting')
+        try:
+            with urllib.request.urlopen(base + '/api/health', timeout=1):
+                return
+        except (urllib.error.URLError, ConnectionError, TimeoutError):
+            time.sleep(0.2)
+    raise SystemExit('the server did not answer')
+
+
+def make_admin(base, database):
+    phone, password = '9' + ''.join(secrets.choice('0123456789') for _ in range(9)), secrets.token_urlsafe(12)
+    body = {'role': 'farmer', 'fullName': 'Contract Admin', 'phone': phone, 'password': password}
+    req = urllib.request.Request(base + '/api/auth/register', data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
+    with urllib.request.urlopen(req, timeout=15):
+        pass
+    subprocess.run([sys.executable, str(ROOT / 'scripts' / 'make_admin.py'), phone], check=True, stdout=subprocess.DEVNULL,
+                   env={**os.environ, 'KM_DB_PATH': database})
+    return phone, password
+
+
+def one_pass(name, with_stubs, record, pattern):
+    env = {k: v for k, v in os.environ.items() if k not in CLEARED and not k.startswith('KM_CONTRACT_')}
+    stub = None
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        database, port, admin_key = str(Path(tmp) / 'contract.db'), free_port(), secrets.token_urlsafe(18)
+        env.update(KM_DB_PATH=database, KM_DEMO_MODE='0', KM_REGISTER_LIMIT='100000', KM_ADMIN_KEY=admin_key,
+                   KM_PRICE_CHECK_MINUTES='0', KM_CONTRACT_SWEEP_MINUTES='0', PYTHONIOENCODING='utf-8')
+        extra = {}
+        if with_stubs:
+            stub, stub_url = stubs.start()
+            env.update(ANTHROPIC_API_KEY='stand-in', KM_AI_BASE_URL=stub_url, DATA_GOV_IN_API_KEY='stand-in',
+                       KM_MANDI_BASE_URL=stub_url, KM_WEATHER_BASE_URL=stub_url)
+            extra = {'KM_CONTRACT_STUBS': '1'}
+            try:
+                from server.webpush import generate_keys
+                public, private = generate_keys()
+                env.update(KM_VAPID_PUBLIC_KEY=public, KM_VAPID_PRIVATE_KEY=private, KM_VAPID_SUBJECT='mailto:contract@example.invalid',
+                           KM_PUSH_ALLOWED_HOSTS='127.0.0.1')
+                extra['KM_CONTRACT_PUSH_ENDPOINT'] = f'{stub_url}/push'
+            except ImportError:
+                print('note: `cryptography` is not installed, so push success shapes are skipped')
+        log = open(Path(tmp) / 'server.log', 'w', encoding='utf-8')
+        server = subprocess.Popen([sys.executable, str(ROOT / 'devserver.py'), str(port)], cwd=ROOT, env=env, stdout=log, stderr=log)
+        base = f'http://127.0.0.1:{port}'
+        try:
+            wait_for(base, server)
+            phone, password = make_admin(base, database)
+            run_env = {**env, **extra, 'KM_CONTRACT_BASE_URL': base, 'KM_CONTRACT_ADMIN_PHONE': phone, 'KM_CONTRACT_ADMIN_PASSWORD': password,
+                       'KM_CONTRACT_ADMIN_KEY': admin_key, 'KM_CONTRACT_DB_PATH': database}
+            if record:
+                run_env['KM_CONTRACT_RECORD'] = '1'
+            print(f'\n== {name} ==', flush=True)
+            command = [sys.executable, '-m', 'unittest', 'discover', '-s', str(HERE), '-t', str(HERE)]
+            if pattern:
+                command += ['-k', pattern]
+            return subprocess.run(command, cwd=ROOT, env=run_env).returncode
+        finally:
+            server.terminate()
+            server.wait(timeout=10)
+            log.close()
+            if stub:
+                stub.shutdown()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--record', action='store_true', help='rewrite snapshots.json')
+    parser.add_argument('-k', dest='pattern', help='only tests matching this (not with --record)')
+    args = parser.parse_args()
+    if args.record and args.pattern:
+        parser.error('--record rewrites the whole file, so it cannot be combined with -k')
+    if args.record:
+        (HERE / 'snapshots.json').unlink(missing_ok=True)
+    failed = one_pass('with stand-in services', True, args.record, args.pattern)
+    failed |= one_pass('with no keys', False, args.record, args.pattern)
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
