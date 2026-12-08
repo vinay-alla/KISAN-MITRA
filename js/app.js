@@ -11,6 +11,7 @@ import { t, tf, currentLangCode } from './i18n.js';
 import { esc } from './util.js';
 import { api } from './api.js';
 import { canAccess } from './logic.js';
+import { menuHtml } from './menu.js';
 import { loadForecasts } from './forecast.js';
 import { initRemote, isRemote, isLive, outboxSize, fetchNotifications, markNotificationsRead } from './remote.js';
 
@@ -59,36 +60,33 @@ function renderHeader(path) {
   const { bottom, more } = navFor(user);
   const moreActive = more.some((n) => isActive(path, n.path));
   headerEl.innerHTML = `
-    <div class="max-w-5xl mx-auto flex items-center justify-between gap-3 px-4 md:px-6 py-3">
+    <div class="relative max-w-6xl mx-auto flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-4 md:px-6 py-2">
       <a href="#/" aria-label="${esc(t('Kisan Mitra — home'))}" class="flex items-center gap-2.5 shrink-0">
         <div class="w-9 h-9 rounded-full bg-white border border-border flex items-center justify-center shadow-soft">${kisanMitraMark('w-6 h-6')}</div>
-        <span class="font-display font-extrabold text-lg tracking-tight">${t('Kisan Mitra')}</span>
-        ${ROLE_BADGE[user?.role] ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-secondary/15 text-secondary">${ROLE_BADGE[user.role]}</span>` : ''}
+        <span class="font-display font-extrabold text-lg tracking-tight whitespace-nowrap">${t('Kisan Mitra')}</span>
+        ${ROLE_BADGE[user?.role] ? `<span class="max-[420px]:hidden whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full bg-secondary/15 text-secondary">${ROLE_BADGE[user.role]}</span>` : ''}
       </a>
 
-      <nav aria-label="${esc(t('Main'))}" class="hidden lg:flex items-center gap-1">
+      <nav aria-label="${esc(t('Main'))}" class="hidden lg:flex items-center gap-0.5">
         ${bottom.map((n) => `
-          <a href="${n.path}" ${isActive(path, n.path) ? 'aria-current="page"' : ''} class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition ${isActive(path, n.path) ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}">
-            ${navIcon(n.icon, 'w-5 h-5')} ${t(n.label)}
+          <a href="${n.path}" ${isActive(path, n.path) ? 'aria-current="page"' : ''} class="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition ${isActive(path, n.path) ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}">
+            ${navIcon(n.icon, 'w-5 h-5 hidden xl:block')} ${t(n.label)}
           </a>`).join('')}
-        <div class="relative">
-          <button id="more-toggle" aria-haspopup="true" aria-expanded="${moreOpen}" class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition ${moreActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted'}">
+        <div>
+          <button id="more-toggle" aria-haspopup="true" aria-expanded="${moreOpen}" class="flex items-center gap-1 px-2.5 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition ${moreActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted'}">
             ${t('More')} ${icon('chevronDown', `w-4 h-4 transition ${moreOpen ? 'rotate-180' : ''}`)}
           </button>
           ${moreOpen ? `
-          <div id="more-panel" class="absolute right-0 top-full mt-2 w-72 bg-card border border-border rounded-2xl shadow-xl p-1.5 z-50">
-            ${more.map((n) => `
-              <a href="${n.path}" ${isActive(path, n.path) ? 'aria-current="page"' : ''} class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition ${isActive(path, n.path) ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted'}">
-                ${navIcon(n.icon, 'w-5 h-5')} ${t(n.label)}
-              </a>`).join('')}
+          <div id="more-panel" class="absolute right-4 md:right-6 top-full mt-1 w-[46rem] max-w-[calc(100%-2rem)] max-h-[calc(100vh-4.5rem)] overflow-y-auto bg-card border border-border rounded-2xl shadow-xl p-3 z-50">
+            ${menuHtml(more, (p) => isActive(path, p))}
           </div>` : ''}
         </div>
       </nav>
 
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         ${chatLinkHtml(user)}
-        <span id="sync-badge" role="status" class="${isRemote() && outboxSize() ? '' : 'hidden'} items-center gap-1 text-[10px] font-bold text-accent-foreground bg-accent/30 rounded-full px-2 py-1 inline-flex">${icon('cloud', 'w-3 h-3')}<span id="sync-count">${syncText(outboxSize())}</span></span>
-        <span id="live-badge" title="${t('Live updates connected')}" class="${isRemote() && isLive() ? '' : 'hidden'} items-center gap-1 text-[10px] font-bold text-primary bg-primary/10 rounded-full px-2 py-1 hidden sm:inline-flex"><span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>${t('Live')}</span>
+        <span id="sync-badge" role="status" title="${esc(syncText(outboxSize()))}" class="${isRemote() && outboxSize() ? '' : 'hidden'} items-center gap-1 text-[10px] font-bold text-accent-foreground bg-accent/30 rounded-full px-2 py-1 inline-flex">${icon('cloud', 'w-3 h-3')}<span id="sync-count" class="max-sm:sr-only truncate sm:max-w-[7rem] lg:max-xl:max-w-[3rem]">${syncText(outboxSize())}</span></span>
+        <span id="live-badge" title="${t('Live updates connected')}" class="${isRemote() && isLive() ? '' : 'hidden'} inline-flex max-sm:hidden items-center gap-1 text-[10px] font-bold text-primary bg-primary/10 rounded-full px-2 py-1"><span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span><span class="lg:max-xl:sr-only">${t('Live')}</span></span>
         <button id="bell-toggle" aria-label="${esc(t('Market alerts'))}" class="relative w-10 h-10 rounded-full border border-border flex items-center justify-center hover:bg-muted transition">
           ${iconFilled('bell', 'w-5 h-5')}
           ${!isRemote() || store.get().remote.unread > 0 ? '<span class="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-destructive"></span>' : ''}
@@ -156,17 +154,18 @@ function renderOverlay(path) {
   const user = store.get().user;
   const { bottom, more } = navFor(user);
   overlayEl.classList.remove('hidden');
-  const items = bottom.concat(more);
+  overlayEl.style.top = `${headerEl.offsetHeight}px`;
   overlayEl.innerHTML = `
     <div class="absolute inset-0 bg-black/40" data-close-menu></div>
-    <div role="dialog" aria-label="${esc(t('Menu'))}" class="absolute top-0 inset-x-0 bg-background border-b border-border shadow-xl max-h-[80vh] overflow-y-auto">
-      <div class="max-w-5xl mx-auto px-4 md:px-6 py-4 pt-[64px]">
-        <div class="grid grid-cols-2 gap-2.5">
-          ${items.map((n) => `
-            <a href="${n.path}" ${isActive(path, n.path) ? 'aria-current="page"' : ''} class="flex items-center gap-2 px-4 py-3 rounded-xl border font-bold text-sm transition ${isActive(path, n.path) ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-foreground hover:bg-muted'}">
+    <div role="dialog" aria-label="${esc(t('Menu'))}" class="absolute top-0 inset-x-0 bg-background border-b border-border shadow-xl max-h-full overflow-y-auto">
+      <div class="max-w-5xl mx-auto px-3 md:px-6 py-3">
+        <div class="hidden md:grid grid-cols-5 gap-2 mb-3 pb-3 border-b border-border">
+          ${bottom.map((n) => `
+            <a href="${n.path}" ${isActive(path, n.path) ? 'aria-current="page"' : ''} class="flex flex-col items-center gap-1 p-2 rounded-xl text-[13px] font-bold text-center leading-tight transition ${isActive(path, n.path) ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted'}">
               ${navIcon(n.icon, 'w-6 h-6')} ${t(n.label)}
             </a>`).join('')}
         </div>
+        ${menuHtml(more, (p) => isActive(path, p))}
       </div>
     </div>`;
   overlayEl.querySelector('[data-close-menu]').addEventListener('click', () => {
@@ -326,6 +325,7 @@ window.addEventListener('km:outbox', (e) => {
   const badge = document.getElementById('sync-badge');
   if (!badge) return;
   badge.classList.toggle('hidden', !e.detail);
+  badge.title = syncText(e.detail);
   const count = document.getElementById('sync-count');
   if (count) count.textContent = syncText(e.detail);
 });

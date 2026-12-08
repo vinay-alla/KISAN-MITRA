@@ -1072,6 +1072,10 @@ export const DICT = {
   'If one side says the other defaulted, the other has 7 days to dispute it. A disputed claim goes to support, who decide it; nothing happens automatically.': { hi: 'अगर एक पक्ष दूसरे पर चूक का दावा करे तो दूसरे के पास विवाद करने के लिए 7 दिन हैं। विवादित दावे पर सहायता टीम निर्णय लेती है; अपने-आप कुछ नहीं होता।', mr: 'एका पक्षाने दुसऱ्यावर कसुरीचा दावा केल्यास दुसऱ्याकडे हरकत घेण्यासाठी 7 दिवस असतात. विवादित दाव्यावर सहाय्य टीम निर्णय घेते; आपोआप काहीही होत नाही.' },
   'This account is suspended.': { hi: 'यह खाता निलंबित है।', mr: 'हे खाते निलंबित आहे.' },
   'This account has been suspended. Sign in to see the reason.': { hi: 'यह खाता निलंबित कर दिया गया है। कारण देखने के लिए साइन इन करें।', mr: 'हे खाते निलंबित केले आहे. कारण पाहण्यासाठी साइन इन करा.' },
+  'Buy & sell': { hi: 'खरीद और बिक्री', mr: 'खरेदी आणि विक्री' },
+  'Farm help': { hi: 'खेती में मदद', mr: 'शेतीसाठी मदत' },
+  'Delivery & money': { hi: 'ढुलाई और पैसा', mr: 'वाहतूक आणि पैसे' },
+  'Help & support': { hi: 'मदद और सहायता', mr: 'मदत आणि सहाय्य' },
 };
 
 export function currentLangCode() {
