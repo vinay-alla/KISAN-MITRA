@@ -373,7 +373,9 @@ class Suspension(AdminHelpers, ApiTestCase):
         self.say(p['farmer'], chat['id'], 'Are you still coming?', status=403)
 
         other, _, _ = self.register('buyer', company='Honest Traders')
+        self.ok('GET', f"/api/lots/{p['lot']['id']}", token=other)
         self.suspend(admin, p['fu']['id'])
+        self.err('GET', f"/api/lots/{p['lot']['id']}", token=other, status=404)                       # not by id either
         market = self.ok('GET', '/api/sync', token=other)['marketLots']
         self.assertNotIn(p['lot']['id'], [l['id'] for l in market])
         self.err('POST', '/api/offers', {'lotId': p['lot']['id'], 'farmerLotId': p['lot']['id'], 'price': 1700, 'quantity': 10}, other, 404)

@@ -2,9 +2,9 @@
 
 Audit date: 8 December 2026, of commit `4d48c18`. No application code was changed to write it.
 
-> **This file lists unfixed security defects.** The app serves `docs/` to the web (`STATIC_ROOTS` in
-> `server/app.py`) and the repository is on GitHub. Before pushing or deploying, either fix section 0 or move
-> this file somewhere that is not published.
+> **This file lists unfixed security defects** (section 0). The app serves `docs/` to the web (`STATIC_ROOTS` in
+> `server/app.py`) and the repository is on GitHub. Before pushing or deploying, either fix them or move this
+> file somewhere that is not published.
 
 Contents: [0 Fix first](#0-fix-first) · [1 Tables](#1-database-tables) · [2 Routes](#2-api-routes) ·
 [3 Sample and demo data](#3-sample-data-demo-mode-and-estimates) · [4 In-process state](#4-in-process-state) ·
@@ -15,15 +15,16 @@ Contents: [0 Fix first](#0-fix-first) · [1 Tables](#1-database-tables) · [2 Ro
 
 ## 0. Fix first
 
-These exist today. Each of 1–5 was reproduced on a throwaway local server.
+Each of 1–5 was reproduced on a throwaway local server. **1, 4 and 5 were fixed after the audit**, on 8 December
+2026, with tests in `server/tests/test_http.py` and `test_admin.py`. The rest still exist.
 
 | # | Defect | Where | Fix, and the step that should carry it |
 |---|---|---|---|
-| 1 | A negative `Content-Length` skips the 2 MB body limit. With the limit set to 100 bytes, a 5,036-byte body was refused with its true length and processed with `-1` | `server/app.py`, `_api` | Reject lengths below 0 (small fix now; FastAPI middleware in P3) |
+| 1 | ~~A negative `Content-Length` skips the 2 MB body limit~~ **Fixed.** Anything but a plain number is refused, as are chunked bodies, and an unread body closes the connection | `server/app.py`, `_body_length` | FastAPI/uvicorn must behave the same in P3 |
 | 2 | With demo mode **off**, a real buyer can bid on a built-in sample listing (a bid on `LOT-2242` returned `201`) | `create_offer` | Accept only real lots outside demo (P5) |
 | 3 | A farmer deleting their account erases the buyer's order history (buyer's orders went 1 → 0) | `orders.farmer_id`, `orders.lot_id` cascade | Anonymise users, soft delete (P2 schema, P9 flow) |
-| 4 | A suspended farmer's lot is still readable by id | `get_lot` | Apply the suspension filter (small fix now) |
-| 5 | With `KM_TRUST_PROXY=1`, changing `X-Forwarded-For` avoids the login limit (12 wrong logins, never `429`). Real exposure depends on whether the proxy overwrites or appends the header; the server takes the **first** value | `_client_ip` | Take the value added by the trusted proxy (P3/P8) |
+| 4 | ~~A suspended farmer's lot is still readable by id~~ **Fixed.** Only the owner could read it, and a suspended owner cannot sign in | `get_lot` | Keep the filter in P3 |
+| 5 | ~~Changing `X-Forwarded-For` avoids the login limit~~ **Fixed.** The entry the proxy added is used (`KM_PROXY_HOPS`), or a header it overwrites (`KM_CLIENT_IP_HEADER`, set for Render) | `_client_ip` | **Check on the live host** which address is recorded; keep the rule in P3 |
 
 Found by reading the code, **not** reproduced:
 

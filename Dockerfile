@@ -4,7 +4,7 @@ FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 \
     KM_DB_PATH=/data/kisanmitra.db \
     KM_DEMO_MODE=0 \
-    KM_TRUST_PROXY=1
+    KM_TRUST_PROXY=0
 
 RUN useradd --system --uid 10001 --home /app kisan && mkdir -p /data && chown kisan /data
 WORKDIR /app

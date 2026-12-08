@@ -101,7 +101,7 @@ def get_lot(ctx):
     row = ctx.db.one('SELECT l.*, u.full_name AS owner_name, u.fpo AS owner_fpo FROM lots l JOIN users u ON u.id = l.user_id WHERE l.id = ?', (ctx.params['lot_id'],))
     if not row:
         raise not_found('Lot')
-    if row['user_id'] != ctx.user['id'] and row['status'] in CLOSED_STATUSES:
+    if row['user_id'] != ctx.user['id'] and (row['status'] in CLOSED_STATUSES or suspension(ctx.db.conn(), row['user_id'])):
         raise not_found('Lot')
     return {'lot': lot_dict(row, owner={'full_name': row['owner_name'], 'fpo': row['owner_fpo']})}
 

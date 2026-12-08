@@ -27,9 +27,13 @@ class Config:
         self.login_attempts = int(overrides.get('login_attempts') or 5)       # failures allowed ...
         self.login_window_s = int(overrides.get('login_window_s') or 300)     # ... per this window
         self.register_limit = int(overrides.get('register_limit') or env('KM_REGISTER_LIMIT') or 10)      # sign-ups per hour per address
-        # Behind a reverse proxy (Caddy/nginx/Render) the socket peer is the proxy; trust X-Forwarded-For
+        # Behind a reverse proxy (Caddy/nginx/Render) the socket peer is the proxy; trust its headers
         # only when explicitly told to, otherwise clients could spoof their IP to dodge rate limits.
         self.trust_proxy = overrides.get('trust_proxy', _flag('KM_TRUST_PROXY', False))
+        # Where the proxy puts the caller's address: a header it always overwrites, or else the
+        # X-Forwarded-For entry this many places from the end (one for each proxy in front).
+        self.client_ip_header = (overrides.get('client_ip_header', env('KM_CLIENT_IP_HEADER', '')) or '').strip()
+        self.proxy_hops = max(1, int(overrides.get('proxy_hops') or env('KM_PROXY_HOPS') or 1))
         # AI assistant + vision grading (Anthropic Messages API). Disabled unless a key is provided.
         self.ai_key = (overrides.get('ai_key', env('ANTHROPIC_API_KEY', '')) or '').strip()
         self.ai_model = overrides.get('ai_model') or env('KM_AI_MODEL') or 'claude-haiku-5-5'

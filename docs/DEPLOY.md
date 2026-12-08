@@ -31,11 +31,12 @@ data then resets on every restart (the demo data is re-seeded automatically).
 
 ```bash
 git clone https://github.com/vinay-alla/KISAN-MITRA.git && cd KISAN-MITRA
-cp .env.example .env          # edit: keys, KM_ADMIN_KEY, DOMAIN
+cp .env.example .env          # edit: keys, KM_ADMIN_KEY, DOMAIN, KM_TRUST_PROXY=1, KM_BIND=127.0.0.1
 docker compose --profile tls up -d --build      # Caddy obtains HTTPS certificates for $DOMAIN
 ```
 
-Point your domain's DNS at the server first. Without a domain, `docker compose up -d --build` serves port 8800.
+Point your domain's DNS at the server first. Without a domain, `docker compose up -d --build` serves port 8800;
+leave `KM_TRUST_PROXY=0` and `KM_BIND` unset in that case.
 
 ## Environment variables
 
@@ -45,7 +46,8 @@ See the table in [API.md](API.md#configuration). The ones that matter for a publ
 |---|---|---|
 | `KM_DEMO_MODE` | `1` for a portfolio demo, `0` for real users | seeds locked demo accounts, enables the grievance simulator |
 | `KM_DEMO_RESET_HOURS` | `24` | clears what visitors did to the demo accounts |
-| `KM_TRUST_PROXY` | `1` behind Render or Caddy | rate limits see real client addresses |
+| `KM_TRUST_PROXY` | `1` behind Render or Caddy, else `0` | rate limits see real client addresses |
+| `KM_CLIENT_IP_HEADER` | `CF-Connecting-IP` on Render, unset with Caddy | where the proxy puts the caller's address |
 | `KM_ADMIN_KEY` | long random value, or unset | lets scripts call `/api/admin/*`; leave unset if only people use the admin panel |
 | `ANTHROPIC_API_KEY`, `KM_AI_PER_HOUR` | your key, `30` | the AI costs money per request; the quota is per user, so watch your usage |
 

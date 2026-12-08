@@ -19,7 +19,8 @@ python -m unittest discover -s server/tests -t .     # API tests
   server agree; a clash returns `409 id_taken`. The server validates the shape.
 - **Money / quantity:** rupees and quintals as JSON numbers. `amount` is **always computed server-side**
   (price × quantity); a client-sent amount is ignored.
-- **Limits:** 2 MB request bodies (`413`), JSON content type required (`415`), 5 failed logins per
+- **Limits:** 2 MB request bodies (`413`) sent with a plain `Content-Length` (`400 invalid_content_length`; no
+  chunked bodies, `411 length_required`), JSON content type required (`415`), 5 failed logins per
   phone+IP per 5 min (`429` + `Retry-After`), 10 sign-ups/hour/IP (`KM_REGISTER_LIMIT`).
 - **Roles:** `farmer`, `buyer`, `fpo_operator`. A route restricted to other roles returns `403 forbidden`.
   **Admin** is an extra permission on one of these accounts, not a sign-up choice (see [Admin](#admin)).
@@ -261,7 +262,9 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 | `KM_AI_MODEL` | `claude-haiku-5-5` | model name |
 | `KM_AI_PER_HOUR` / `KM_AI_MAX_STEPS` / `KM_AI_DEADLINE` | `30` / `5` / `60` | per-user quota, model calls per question, seconds |
 | `KM_DEMO_RESET_HOURS` | `24` | demo data reset interval (0 = never) |
-| `KM_TRUST_PROXY` | `0` | trust `X-Forwarded-For` (only behind a proxy) |
+| `KM_TRUST_PROXY` | `0` | take the caller's address from the proxy in front (only behind a proxy) |
+| `KM_PROXY_HOPS` | `1` | proxies in front; the `X-Forwarded-For` entry this many places from the end is used |
+| `KM_CLIENT_IP_HEADER` | unset | use this header instead, if your proxy always overwrites it (Render: `CF-Connecting-IP`) |
 | `KM_REGISTER_LIMIT` | `10` | sign-ups per hour from one address (raise it where many people share one connection) |
 | `DATA_GOV_IN_API_KEY` | unset | live mandi prices (also used by `ml/fetch_data.py`) |
 | `KM_PRICE_CHECK_MINUTES` | `180` | how often alerts are checked in the background (0 = never) |

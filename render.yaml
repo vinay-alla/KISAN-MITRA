@@ -18,6 +18,9 @@ services:
         value: "24"
       - key: KM_TRUST_PROXY
         value: "1"
+      # Cloudflare, in front of Render, writes the caller's address here.
+      - key: KM_CLIENT_IP_HEADER
+        value: CF-Connecting-IP
       - key: KM_DB_PATH
         value: /data/kisanmitra.db
       - key: KM_SECRET

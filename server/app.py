@@ -197,6 +197,8 @@ def make_handler(app: App):
             self.send_header('Content-Type', content_type)
             self.send_header('Content-Length', str(len(body)))
             self.send_header('Cache-Control', 'no-store')
+            if self.close_connection:
+                self.send_header('Connection', 'close')
             for k, v in SECURITY_HEADERS.items():
                 self.send_header(k, v)
             self.send_header('X-Request-Id', self._rid)
@@ -224,14 +226,19 @@ def make_handler(app: App):
             started = time.time()
             parsed = urllib.parse.urlparse(self.path)
             try:
+                length = self._body_length()
+                if length and (method == 'OPTIONS' or not parsed.path.startswith('/api/') or parsed.path == '/api/stream'):
+                    self.close_connection = True      # this body is never read, so it must not become the next request
                 if method == 'OPTIONS':
                     self.send_response(HTTPStatus.NO_CONTENT)
                     self.send_header('Content-Length', '0')
+                    if self.close_connection:
+                        self.send_header('Connection', 'close')
                     self._cors()
                     self.end_headers()
                     self._status = 204
                 elif parsed.path.startswith('/api/'):
-                    self._api(method, parsed)
+                    self._api(method, parsed, length)
                 elif cfg.serve_static and method in ('GET', 'HEAD'):
                     self._static(parsed.path, method == 'HEAD')
                 else:
@@ -251,11 +258,30 @@ def make_handler(app: App):
                     ms = (time.time() - started) * 1000
                     sys.stderr.write(f'{self._rid} {self.client_address[0]} {method} {parsed.path} -> {self._status} {ms:.0f}ms\n')
 
+        def _body_length(self):
+            """The declared body size. Anything unclear is refused and the connection closed, because the bytes
+            that follow could otherwise be read as another request."""
+            if self.headers.get('Transfer-Encoding'):
+                self.close_connection = True
+                raise ApiError(411, 'length_required', 'Send the request body with a Content-Length.')
+            declared = {v.strip() for v in self.headers.get_all('Content-Length') or ['0']}
+            value = declared.pop()
+            if declared or not (value.isascii() and value.isdigit() and len(value) <= 15):
+                self.close_connection = True
+                raise ApiError(400, 'invalid_content_length', 'Content-Length must be a whole number of bytes.')
+            return int(value)
+
         def _client_ip(self):
+            """The address rate limits and records are keyed on. Behind a proxy only what the proxy itself wrote
+            can be believed: a caller can put anything at the start of X-Forwarded-For."""
             if cfg.trust_proxy:
-                fwd = self.headers.get('X-Forwarded-For', '')
-                if fwd:
-                    return fwd.split(',')[0].strip()[:45]
+                if cfg.client_ip_header:
+                    found = (self.headers.get_all(cfg.client_ip_header) or [''])[-1]
+                else:
+                    chain = ','.join(self.headers.get_all('X-Forwarded-For') or []).split(',')
+                    found = chain[-cfg.proxy_hops] if len(chain) >= cfg.proxy_hops else ''
+                if found.strip():
+                    return found.strip()[:45]
             return self.client_address[0]
 
         def _stream(self, parsed):
@@ -312,10 +338,9 @@ def make_handler(app: App):
             self.wfile.write(f'event: {event_type}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n'.encode())
             self.wfile.flush()
 
-        def _api(self, method, parsed):
+        def _api(self, method, parsed, length):
             if parsed.path == '/api/stream' and method == 'GET':
                 return self._stream(parsed)
-            length = int(self.headers.get('Content-Length') or 0)
             if length > cfg.max_body:
                 self.close_connection = True
                 raise ApiError(413, 'payload_too_large', 'Request body is too large.')
