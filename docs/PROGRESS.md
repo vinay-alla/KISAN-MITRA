@@ -43,6 +43,7 @@ run through SQLAlchemy, and outside packages are allowed.
 
 ### Still to do
 
+0. Waiting for Docker Desktop: the user is installing it (decided 9 December).
 1. Run the migration on PostgreSQL 16, and add tests that need a real database.
 2. Switch the server to PostgreSQL. API responses must stay the same.
 3. Row locks, and the test with 20 simultaneous bid acceptances.
@@ -53,9 +54,10 @@ run through SQLAlchemy, and outside packages are allowed.
 
 ### Found while reading the code, to settle during the switch
 
-- **Large totals do not fit.** The API accepts a price of ₹10,00,000 on 1,00,000 quintals, a total of 10^11.
-  `NUMERIC(12,2)` holds less than 10^10. The server must reject such totals (a new error in the API), or the
-  total columns must be wider.
+- **Large totals:** decided (9 December): reject. A bid, a computed-option sale and a fixed-price contract whose
+  total is ₹1,000 crore or more now get `400 total_too_large` (`server/util.py`, `check_total`), tested on the
+  current server. This is the one change to the API contract in P2. The message is English only, like every
+  other server error message. A formula contract's total is not checked (it comes from a market price).
 - Shared trip costs are stored unrounded today. They will be rounded to paise.
 - The demo reset deletes lots before contracts and orders. The new foreign keys need the opposite order.
 - An old database may hold references to accounts already deleted. The copy script must report them.

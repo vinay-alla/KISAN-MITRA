@@ -5,7 +5,7 @@ from . import contracts, earnings
 from .core import audit, lot_dict, no_ratings, notify, offer_dict, order_dict, reputations, route, require_role, NOT_SUSPENDED, refuse_suspended_party, suspension
 from .routes_auth import market_lot
 from .seed import catalogue
-from .util import ApiError, bad, client_id, conflict, display_date, forbidden, iso, new_id, not_found, now_ms, number, text
+from .util import ApiError, bad, check_total, client_id, conflict, display_date, forbidden, iso, new_id, not_found, now_ms, number, text
 
 GRADES = ('Premium Quality', 'Grade A', 'Grade B')
 LOT_STATUSES = ('Recommendation Ready', 'Offer Accepted', 'Pending Pickup', 'Payment Received', 'Sold')
@@ -274,6 +274,7 @@ def create_offer(ctx):
     price = number(b.get('price'), 'Price', minimum=1, maximum=1_000_000)
     qty = number(b.get('quantity'), 'Quantity', minimum=1, maximum=MAX_QTY)
     listing_id = text(b.get('lotId'), 'lotId', min_len=3, max_len=24)
+    check_total(price, qty)
     farmer_lot_id = b.get('farmerLotId') or (listing_id if listing_id.startswith('LOT-') else None)
     wanted = client_id(b.get('id'), 'OFR')
     now = now_ms()
@@ -369,6 +370,7 @@ def accept_option(ctx):
             buyer_name = text(b.get('buyer'), 'Buyer', min_len=1, max_len=80)
             rate = number(b.get('rate'), 'Rate', minimum=1, maximum=1_000_000)
             qty, buyer_id = lot['quantity'], None
+            check_total(rate, qty)
         order_id = _unique_id(c, 'orders', 'ORD', wanted_order)
         c.execute(
             'INSERT INTO orders(id, lot_id, farmer_id, buyer_id, offer_id, crop, quantity, unit, buyer_name, rate, amount, stage, created_at, updated_at)'

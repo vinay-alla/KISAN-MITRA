@@ -14,7 +14,7 @@ from . import messages, places
 from .alerts import IST, today_ist
 from .core import NOT_SUSPENDED, notify
 from .events import discard_events, queue_event, take_events
-from .util import ApiError, bad, conflict, display_date, new_id, now_ms, number, text
+from .util import ApiError, bad, check_total, conflict, display_date, new_id, now_ms, number, text
 
 GRADES = ('Premium Quality', 'Grade A', 'Grade B')
 CROPS = ('Tomato', 'Onion', 'Wheat', 'Cotton', 'Soybean')
@@ -83,6 +83,7 @@ def parse_terms(conn, b, crop, today):
     out.update(price_type=kind, price=None, formula_mandi=None, formula_mandi_key=None, formula_pct=None)
     if kind == 'fixed':
         out['price'] = number(b.get('price'), 'Price', minimum=1, maximum=1_000_000)
+        check_total(out['price'], out['quantity'])
     elif kind == 'formula':
         key = places.key(text(b.get('mandi'), 'Market', min_len=2, max_len=60))
         row = mandi_price(conn, crop, key)

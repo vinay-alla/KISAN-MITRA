@@ -208,6 +208,15 @@ class Trading(ApiTestCase):
         self.assertEqual(o['buyer'], 'Test Traders')
         self.err('POST', '/api/offers', {'lotId': self.lot['id'], 'farmerLotId': self.lot['id'], 'price': 1, 'quantity': 1}, self.buyer, status=409, code='duplicate_offer')
 
+    def test_a_total_too_big_for_the_database_is_refused_not_a_server_error(self):
+        big = self.ok('POST', '/api/lots', {'crop': 'Tomato', 'quantity': 100_000, 'grade': 'Grade A'}, self.farmer, status=201)['lot']['id']
+        too_big = {'lotId': big, 'farmerLotId': big, 'price': 1_000_000, 'quantity': 100_000}
+        self.err('POST', '/api/offers', too_big, self.buyer, code='total_too_large')
+        self.err('POST', f'/api/lots/{big}/accept', {'optionId': 'x', 'buyer': 'Big Buyer', 'rate': 1_000_000}, self.farmer, code='total_too_large')
+        just_under = self.ok('POST', '/api/offers', {**too_big, 'price': 99_999, 'quantity': 99_999}, self.buyer, status=201)['offer']
+        self.assertEqual(just_under['amount'], 99_999 * 99_999)
+        self.err('POST', '/api/offers', {**too_big, 'price': 100_000, 'quantity': 100_000}, self.buyer, code='total_too_large')
+
     def test_bid_on_builtin_sample_listing(self):
         o = self.ok('POST', '/api/offers', {'lotId': 'LOT-2201', 'price': 1600, 'quantity': 10}, self.buyer, status=201)['offer']
         self.assertEqual(o['farmer'], 'Suresh Jadhav')

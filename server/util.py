@@ -27,6 +27,15 @@ def conflict(message, code='conflict'):
     return ApiError(409, code, message)
 
 
+MAX_TOTAL = 10 ** 10      # the database stores a money total with 12 digits, 2 after the point
+
+
+def check_total(price, quantity, what='The total value'):
+    """Refuse a price x quantity that would not fit in the database, instead of failing later with a server error."""
+    if round(price * quantity, 2) >= MAX_TOTAL:
+        raise bad(f'{what} must be under ₹1,000 crore. Lower the price or the quantity.', 'total_too_large')
+
+
 def now_ms() -> int:
     return int(time.time() * 1000)
 

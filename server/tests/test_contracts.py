@@ -129,7 +129,8 @@ class Offers(ContractCase):
         for over, code in (({'windowStart': iso_day(7)}, 'bad_window'), ({'windowStart': iso_day(271), 'windowEnd': iso_day(272)}, 'bad_window'),
                            ({'windowEnd': iso_day(19)}, 'bad_window'), ({'windowEnd': iso_day(51)}, 'bad_window'),
                            ({'windowStart': 'soon'}, None), ({'priceType': 'barter'}, None), ({'price': 0}, None), ({'quantity': 0}, None),
-                           ({'grade': 'A'}, None), ({'priceType': 'formula', 'mandi': 'Nowhere', 'pct': -2}, 'no_price_data')):
+                           ({'grade': 'A'}, None), ({'priceType': 'formula', 'mandi': 'Nowhere', 'pct': -2}, 'no_price_data'),
+                           ({'quantity': 100_000, 'price': 1_000_000}, 'total_too_large')):
             with self.subTest(over=over):
                 self.err('POST', '/api/contracts', {'lotId': p['lot']['id'], **self.terms(**over)}, p['buyer'], 400, code)
         mandi = self.market()
