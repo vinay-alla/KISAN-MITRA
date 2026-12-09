@@ -98,9 +98,13 @@ def submit_kyc(ctx):
         fields['fpo'] = ctx.user['fpo']
         fields['registration'] = text(b.get('registration'), 'Registration number', min_len=5, max_len=40)
     with ctx.db.transaction() as c:
+        c.execute('SELECT pg_advisory_xact_lock(?)', (ctx.user['id'],))      # two submissions at once must not both read the same version
         old = c.execute('SELECT version FROM kyc_applications WHERE user_id = ?', (ctx.user['id'],)).fetchone()
-        c.execute('INSERT OR REPLACE INTO kyc_applications(user_id, kind, pan, gstin, fssai, fpo, registration, status, note, version, submitted_at)'
-                  " VALUES (?,?,?,?,?,?,?,'pending','',?,?)",
+        c.execute('INSERT INTO kyc_applications(user_id, kind, pan, gstin, fssai, fpo, registration, status, note, version, submitted_at)'
+                  " VALUES (?,?,?,?,?,?,?,'pending','',?,?)"
+                  ' ON CONFLICT(user_id) DO UPDATE SET kind = excluded.kind, pan = excluded.pan, gstin = excluded.gstin, fssai = excluded.fssai,'
+                  " fpo = excluded.fpo, registration = excluded.registration, status = 'pending', note = '', version = excluded.version,"
+                  ' submitted_at = excluded.submitted_at, reviewed_at = NULL, reviewed_by = NULL',
                   (ctx.user['id'], kind, *fields.values(), old['version'] + 1 if old else 1, now_ms()))
         c.execute('DELETE FROM fpo_verifications WHERE user_id = ?', (ctx.user['id'],))      # new details, new check
     audit(ctx, 'kyc_submit', 'user', str(ctx.user['id']))
@@ -194,7 +198,7 @@ def _open_grievance(ctx, conn):
 
 
 def _staff(conn, gid):
-    conn.execute('INSERT OR IGNORE INTO grievance_staff(grievance_id) VALUES (?)', (gid,))
+    conn.execute('INSERT INTO grievance_staff(grievance_id) VALUES (?) ON CONFLICT DO NOTHING', (gid,))
 
 
 @route('POST', '/api/admin/grievances/<gid>/assign', auth='admin')
@@ -272,7 +276,7 @@ def claim_queue(ctx):
     for r in admin.open_claims(ctx.db):
         accused = r['buyer_id'] if r['claim_by'] == r['farmer_id'] else r['farmer_id']
         answer = ctx.db.one('SELECT description FROM grievances WHERE id = ?', (r['claim_grievance'],)) if r['claim_grievance'] else None
-        order = ctx.db.one('SELECT stage FROM orders WHERE id = ?', (r['order_id'],)) if r['order_id'] else None
+        order = ctx.db.one('SELECT stage FROM orders WHERE id = ? AND deleted_at IS NULL', (r['order_id'],)) if r['order_id'] else None
         out.append({'id': r['id'], 'crop': r['crop'], 'quantity': r['quantity'], 'windowStart': r['window_start'], 'windowEnd': r['window_end'],
                     'orderId': r['order_id'], 'orderStage': order['stage'] if order else None,
                     'claimant': _name(ctx.db, r['claim_by']), 'claimantSide': 'farmer' if r['claim_by'] == r['farmer_id'] else 'buyer',
@@ -384,11 +388,11 @@ def review_report(ctx):
 @sensitive
 def user_list(ctx):
     q = (ctx.q('q') or '').strip()[:60]
-    where, args = '', ()
+    where, args = 'WHERE u.deleted_at IS NULL', ()
     if q:
         like = '%' + q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
-        where = ("WHERE u.full_name LIKE ? ESCAPE '\\' OR u.phone_display LIKE ? ESCAPE '\\' OR u.company LIKE ? ESCAPE '\\'"
-                 " OR u.fpo LIKE ? ESCAPE '\\'")
+        where += (" AND (u.full_name ILIKE ? ESCAPE '\\' OR u.phone_display ILIKE ? ESCAPE '\\' OR u.company ILIKE ? ESCAPE '\\'"
+                  " OR u.fpo ILIKE ? ESCAPE '\\')")
         args = (like,) * 4
     rows = ctx.db.all(
         'SELECT u.id, u.phone_display, u.role, u.full_name, u.company, u.created_at, u.last_login_at, u.is_demo, a.user_id AS admin_id,'

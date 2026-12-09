@@ -62,7 +62,7 @@ def _dicts(db, rows, me):
     ids = [r['order_id'] for r in rows if r['order_id']]
     if ids:
         marks = ','.join('?' * len(ids))
-        orders = {o['id']: o for o in db.all(f'SELECT id, stage, rate, amount FROM orders WHERE id IN ({marks})', ids)}
+        orders = {o['id']: o for o in db.all(f'SELECT id, stage, rate, amount FROM orders WHERE id IN ({marks}) AND deleted_at IS NULL', ids)}
     reps = reputations(db, people)
 
     def party(uid):
@@ -103,8 +103,10 @@ def _dicts(db, rows, me):
     return out
 
 
-def _mine(conn, cid, me):
-    row = conn.execute('SELECT * FROM contracts WHERE id = ? AND (farmer_id = ? OR buyer_id = ?)', (cid, me, me)).fetchone()
+def _mine(conn, cid, me, lock=False):
+    """The contract if `me` is a party to it. lock=True (inside a transaction that will change it) makes anyone
+    else answering the same contract wait, so two answers cannot both be accepted."""
+    row = conn.execute('SELECT * FROM contracts WHERE id = ? AND (farmer_id = ? OR buyer_id = ?)' + (' FOR NO KEY UPDATE' if lock else ''), (cid, me, me)).fetchone()
     if not row:
         raise not_found('Contract')
     return row
@@ -144,13 +146,14 @@ def create_contract(ctx):
     wanted = client_id(b.get('id'), 'CON')
     me, now = ctx.user['id'], now_ms()
     with ctx.db.transaction() as c:
-        lot = c.execute('SELECT l.*, u.is_demo AS owner_demo, u.role AS owner_role FROM lots l JOIN users u ON u.id = l.user_id WHERE l.id = ?', (lot_id,)).fetchone()
+        lot = c.execute('SELECT l.*, u.is_demo AS owner_demo, u.role AS owner_role FROM lots l JOIN users u ON u.id = l.user_id WHERE l.id = ? AND l.deleted_at IS NULL', (lot_id,)).fetchone()
         if not lot or lot['owner_role'] != 'farmer' or lot['status'] in CLOSED_STATUSES or suspension(c, lot['user_id']):
             raise not_found('Lot')
         if bool(lot['owner_demo']) != bool(ctx.user['is_demo']):
             raise ApiError(403, 'demo_locked', 'Demo accounts can only make contracts with each other.')
         terms = contracts.parse_terms(c, b, lot['crop'], _today())
         terms['note'] = mask_phones(terms['note'])[0]
+        c.execute('SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE', (me,))      # the limit is checked and used under one lock
         open_now = c.execute("SELECT COUNT(*) AS n FROM contracts WHERE buyer_id = ? AND status IN ('offered','countered')", (me,)).fetchone()['n']
         if open_now >= contracts.MAX_OPEN_PER_BUYER:
             raise conflict(f'You already have {contracts.MAX_OPEN_PER_BUYER} unanswered contract offers. Withdraw one first.', 'too_many_contracts')
@@ -190,7 +193,7 @@ def get_contract(ctx):
 
 def _answerable(c, ctx, b, *, my_turn=True, seen_terms=False):
     """The row for a negotiation step, after checking it is still open, whose turn it is and which terms were seen."""
-    row = _mine(c, ctx.params['cid'], ctx.user['id'])
+    row = _mine(c, ctx.params['cid'], ctx.user['id'], lock=True)
     if row['status'] not in NEGOTIATING or row['expires_at'] <= now_ms():
         raise conflict('This offer is no longer open.', 'not_open')
     if (row['turn'] == ctx.user['id']) != my_turn:
@@ -259,7 +262,7 @@ def cancel_contract(ctx):
     me = ctx.user['id']
     reason = _clean(b.get('reason'), 'Reason', max_len=300, required=False)
     with ctx.db.transaction() as c:
-        row = _mine(c, ctx.params['cid'], me)
+        row = _mine(c, ctx.params['cid'], me, lock=True)
         if row['status'] not in BINDING:
             raise conflict('There is no accepted contract to cancel.', 'not_binding')
         late = _today() > contracts.free_cancel_until(row)
@@ -282,8 +285,8 @@ def claim_default(ctx):
     me = ctx.user['id']
     reason = _clean(ctx.body().get('reason'), 'Reason', min_len=10, max_len=300)
     with ctx.db.transaction() as c:
-        row = _mine(c, ctx.params['cid'], me)
-        order = c.execute('SELECT stage FROM orders WHERE id = ?', (row['order_id'],)).fetchone() if row['order_id'] else None
+        row = _mine(c, ctx.params['cid'], me, lock=True)
+        order = c.execute('SELECT stage FROM orders WHERE id = ? AND deleted_at IS NULL', (row['order_id'],)).fetchone() if row['order_id'] else None
         if row['status'] != 'active' or row['claim_at'] or not _claimable(row, me, _today(), order['stage'] if order else None):
             raise conflict('A default cannot be claimed on this contract now.', 'cannot_claim')
         row = contracts.update(c, row, claim_by=me, claim_reason=reason, claim_at=now_ms(), claim_grievance=None)
@@ -301,7 +304,7 @@ def dispute_claim(ctx):
     reason = _clean(ctx.body().get('reason'), 'Reason', min_len=10, max_len=300)
     now = now_ms()
     with ctx.db.transaction() as c:
-        row = _mine(c, ctx.params['cid'], me)
+        row = _mine(c, ctx.params['cid'], me, lock=True)
         if row['status'] != 'active' or not row['claim_at'] or row['claim_by'] == me or row['claim_grievance']:
             raise conflict('There is no claim against you to dispute.', 'nothing_to_dispute')
         gid = None

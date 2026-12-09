@@ -65,7 +65,7 @@ class Fuzz(ApiTestCase):
 
     def admin_token(self):
         token, user, _ = self.register('buyer')
-        self.httpd.app.db.write('INSERT INTO admins(user_id, granted_at) VALUES (?, 0)', (user['id'],))
+        self.httpd.app.db.write('INSERT INTO admins(user_id, granted_at) VALUES (?, ?)', (user['id'], 0))
         return token
 
     def check(self, method, path, body, token, raw=None):

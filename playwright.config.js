@@ -1,13 +1,14 @@
 // End-to-end tests: `npm run test:e2e`. Starts the real server (throw-away database) and a plain static
 // server (what GitHub Pages looks like). Locally it drives the installed Microsoft Edge; CI uses Chromium.
 import { defineConfig, devices } from '@playwright/test';
-import os from 'node:os';
-import path from 'node:path';
 
 const python = process.platform === 'win32' ? 'python' : 'python3';
-// kept in the environment so the test workers (other processes) can run server scripts against the same file
-process.env.KM_E2E_DB ||= path.join(os.tmpdir(), `km-e2e-${process.pid}.db`);
-const db = process.env.KM_E2E_DB;
+// The server needs PostgreSQL 16 (CI starts one; locally `docker compose up -d db`). Each run gets its own schema of
+// empty tables, dropped afterwards. Kept in the environment so the test workers (other processes) can run server
+// scripts against the same database.
+process.env.KM_E2E_DATABASE_URL ||= process.env.KM_TEST_DATABASE_URL || 'postgresql+psycopg://km@127.0.0.1:5432/kisan_mitra';
+process.env.KM_E2E_SCHEMA ||= `e2e_${process.pid}`;
+const { KM_E2E_DATABASE_URL: dbUrl, KM_E2E_SCHEMA: schema } = process.env;
 
 export default defineConfig({
   testDir: './e2e',
@@ -15,6 +16,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   fullyParallel: false,
   workers: 1,
+  globalTeardown: './e2e/teardown.js',
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
@@ -24,7 +26,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: [
-    { command: `${python} devserver.py 8810`, url: 'http://127.0.0.1:8810/api/health', reuseExistingServer: false, env: { KM_DB_PATH: db, KM_DEMO_MODE: '1', KM_REGISTER_LIMIT: '200' }, stdout: 'ignore', stderr: 'ignore' },
+    { command: `${python} scripts/prepare_schema.py create ${schema} && ${python} devserver.py 8810`, url: 'http://127.0.0.1:8810/api/health', reuseExistingServer: false, env: { KM_DATABASE_URL: dbUrl, KM_DB_SCHEMA: schema, KM_DEMO_MODE: '1', KM_REGISTER_LIMIT: '200' }, stdout: 'ignore', stderr: 'ignore', timeout: 120_000 },
     { command: `${python} -m http.server 8811 --bind 127.0.0.1`, url: 'http://127.0.0.1:8811/index.html', reuseExistingServer: false, stdout: 'ignore', stderr: 'ignore' },
   ],
 });

@@ -1,9 +1,10 @@
 # Kisan Mitra API
 
-A JSON REST API served by `devserver.py` (Python standard library + SQLite, no dependencies). The
+A JSON REST API served by `devserver.py` (Python, backed by PostgreSQL 16 through SQLAlchemy). The
 same process also serves the static app. Base path: `/api`.
 
 ```
+KM_DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/kisan_mitra alembic upgrade head   # once
 python devserver.py                      # http://127.0.0.1:8800
 python -m unittest discover -s server/tests -t .     # API tests
 ```
@@ -252,7 +253,9 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `KM_DB_PATH` | `data/kisanmitra.db` | SQLite file (WAL mode) |
+| `KM_DATABASE_URL` | **required** | PostgreSQL 16, e.g. `postgresql+psycopg://user:password@host:5432/dbname`. `postgres://` and `postgresql://` also work. Keep it out of the repository |
+| `KM_DB_POOL` | `10` | connections kept open per server (up to three times that under load) |
+| `KM_DB_SCHEMA` | unset | use this PostgreSQL schema instead of `public` (the tests give every test class its own) |
 | `KM_SECRET` | generated, stored in the DB | token-signing secret |
 | `KM_TOKEN_TTL` | `604800` | session lifetime, seconds |
 | `KM_DEMO_MODE` | `1` | seeds demo accounts (password `demo123`) and enables grievance advancing. **Set `0` for any real deployment** |

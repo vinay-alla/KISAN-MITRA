@@ -214,10 +214,11 @@ def on_order_stage(conn, order_id, stage, final_stage):
 
 def default(conn, row, who, actor, reason):
     """`who` defaulted. Their profile will show it."""
-    order = conn.execute('SELECT * FROM orders WHERE id = ?', (row['order_id'],)).fetchone() if row['order_id'] else None
+    order = conn.execute('SELECT * FROM orders WHERE id = ? AND deleted_at IS NULL', (row['order_id'],)).fetchone() if row['order_id'] else None
     if order and order['stage'] == 0:            # nothing moved: no order left hanging
-        conn.execute('DELETE FROM orders WHERE id = ?', (order['id'],))
-        conn.execute('DELETE FROM lots WHERE id = ?', (order['lot_id'],))
+        now = now_ms()
+        conn.execute('UPDATE orders SET deleted_at = ?, updated_at = ? WHERE id = ?', (now, now, order['id']))
+        conn.execute('UPDATE lots SET deleted_at = ?, updated_at = ? WHERE id = ?', (now, now, order['lot_id']))
     row = update(conn, row, status='defaulted', defaulted_by=who)
     record(conn, row['id'], actor, 'defaulted', {'by': 'farmer' if who == row['farmer_id'] else 'buyer', 'reason': reason})
     for uid in (row['farmer_id'], row['buyer_id']):
@@ -227,13 +228,14 @@ def default(conn, row, who, actor, reason):
 
 def drop_order(conn, row):
     """Remove the order and lot a cancelled contract created, if nothing has been picked up."""
-    order = conn.execute('SELECT * FROM orders WHERE id = ?', (row['order_id'],)).fetchone() if row['order_id'] else None
+    order = conn.execute('SELECT * FROM orders WHERE id = ? AND deleted_at IS NULL', (row['order_id'],)).fetchone() if row['order_id'] else None
     if not order:
         return
     if order['stage'] > 0:
         raise conflict('Pickup has already started, so this contract can no longer be cancelled. Raise a grievance instead.', 'pickup_started')
-    conn.execute('DELETE FROM orders WHERE id = ?', (order['id'],))
-    conn.execute('DELETE FROM lots WHERE id = ?', (order['lot_id'],))
+    now = now_ms()
+    conn.execute('UPDATE orders SET deleted_at = ?, updated_at = ? WHERE id = ?', (now, now, order['id']))
+    conn.execute('UPDATE lots SET deleted_at = ?, updated_at = ? WHERE id = ?', (now, now, order['lot_id']))
 
 
 def sweep(db, today=None, now=None):
@@ -250,7 +252,7 @@ def sweep(db, today=None, now=None):
     moved = 0
     for item in due:
         with db.transaction() as c:                       # one at a time, re-read inside the transaction
-            row = c.execute('SELECT * FROM contracts WHERE id = ?', (item['id'],)).fetchone()
+            row = c.execute('SELECT * FROM contracts WHERE id = ? FOR NO KEY UPDATE', (item['id'],)).fetchone()    # waits if someone is answering it right now
             if not row:
                 continue
             if row['status'] in NEGOTIATING and (row['expires_at'] <= now or row['window_start'] <= stamp):
@@ -299,7 +301,7 @@ def outcomes(db, user_ids):
     marks = ','.join('?' * len(ids))
     out = {}
     for column in ('farmer_id', 'buyer_id'):
-        for r in db.all(f"SELECT {column} AS uid, SUM(status = 'completed') AS done, SUM(status = 'defaulted' AND defaulted_by = {column}) AS bad"
+        for r in db.all(f"SELECT {column} AS uid, COUNT(*) FILTER (WHERE status = 'completed') AS done, COUNT(*) FILTER (WHERE status = 'defaulted' AND defaulted_by = {column}) AS bad"
                         f" FROM contracts WHERE {column} IN ({marks}) AND status IN ('completed','defaulted') GROUP BY {column}", ids):
             done, failed = out.get(r['uid'], (0, 0))
             out[r['uid']] = (done + (r['done'] or 0), failed + (r['bad'] or 0))

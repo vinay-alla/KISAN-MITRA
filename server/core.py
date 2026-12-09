@@ -148,7 +148,7 @@ def reputations(db, user_ids) -> dict:
     if not ids:
         return {}
     rows = db.all(
-        'SELECT ratee_id, COUNT(*) AS n, AVG(stars) AS a, SUM(paid_on_time = 1) AS ok, COUNT(paid_on_time) AS asked FROM ratings'
+        'SELECT ratee_id, COUNT(*) AS n, AVG(stars) AS a, COUNT(*) FILTER (WHERE paid_on_time = 1) AS ok, COUNT(paid_on_time) AS asked FROM ratings'
         f" WHERE ratee_id IN ({','.join('?' * len(ids))}) GROUP BY ratee_id", ids)
     out = {r['ratee_id']: {'count': r['n'], 'average': round(r['a'], 1), 'provisional': r['n'] < PROVISIONAL_BELOW,
                            'paidOnTimePct': round(100 * r['ok'] / r['asked']) if r['asked'] else None} for r in rows}

@@ -6,7 +6,6 @@ forward contract's delivery window into the past (see backdate_contract), which 
 import json
 import os
 import secrets
-import sqlite3
 import unittest
 import urllib.error
 import urllib.parse
@@ -20,7 +19,8 @@ BASE = os.environ.get('KM_CONTRACT_BASE_URL', '').rstrip('/')
 ADMIN_PHONE = os.environ.get('KM_CONTRACT_ADMIN_PHONE', '')
 ADMIN_PASSWORD = os.environ.get('KM_CONTRACT_ADMIN_PASSWORD', '')
 ADMIN_KEY = os.environ.get('KM_CONTRACT_ADMIN_KEY', '')
-DB_PATH = os.environ.get('KM_CONTRACT_DB_PATH', '')
+DB_URL = os.environ.get('KM_CONTRACT_DATABASE_URL', '')      # the server's PostgreSQL, when we may reach it
+DB_SCHEMA = os.environ.get('KM_CONTRACT_DB_SCHEMA', '')
 STUBS = os.environ.get('KM_CONTRACT_STUBS') == '1'      # AI, price and push services are the local stand-ins
 RECORD = os.environ.get('KM_CONTRACT_RECORD') == '1'
 SNAPSHOTS = Path(__file__).with_name('snapshots.json')
@@ -213,14 +213,12 @@ class ContractCase(unittest.TestCase):
 
     def backdate_contract(self, cid, start, end):
         """Move an accepted contract's delivery window. No route can do this; it needs the server's database."""
-        if not DB_PATH:
-            self.skipTest('set KM_CONTRACT_DB_PATH (SQLite) to reach contract states that need time to pass')
-        db = sqlite3.connect(DB_PATH, timeout=10)
-        try:
-            with db:
-                db.execute('UPDATE contracts SET window_start = ?, window_end = ? WHERE id = ?', (today(start), today(end), cid))
-        finally:
-            db.close()
+        if not DB_URL:
+            self.skipTest('set KM_CONTRACT_DATABASE_URL (the PostgreSQL the server uses) to reach contract states that need time to pass')
+        import psycopg
+        url = DB_URL.replace('postgresql+psycopg://', 'postgresql://', 1)
+        with psycopg.connect(url, autocommit=True, options=f'-c search_path={DB_SCHEMA}' if DB_SCHEMA else None) as db:
+            db.execute('UPDATE contracts SET window_start = %s, window_end = %s WHERE id = %s', (today(start), today(end), cid))
 
     def price(self, mandi=None, crop='Onion', price=1750, day=0):
         mandi = mandi or f'Contract Market {uid_text()}'

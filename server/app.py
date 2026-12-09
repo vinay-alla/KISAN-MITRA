@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from . import admin, alerts, contracts, webpush, routes_admin, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_earnings, routes_forecast, routes_mandi, routes_market  # noqa: F401  (importing registers the routes)
 from .config import ROOT, Config
 from .core import ROUTER, Ctx, admin_ok, is_admin, suspension
-from .db import Database
+from .db import Database, database_error
 from .events import EventHub, discard_events, take_events
 from .security import RateLimiter, TokenSigner, hash_password
 from .seed import reset_demo_data, seed_catalogue, seed_demo_users
@@ -32,7 +32,9 @@ SECURITY_HEADERS = {
 class App:
     def __init__(self, cfg: Config | None = None):
         self.cfg = cfg or Config()
-        self.db = Database(self.cfg.db_path)
+        if not self.cfg.database_url:
+            raise SystemExit('KM_DATABASE_URL is not set. Example: postgresql+psycopg://user:password@localhost:5432/kisan_mitra')
+        self.db = Database(self.cfg.database_url, schema=self.cfg.db_schema, pool_size=self.cfg.db_pool, max_overflow=self.cfg.db_pool * 2)
         secret = self.cfg.secret or self.db.get_meta('signing_secret')
         if not secret:
             secret = secrets.token_hex(32)
@@ -80,7 +82,7 @@ class App:
         if not sess or sess['expires_at'] < now_ms() or sess['user_id'] != payload.get('sub'):
             raise ApiError(401, 'invalid_token', 'Your session has expired. Please sign in again.')
         user = self.db.one('SELECT * FROM users WHERE id = ?', (sess['user_id'],))
-        if not user:
+        if not user or user['deleted_at']:
             raise ApiError(401, 'invalid_token', 'Account no longer exists.')
         banned = suspension(self.db.conn(), user['id'])      # before "revoked", so they are told why
         if banned:
@@ -248,10 +250,14 @@ def make_handler(app: App):
             except (BrokenPipeError, ConnectionResetError):
                 self._status = 499
             except Exception as e:   # never leak internals to the client
-                if not cfg.quiet:
-                    import traceback
-                    traceback.print_exc()
-                self._error(ApiError(500, 'internal_error', 'Something went wrong on the server.'))
+                known = database_error(e)
+                if known:      # the database refused a value or a duplicate: the caller's problem, not a server fault
+                    self._error(known)
+                else:
+                    if not cfg.quiet:
+                        import traceback
+                        traceback.print_exc()
+                    self._error(ApiError(500, 'internal_error', 'Something went wrong on the server.'))
             finally:
                 app.db.release()
                 if not cfg.quiet:
@@ -291,7 +297,7 @@ def make_handler(app: App):
             if not payload or payload.get('typ') != 'stream':
                 raise ApiError(401, 'invalid_ticket', 'Stream ticket is missing or expired.')
             sess = app.db.one('SELECT * FROM sessions WHERE id = ?', (payload.get('sid'),))
-            user = app.db.one('SELECT id, role FROM users WHERE id = ?', (payload.get('sub'),))
+            user = app.db.one('SELECT id, role FROM users WHERE id = ? AND deleted_at IS NULL', (payload.get('sub'),))
             if not sess or sess['revoked'] or sess['expires_at'] < now_ms() or not user or suspension(app.db.conn(), user['id']):
                 raise ApiError(401, 'invalid_ticket', 'Session is no longer valid.')
             app.db.release()   # a stream lives for hours; it must not pin a connection
@@ -400,7 +406,7 @@ def create_server(cfg: Config | None = None, host='127.0.0.1', port=8800):
 def serve(host='127.0.0.1', port=8800):
     httpd = create_server(host=host, port=port)
     app = httpd.app
-    print(f'Kisan Mitra on http://{host}:{httpd.server_address[1]}  (db: {app.cfg.db_path})')
+    print(f'Kisan Mitra on http://{host}:{httpd.server_address[1]}  (db: {app.db.engine.url.render_as_string(hide_password=True)})')
     print('  demo mode: ' + ('ON — demo accounts seeded (password demo123)' if app.cfg.demo_mode else 'off'))
     print('  live mandi prices: ' + ('enabled' if app.cfg.mandi_api_key else 'disabled (set DATA_GOV_IN_API_KEY)'))
     if app.cfg.admin_key:

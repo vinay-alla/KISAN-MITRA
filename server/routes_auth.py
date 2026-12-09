@@ -85,10 +85,10 @@ def register(ctx):
             raise conflict('An account with this phone number already exists.', 'phone_taken')
         cur = c.execute(
             'INSERT INTO users(phone, phone_display, role, full_name, name, password_hash, location, company, fpo, language, profile_json, created_at, last_login_at)'
-            ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
             (key, str(b['phone']).strip()[:20], role, full_name, full_name.split(' ')[0], pw_hash, location, company, fpo, language,
              json.dumps({**profile, 'memberSince': date.today().strftime('%b %Y')}), now, now))
-        uid = cur.lastrowid
+        uid = cur.fetchone()['id']
     ctx.user = _user_by_id(ctx, uid)
     audit(ctx, 'register', 'user', str(uid), uid)
     token, exp = _issue_token(ctx, uid)
@@ -106,7 +106,7 @@ def login(ctx):
     wait = ctx.app.limiter.blocked_for(bucket, ctx.cfg.login_attempts, ctx.cfg.login_window_s)
     if wait:
         raise ApiError(429, 'rate_limited', 'Too many failed attempts. Please wait before trying again.', headers={'Retry-After': str(wait)})
-    row = ctx.db.one('SELECT * FROM users WHERE phone = ?', (key,))
+    row = ctx.db.one('SELECT * FROM users WHERE phone = ? AND deleted_at IS NULL', (key,))
     # Verify against a dummy hash when the user is unknown so response time doesn't reveal which numbers exist.
     ok = verify_password(password, row['password_hash'] if row else ctx.app.dummy_hash)
     if not row or not ok:
@@ -220,15 +220,40 @@ def delete_account(ctx):
     if ctx.db.one("SELECT 1 FROM contracts WHERE (farmer_id = ? OR buyer_id = ?) AND status IN ('accepted','active')", (ctx.user['id'], ctx.user['id'])):
         raise conflict('Finish or cancel your forward contracts before deleting your account.', 'open_contracts')
     audit(ctx, 'account_delete', 'user', str(ctx.user['id']))
-    ctx.db.write('DELETE FROM users WHERE id = ?', (ctx.user['id'],))
+    with ctx.db.transaction() as c:
+        remove_account(c, ctx.user['id'], now_ms())
     return {'ok': True}
+
+
+# What goes when an account is deleted: everything that is only about the person (sign-ins, alerts, bookings, notices,
+# demands, KYC, who they have blocked). What stays: the records the other party also owns (orders, bids, contracts,
+# ratings, chats, grievances, lots those orders came from); the account row stays too, with no name, number or
+# password left, so that they still point at someone.
+_PERSONAL = (('sessions', 'user_id'), ('push_subscriptions', 'user_id'), ('notifications', 'user_id'), ('price_alerts', 'user_id'),
+             ('alert_events', 'user_id'), ('bookings', 'user_id'), ('pool_contributions', 'user_id'), ('trip_bookings', 'user_id'),
+             ('crop_checks', 'user_id'), ('price_reports', 'user_id'), ('kyc_applications', 'user_id'), ('fpo_shares', 'farmer_id'),
+             ('fpo_verifications', 'user_id'), ('admins', 'user_id'), ('user_activity', 'user_id'), ('demands', 'buyer_id'),
+             ('demand_responses', 'farmer_id'), ('chat_blocks', 'blocker_id'), ('chat_blocks', 'blocked_id'))
+
+
+def remove_account(conn, uid, now):
+    conn.execute('SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE', (uid,))
+    conn.execute("UPDATE offers SET status = 'Withdrawn', updated_at = ? WHERE buyer_id = ? AND status = 'Pending'", (now, uid))
+    conn.execute("UPDATE offers SET status = 'Declined', updated_at = ? WHERE status = 'Pending'"
+                 ' AND lot_id IN (SELECT id FROM lots WHERE user_id = ?)', (now, uid))
+    conn.execute('UPDATE lots SET deleted_at = ?, updated_at = ? WHERE user_id = ? AND deleted_at IS NULL', (now, now, uid))
+    for table, column in _PERSONAL:
+        conn.execute(f'DELETE FROM {table} WHERE {column} = ?', (uid,))
+    conn.execute("UPDATE users SET deleted_at = ?, phone = ?, phone_display = '', full_name = 'Deleted user', name = 'Deleted user',"
+                 " password_hash = '', location = '', company = NULL, fpo = NULL, profile_json = '{}' WHERE id = ?",
+                 (now, f'deleted:{uid}', uid))
 
 
 def _marketplace_rows(ctx):
     skip = {l['farmerLotId'] for l in catalogue()['availableLots'] if l.get('farmerLotId')}
     rows = ctx.db.all(
         "SELECT l.*, u.full_name AS owner_name, u.fpo AS owner_fpo FROM lots l JOIN users u ON u.id = l.user_id"
-        " WHERE l.status NOT IN ('Sold','Payment Received','Offer Accepted') AND l.user_id != ?"
+        " WHERE l.deleted_at IS NULL AND l.status NOT IN ('Sold','Payment Received','Offer Accepted') AND l.user_id != ?"
         f" AND {NOT_SUSPENDED.format('l.user_id')} ORDER BY l.created_at DESC LIMIT 200",
         (ctx.user['id'],))
     return [r for r in rows if r['id'] not in skip]
@@ -249,13 +274,13 @@ def sync(ctx):
     from .routes_contracts import for_user as contracts_for      # routes_contracts imports this module
     uid, role, db = ctx.user['id'], ctx.user['role'], ctx.db
     contracts_now = contracts_for(db, uid) if role in ('farmer', 'buyer') else []      # first: it may create orders
-    lots = db.all('SELECT * FROM lots WHERE user_id = ? ORDER BY created_at DESC', (uid,)) if role == 'farmer' else []
+    lots = db.all('SELECT * FROM lots WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC', (uid,)) if role == 'farmer' else []
     if role == 'buyer':
         offers = db.all('SELECT * FROM offers WHERE buyer_id = ? ORDER BY created_at DESC', (uid,))
-        orders = db.all('SELECT * FROM orders WHERE buyer_id = ? ORDER BY created_at DESC', (uid,))
+        orders = db.all('SELECT * FROM orders WHERE buyer_id = ? AND deleted_at IS NULL ORDER BY created_at DESC', (uid,))
     elif role == 'farmer':
         offers = db.all('SELECT * FROM offers WHERE farmer_id = ? ORDER BY created_at DESC', (uid,))
-        orders = db.all('SELECT * FROM orders WHERE farmer_id = ? ORDER BY created_at DESC', (uid,))
+        orders = db.all('SELECT * FROM orders WHERE farmer_id = ? AND deleted_at IS NULL ORDER BY created_at DESC', (uid,))
     else:
         offers, orders = [], []
     grievances = db.all('SELECT * FROM grievances WHERE user_id = ? ORDER BY created_at DESC', (uid,))

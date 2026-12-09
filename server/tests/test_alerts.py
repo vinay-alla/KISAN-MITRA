@@ -347,7 +347,7 @@ class PushOff(AlertCase):
 
 class EndpointRules(unittest.TestCase):
     def test_the_default_list_only_reaches_known_push_services_over_https(self):
-        cfg = Config(db_path=':memory:')
+        cfg = Config()
         for ok in ('https://fcm.googleapis.com/fcm/send/abc', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/QA', 'https://wns2-pn1p.notify.windows.com/w/?t=x'):
             self.assertTrue(webpush.valid_endpoint(cfg, ok), ok)
         for bad in ('http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.evil.example/x', 'https://evilfcm.googleapis.co/x', 'https://127.0.0.1/x',

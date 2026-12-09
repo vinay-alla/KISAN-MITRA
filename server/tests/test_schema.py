@@ -1,16 +1,18 @@
 """The PostgreSQL schema, checked without a PostgreSQL server.
 
-These compare server/schema.py with the SQLite schema the server runs on today and with the first migration.
-They do not prove that PostgreSQL accepts the SQL or enforces the rules: that needs a real database.
+These compare server/schema.py with the old SQLite schema (frozen in scripts/legacy_sqlite_schema.py, which the
+copy script reads) and with the first migration. They do not prove that PostgreSQL accepts the SQL or enforces the
+rules: server/tests/test_postgres_rules.py does that against a real database.
 """
 import importlib.util
 import io
 import re
 import sqlite3
+import sys
 import unittest
 from pathlib import Path
 
-from server import db, messages, routes_community, routes_market, seed
+from server import messages, routes_community, routes_market, seed
 
 HAVE_PACKAGES = all(importlib.util.find_spec(name) for name in ('sqlalchemy', 'alembic', 'psycopg'))
 if HAVE_PACKAGES:
@@ -22,6 +24,8 @@ if HAVE_PACKAGES:
     from server import schema
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from legacy_sqlite_schema import SQLITE_SCHEMA  # noqa: E402
 SOFT_DELETED = {'users', 'lots', 'orders'}
 MONEY = {
     'lots.asking_price', 'offers.price', 'offers.amount', 'orders.rate', 'orders.amount', 'demands.price',
@@ -36,7 +40,7 @@ def sqlite_tables():
     """Every table of the current schema, as SQLite itself understands it."""
     conn = sqlite3.connect(':memory:')
     conn.row_factory = sqlite3.Row
-    conn.executescript(db.SCHEMA)
+    conn.executescript(SQLITE_SCHEMA)
     out = {}
     for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").fetchall():
         name = row['name']
@@ -158,7 +162,7 @@ class TypeAndRuleTests(unittest.TestCase):
         self.assertEqual(schema.LAST_ORDER_STAGE, len(seed.catalogue()['orderStages']) - 1)
         for values in (schema.USER_ROLES, schema.OFFER_STATUSES, schema.CONTRACT_STATUSES):
             quoted = ','.join(f"'{v}'" for v in values)
-            self.assertIn(quoted, db.SCHEMA)
+            self.assertIn(quoted, SQLITE_SCHEMA)
 
 
 def statements(sql):

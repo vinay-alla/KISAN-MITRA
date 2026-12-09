@@ -11,7 +11,7 @@ Live demo: _not deployed yet_ · [Run it locally in one command](#-run-it) · [R
 <img src="docs/demo.gif" alt="Farmer lists a lot, a buyer bids, the farmer accepts in real time" width="720" />
 -->
 
-![Python](https://img.shields.io/badge/server-Python%20stdlib%20%2B%20SQLite-3776AB?style=flat-square&logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/server-Python%20%2B%20PostgreSQL-3776AB?style=flat-square&logo=python&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/app-vanilla%20JS%20%2B%20PWA-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![ML](https://img.shields.io/badge/ML-LightGBM%20walk--forward-0F766E?style=flat-square)
 ![AI](https://img.shields.io/badge/AI-Claude%20tool%20use-7C3AED?style=flat-square)
@@ -28,14 +28,14 @@ Built for Smart India Hackathon 2026, **Problem Statement 26132** (*strengthenin
 
 | Area | Status |
 |---|---|
-| Accounts, lots, bids, orders, grievances, pool and truck bookings | **Real** with the backend: SQLite, server-side auth, validation. In the static demo they live in the browser |
+| Accounts, lots, bids, orders, grievances, pool and truck bookings | **Real** with the backend: PostgreSQL, server-side auth, validation. In the static demo they live in the browser |
 | Live updates between users | **Real** (Server-Sent Events) |
 | Price forecasts and their error figures | **Real** model and real historical prices ([Results](#-results)). The committed data ends in April 2026, so the app shows that forecast as **out of date** and gives rule-of-thumb advice until the data is refreshed |
 | AI assistant and photo grading | **Real Claude calls when `ANTHROPIC_API_KEY` is set**; tested against a mock, not yet verified against the live API. Grading accuracy has **not** been measured. Without a key: a rule-based assistant and a clearly labelled demo estimate |
 | Weather and place names | **Real** (Open-Meteo, OpenStreetMap), with fallbacks |
 | Crop health check | **Claude looks at the photo when a key is set** (tested against a mock, not the live API; **accuracy not measured**), held to a fixed answer shape with pesticide names and doses filtered out. Without a key: a clearly labelled example that does not look at the photo. The 25 reference problems in `server/knowledge/crop_health.json` were written by the developer and **not reviewed by an agronomist** |
 | Create a lot by speaking | Browser speech recognition, then **Claude when a key is set** (tested against a mock, not the live API) or **simple rules on the phone** that know only listed words and mandis. The 20 test sentences in `tests/fixtures/voice-lot-sentences.json` were written by the developer: passing them is **not** a measure of accuracy, and no real farmer's speech has been tried |
-| Farmer–buyer chat | **Real** with the backend (SQLite, delivered over SSE). Phone numbers are withheld, and masked in messages, until an order exists; numbers in photos or spelt out are not caught. Not end-to-end encrypted. Not available in the static demo |
+| Farmer–buyer chat | **Real** with the backend (PostgreSQL, delivered over SSE). Phone numbers are withheld, and masked in messages, until an order exists; numbers in photos or spelt out are not caught. Not end-to-end encrypted. Not available in the static demo |
 | Forward contracts | **Real** with the backend: offer, counter, accept, expiry, order creation, cancellation and default record, live updates. A formula price needs mandi prices coming in. Nothing is enforced beyond the profile record: **no money is held, no penalty collected, and the agreement has not been checked by a lawyer**. Not available in the static demo |
 | Earnings, spend and FPO totals | **Real** sums over the orders in the database. "Did I beat the market?" uses only mandi prices the server received for the same day and says how many sales that covers. "Savings from net-return choices" is an **estimate built on the app's sample prices and distances**, and pool premiums are **expected, not earned** |
 | Price alerts | **Real** checks and in-app (SSE) notifications. They need incoming prices (a data.gov.in key or the admin price feed), and forecast alerts need a current forecast, which the committed data is not. Web Push is implemented and tested against a stand-in; **not yet tried with a real push service** |
@@ -83,7 +83,7 @@ More: [login](docs/screenshots/login.jpg) · [quality grading](docs/screenshots/
 - **Honest ML.** Time-ordered splits with a test that fails if a feature can see the future; the model is chosen per market on validation data only; synthetic data cannot overwrite published results.
 - **Bounded agent.** Read-only tools, caps on steps, tool calls and time, forced-schema grading re-validated by the server, no name, phone or village sent to the model.
 - **Escape by default** templates, with a test that renders every page with hostile input.
-- **Found by testing, then fixed:** database lock errors under concurrent load (a connection per request), bid latency tails from SQLite writer starvation, a partial bid shown as the whole lot, server errors from malformed input.
+- **Found by testing, then fixed:** database lock errors under concurrent load (a connection per request), bid latency tails from SQLite writer starvation (before the move to PostgreSQL), a partial bid shown as the whole lot, server errors from malformed input.
 
 ## 📊 Results
 
@@ -123,20 +123,20 @@ The naive baseline is the price on the same weekday a week before the day being 
 
 | | p50 | p95 |
 |---|---:|---:|
-| Place a bid | 84.4 ms | 104.0 ms |
-| Bid sent → farmer notified | 84.2 ms | 104.0 ms |
+| Place a bid | 150.1 ms | 191.2 ms |
+| Bid sent → farmer notified | 151.0 ms | 190.5 ms |
 
-629.6 requests/second during the burst; 300 of 300 notifications delivered; 0 server errors.
+343.6 requests/second during the burst; 300 of 300 notifications delivered; 0 server errors.
 
 ### Tests and languages
 
 | Suite | Tests |
 |---|---:|
 | Front end (`node --test`) | 283 |
-| API (`unittest`) | 280 |
+| API (`unittest`) | 313 |
 | ML pipeline (`unittest`) | 36 |
 | Browser end-to-end (Playwright) | 11 |
-| **Total** | **610** |
+| **Total** | **643** |
 
 Interface languages: 6 (English, हिंदी, বাংলা, मराठी, తెలుగు, தமிழ்).
 
@@ -154,10 +154,10 @@ flowchart LR
     SW["service worker<br/>offline shell"] -.-> UI
   end
 
-  subgraph Server["server/ — Python standard library"]
+  subgraph Server["server/ — Python"]
     API["REST API<br/>auth · market · community"]
     SSE["event hub<br/>Server-Sent Events"]
-    DB[("SQLite<br/>WAL")]
+    DB[("PostgreSQL 16<br/>row locks")]
     AG["agent loop<br/>ai.py"]
     TL["read-only tools<br/>prices · net returns · lots · weather"]
     KB["BM25 over<br/>scheme notes"]
@@ -246,7 +246,7 @@ CI runs all of these (except the long simulation) and builds the Docker image.
 
 - The forecasting model does not beat simple baselines overall, and the committed data is out of date; price data after October 2025 is thin in the source copy.
 - The assistant and photo grading have not been evaluated against the live API or labelled photos.
-- Single server with SQLite and in-process events: one instance only. No TLS of its own (use a proxy), OTP, password reset or payments.
+- In-process events: one server instance only (Redis for live events is step P4). The database is PostgreSQL, so the data layer itself can be shared. No TLS of its own (use a proxy), OTP, password reset or payments.
 - Hindi, Bengali, Marathi, Telugu and Tamil cover the fixed interface text (tests enforce that no English label sits in a page template untranslated). Still English: the sell/hold advice sentences generated in `js/logic.js`, sample-data names, descriptions and advisories (weather, soil), units and dates, and text written by other users (buyer names, notes). The translations were largely written with an AI assistant and **have not been reviewed by a native speaker**.
 - Voice input and spoken replies depend on what the browser and device offer for each language, and have not been tested with recorded speech.
 - Without a backend, data stays in the browser and can be edited by whoever uses it. The demand board, ratings, farmer-reported prices and the offline outbox need the backend.

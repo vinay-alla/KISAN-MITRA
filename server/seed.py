@@ -22,13 +22,13 @@ def seed_catalogue(db):
     with db.transaction() as c:
         for p in cat['pools']:
             c.execute(
-                'INSERT OR IGNORE INTO pools(id, crop, grade, buyer_ref, buyer, base_price, target_qty, base_pooled_qty, closes, tiers_json)'
-                ' VALUES (?,?,?,?,?,?,?,?,?,?)',
+                'INSERT INTO pools(id, crop, grade, buyer_ref, buyer, base_price, target_qty, base_pooled_qty, closes, tiers_json)'
+                ' VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING',
                 (p['id'], p['crop'], p['grade'], p.get('buyerId'), p['buyer'], p['basePrice'], p['targetQty'], p['pooledQty'], p['closes'], json.dumps(p['tiers'])))
         for t in cat['sharedTrips']:
             c.execute(
-                'INSERT OR IGNORE INTO shared_trips(id, route, when_text, provider_id, vehicle, capacity_qtl, base_booked_qtl, distance_km,'
-                ' rate_per_km, solo_vehicle, solo_rate_per_km, solo_capacity_qtl) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+                'INSERT INTO shared_trips(id, route, when_text, provider_id, vehicle, capacity_qtl, base_booked_qtl, distance_km,'
+                ' rate_per_km, solo_vehicle, solo_rate_per_km, solo_capacity_qtl) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING',
                 (t['id'], t['route'], t['when'], t['providerId'], t['vehicle'], t['capacityQtl'], t['bookedQtl'], t['distanceKm'],
                  t['ratePerKm'], t['soloVehicle'], t['soloRatePerKm'], t['soloCapacityQtl']))
 
@@ -55,17 +55,17 @@ def seed_demo_users(db):
         farmer_id = row['id'] if row else None
         if farmer_id:
             # the demo farmer shares totals with the demo FPO operator, so that view has something to show
-            c.execute('INSERT OR IGNORE INTO fpo_shares(farmer_id, fpo, shared_at) SELECT id, fpo, ? FROM users WHERE id = ? AND fpo IS NOT NULL', (now, farmer_id))
+            c.execute('INSERT INTO fpo_shares(farmer_id, fpo, shared_at) SELECT id, fpo, ? FROM users WHERE id = ? AND fpo IS NOT NULL ON CONFLICT DO NOTHING', (now, farmer_id))
             for lot in cat['demoLots']:
                 c.execute(
-                    'INSERT OR IGNORE INTO lots(id, user_id, crop, quantity, unit, grade, harvest_date, location, status, created_at, updated_at)'
-                    ' VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+                    'INSERT INTO lots(id, user_id, crop, quantity, unit, grade, harvest_date, location, status, created_at, updated_at)'
+                    ' VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING',
                     (lot['id'], farmer_id, lot['crop'], lot['quantity'], lot['unit'], lot['grade'], lot['harvestDate'], lot['location'], lot['status'], now, now))
             # The demo farmer's order history (completed / in-flight sales shown on the Orders page).
             for o in cat.get('demoOrders', []):
                 c.execute(
-                    'INSERT OR IGNORE INTO orders(id, lot_id, farmer_id, crop, quantity, unit, buyer_name, rate, amount, stage, created_at, updated_at)'
-                    ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+                    'INSERT INTO orders(id, lot_id, farmer_id, crop, quantity, unit, buyer_name, rate, amount, stage, created_at, updated_at)'
+                    ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING',
                     (o['id'], o['lotId'], farmer_id, o['crop'], o['quantity'], o['unit'], o['buyer'], o['rate'], o['amount'], o['stage'], now, now))
             # A live bid waiting for the demo farmer, so the bid -> accept flow can be tried straight away.
             buyer = c.execute("SELECT id, company, full_name FROM users WHERE role = 'buyer' AND is_demo = 1 ORDER BY id LIMIT 1").fetchone()
@@ -75,8 +75,8 @@ def seed_demo_users(db):
                 name = buyer['company'] or buyer['full_name']
                 ref = next((b['id'] for b in cat['buyers'] if b['name'] == name), None)
                 c.execute(
-                    'INSERT OR IGNORE INTO offers(id, lot_id, listing_id, buyer_id, farmer_id, buyer_name, buyer_ref, farmer_name, crop, quantity, unit, price, amount, created_at, updated_at)'
-                    ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                    'INSERT INTO offers(id, lot_id, listing_id, buyer_id, farmer_id, buyer_name, buyer_ref, farmer_name, crop, quantity, unit, price, amount, created_at, updated_at)'
+                    ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING',
                     ('OFR-10000001', lot['id'], lot['id'], buyer['id'], farmer_id, name, ref, farmer['full_name'], lot['crop'], 20, lot['unit'], 1645, 1645 * 20, now, now))
 
 
@@ -85,13 +85,15 @@ def reset_demo_data(db):
     with db.transaction() as c:
         demo = 'SELECT id FROM users WHERE is_demo = 1'
         # offers and orders hang off lots; offers made BY the demo buyer on other people's lots go too
+        # Real records point at each other, so they go in an order that never leaves one pointing at something removed.
+        c.execute(f'DELETE FROM contracts WHERE farmer_id IN ({demo}) OR buyer_id IN ({demo})')
+        c.execute(f'DELETE FROM conversations WHERE farmer_id IN ({demo}) OR buyer_id IN ({demo})')
+        c.execute(f'DELETE FROM orders WHERE farmer_id IN ({demo})')
         for table, column in (('offers', 'buyer_id'), ('lots', 'user_id'), ('grievances', 'user_id'), ('pool_contributions', 'user_id'),
                               ('trip_bookings', 'user_id'), ('bookings', 'user_id'), ('notifications', 'user_id'),
                               ('price_alerts', 'user_id'), ('alert_events', 'user_id'), ('push_subscriptions', 'user_id'),
                               ('crop_checks', 'user_id'), ('fpo_shares', 'farmer_id')):
             c.execute(f'DELETE FROM {table} WHERE {column} IN ({demo})')
-        c.execute(f'DELETE FROM conversations WHERE farmer_id IN ({demo}) OR buyer_id IN ({demo})')
-        c.execute(f'DELETE FROM contracts WHERE farmer_id IN ({demo}) OR buyer_id IN ({demo})')
         c.execute(f'DELETE FROM chat_blocks WHERE blocker_id IN ({demo})')
         c.execute(f"UPDATE users SET language = 'English' WHERE id IN ({demo})")
     seed_demo_users(db)

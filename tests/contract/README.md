@@ -1,7 +1,8 @@
 # API contract tests
 
 These record what the **current** server accepts and answers on every route, so that a rewrite can be checked
-against it. They talk to a running server over HTTP and need only the Python standard library.
+against it. They talk to a running server over HTTP. The tests need only the Python standard library (one helper also uses `psycopg` to move a
+delivery window); `run_local.py` boots the server on PostgreSQL 16, so it needs `pip install -r requirements.txt` and a database (`KM_TEST_DATABASE_URL`).
 
 ```bash
 python tests/contract/run_local.py            # boot a throwaway server, compare with snapshots.json
@@ -20,7 +21,7 @@ KM_CONTRACT_BASE_URL=http://127.0.0.1:8800 python -m unittest discover -s tests/
 | `KM_CONTRACT_ADMIN_PHONE`, `KM_CONTRACT_ADMIN_PASSWORD` | admin routes and anything that loads prices (an account you gave the admin role with `scripts/make_admin.py`) |
 | `KM_CONTRACT_ADMIN_KEY` | the `X-Admin-Key` case |
 | `KM_CONTRACT_STUBS=1`, `KM_CONTRACT_PUSH_ENDPOINT` | success shapes of AI, live price and push routes; the server must point at the stand-ins in `stubs.py` |
-| `KM_CONTRACT_DB_PATH` | contract claim and dispute cases, which need a delivery window moved into the past (SQLite only) |
+| `KM_CONTRACT_DATABASE_URL`, `KM_CONTRACT_DB_SCHEMA` | contract claim and dispute cases, which need a delivery window moved into the past: the server's PostgreSQL (and schema, if it uses one). Skipped without it |
 | `KM_CONTRACT_RECORD=1` | record instead of compare |
 
 The server needs `KM_REGISTER_LIMIT=100000` and should run with `KM_DEMO_MODE=0`.
@@ -42,8 +43,7 @@ not compared, apart from those listed here. A new, missing or retyped field fail
 - Success shapes of AI, price and push routes come from **local stand-ins**, never the real services.
 - `POST /grievances/{id}/advance` is recorded only with demo mode off (it answers `403`).
 - Static file serving, CORS headers, and every error code a route can return.
-- `KM_CONTRACT_DB_PATH` writes to SQLite directly. After the move to PostgreSQL, `backdate_contract` in
-  `harness.py` needs a PostgreSQL version or those cases are skipped.
+- `KM_CONTRACT_DATABASE_URL` writes to the server's PostgreSQL directly (`backdate_contract` in `harness.py`).
 
 ## When the contract is changed on purpose
 

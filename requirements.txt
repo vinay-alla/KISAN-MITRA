@@ -1,5 +1,5 @@
-# PostgreSQL schema and migrations (server/schema.py, server/migrations).
-# The running server does not import these yet; it still uses SQLite from the standard library.
+# The server's database layer: PostgreSQL 16 through SQLAlchemy, with Alembic migrations
+# (server/db.py, server/schema.py, server/migrations). Web Push encryption is in requirements-push.txt.
 SQLAlchemy>=2.1,<2.2
 alembic>=1.20,<2
 psycopg[binary]>=3.3,<4

@@ -5,6 +5,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def database_url(raw: str) -> str:
+    """A hosting platform hands out postgres://... or postgresql://...; SQLAlchemy needs to be told to use psycopg 3."""
+    raw = (raw or '').strip()
+    for plain in ('postgres://', 'postgresql://'):
+        if raw.startswith(plain):
+            return 'postgresql+psycopg://' + raw[len(plain):]
+    return raw
+
+
 def _flag(name: str, default: bool) -> bool:
     raw = os.environ.get(name)
     return default if raw is None else raw.strip().lower() in ('1', 'true', 'yes', 'on')
@@ -13,7 +22,10 @@ def _flag(name: str, default: bool) -> bool:
 class Config:
     def __init__(self, **overrides):
         env = os.environ.get
-        self.db_path = Path(overrides.get('db_path') or env('KM_DB_PATH') or ROOT / 'data' / 'kisanmitra.db')
+        # PostgreSQL 16. The password, if there is one, belongs in the URL in the environment, never in the repository.
+        self.database_url = database_url(overrides.get('database_url') or env('KM_DATABASE_URL') or '')
+        self.db_schema = overrides.get('db_schema') or env('KM_DB_SCHEMA') or None     # tests give each class its own schema
+        self.db_pool = int(overrides.get('db_pool') or env('KM_DB_POOL') or 10)         # connections kept open; up to 3x more under load
         self.secret = overrides.get('secret') or env('KM_SECRET') or None   # else generated + persisted
         self.token_ttl_s = int(overrides.get('token_ttl_s') or env('KM_TOKEN_TTL') or 7 * 24 * 3600)
         self.cors_origin = overrides.get('cors_origin', env('KM_CORS_ORIGIN', '')) or ''

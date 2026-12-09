@@ -97,7 +97,7 @@ def get_weather(ctx, args):
 
 
 def list_my_lots(ctx, args):
-    rows = ctx.db.all('SELECT crop, quantity, unit, grade, status, harvest_date FROM lots WHERE user_id = ? ORDER BY created_at DESC LIMIT 15', (ctx.user['id'],))
+    rows = ctx.db.all('SELECT crop, quantity, unit, grade, status, harvest_date FROM lots WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 15', (ctx.user['id'],))
     lots = [{'crop': r['crop'], 'quantity': r['quantity'], 'unit': r['unit'], 'grade': r['grade'], 'status': r['status'], 'harvestDate': r['harvest_date']} for r in rows]
     return {'lots': lots}, {'name': 'list_my_lots', 'count': len(lots)}
 

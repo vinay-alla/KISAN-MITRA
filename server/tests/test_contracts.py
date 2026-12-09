@@ -82,7 +82,8 @@ class ContractCase(ApiTestCase):
             self.ok('POST', f'/api/orders/{order_id}/stage', {'stage': stage}, p['farmer'])
 
     def price(self, mandi, value, offset=0, crop='Onion'):
-        self.db().write('INSERT OR REPLACE INTO mandi_prices(crop, mandi_key, mandi, state, price_date, price, source, fetched_at) VALUES (?,?,?,?,?,?,?,?)',
+        self.db().write('INSERT INTO mandi_prices(crop, mandi_key, mandi, state, price_date, price, source, fetched_at) VALUES (?,?,?,?,?,?,?,?)'
+                        ' ON CONFLICT(crop, mandi_key, price_date) DO UPDATE SET price = excluded.price, mandi = excluded.mandi, fetched_at = excluded.fetched_at',
                         (crop, mandi.lower(), mandi, 'Maharashtra', iso_day(offset), value, 'test', now_ms()))
 
     def market(self):

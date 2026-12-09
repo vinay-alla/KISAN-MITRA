@@ -1,15 +1,15 @@
 import itertools
 import json
-import tempfile
+import os
 import threading
 import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
-from pathlib import Path
 
 from server.app import create_server
 from server.config import Config
+from server.tests.testdb import TestSchema
 
 
 _phones = itertools.count(100000001)
@@ -21,8 +21,8 @@ class ApiTestCase(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls._tmp = tempfile.TemporaryDirectory()
-        cfg = Config(db_path=Path(cls._tmp.name) / 'test.db', quiet=True, admin_key='test-admin', secret='test-secret', **{'register_limit': 10_000, 'price_check_minutes': 0, 'contract_sweep_minutes': 0, **cls.cfg_overrides})
+        cls._schema = TestSchema()          # an empty copy of every table, private to this class
+        cfg = Config(database_url=cls._schema.url, db_schema=cls._schema.name, quiet=not os.environ.get('KM_TEST_TRACE'), admin_key='test-admin', secret='test-secret', **{'register_limit': 10_000, 'price_check_minutes': 0, 'contract_sweep_minutes': 0, **cls.cfg_overrides})
         cls.httpd = create_server(cfg, port=0)
         cls.base = f'http://127.0.0.1:{cls.httpd.server_address[1]}'
         cls.thread = threading.Thread(target=cls.httpd.serve_forever, daemon=True)
@@ -33,7 +33,7 @@ class ApiTestCase(unittest.TestCase):
         cls.httpd.shutdown()
         cls.httpd.server_close()
         cls.httpd.app.close()
-        cls._tmp.cleanup()
+        cls._schema.drop()
 
     # -- tiny HTTP client: returns (status, json_or_bytes, headers)
     def call(self, method, path, body=None, token=None, headers=None, raw=None):

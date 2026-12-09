@@ -2,25 +2,25 @@
   "buyers": 50,
   "farmers": 10,
   "bidsPerBuyer": 6,
-  "seconds": 0.95,
-  "requestsPerSecond": 629.6,
+  "seconds": 1.75,
+  "requestsPerSecond": 343.6,
   "placeBid": {
     "count": 300,
-    "p50_ms": 84.4,
-    "p95_ms": 104.0,
-    "max_ms": 114.2
+    "p50_ms": 150.1,
+    "p95_ms": 191.2,
+    "max_ms": 287.2
   },
   "readMarketplace": {
     "count": 300,
-    "p50_ms": 83.3,
-    "p95_ms": 133.8,
-    "max_ms": 151.5
+    "p50_ms": 129.9,
+    "p95_ms": 151.9,
+    "max_ms": 164.9
   },
   "bidToFarmerScreen": {
     "count": 300,
-    "p50_ms": 84.2,
-    "p95_ms": 104.0,
-    "max_ms": 113.3
+    "p50_ms": 151.0,
+    "p95_ms": 190.5,
+    "max_ms": 288.9
   },
   "notificationsExpected": 300,
   "errors": [],

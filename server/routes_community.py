@@ -123,11 +123,11 @@ def set_contribution(ctx):
     qty = number(ctx.body().get('qty'), 'qty', minimum=1, maximum=100_000)
     now = now_ms()
     with ctx.db.transaction() as c:
-        pool = c.execute('SELECT * FROM pools WHERE id = ?', (ctx.params['pid'],)).fetchone()
+        pool = c.execute('SELECT * FROM pools WHERE id = ? FOR NO KEY UPDATE', (ctx.params['pid'],)).fetchone()    # one change to a pool at a time: the room left is read under this lock
         if not pool:
             raise not_found('Pool')
         have = c.execute(
-            f"SELECT COALESCE(SUM(quantity), 0) AS q FROM lots WHERE user_id = ? AND crop = ? AND status NOT IN {CLOSED_LOT_STATUSES!r}",
+            f"SELECT COALESCE(SUM(quantity), 0) AS q FROM lots WHERE user_id = ? AND crop = ? AND deleted_at IS NULL AND status NOT IN {CLOSED_LOT_STATUSES!r}",
             (ctx.user['id'], pool['crop'])).fetchone()['q']
         if qty > have:
             raise conflict(f"You only have {have:g} qtl of {pool['crop']} available to pool.", 'insufficient_stock')
@@ -183,7 +183,7 @@ def book_trip(ctx):
     qty = number(ctx.body().get('qty'), 'qty', minimum=1, maximum=100_000)
     now = now_ms()
     with ctx.db.transaction() as c:
-        trip = c.execute('SELECT * FROM shared_trips WHERE id = ?', (ctx.params['tid'],)).fetchone()
+        trip = c.execute('SELECT * FROM shared_trips WHERE id = ? FOR NO KEY UPDATE', (ctx.params['tid'],)).fetchone()    # one booking at a time: the seats left are read under this lock
         if not trip:
             raise not_found('Trip')
         if c.execute('SELECT 1 FROM trip_bookings WHERE trip_id = ? AND user_id = ?', (trip['id'], ctx.user['id'])).fetchone():
@@ -194,7 +194,7 @@ def book_trip(ctx):
             raise conflict(f'Only {max(left, 0):g} qtl of space is left on this trip.' if left > 0 else 'This trip is full.', 'trip_full')
         q = trip_quote(trip, others, qty)
         c.execute('INSERT INTO trip_bookings(trip_id, user_id, qty, per_qtl, my_cost, created_at) VALUES (?,?,?,?,?,?)',
-                  (trip['id'], ctx.user['id'], qty, q['perQtl'], q['myCost'], now))
+                  (trip['id'], ctx.user['id'], qty, round(q['perQtl'], 2), round(q['myCost'], 2), now))    # stored to the paise
     audit(ctx, 'trip_book', 'trip', ctx.params['tid'])
     return 201, {'trip': _trip_view(ctx, ctx.db.one('SELECT * FROM shared_trips WHERE id = ?', (ctx.params['tid'],)), ctx.user['id'])}
 
@@ -223,10 +223,12 @@ def create_booking(ctx):
         raise not_found('Provider')
     now = now_ms()
     with ctx.db.transaction() as c:
-        if c.execute('SELECT 1 FROM bookings WHERE user_id = ? AND type = ? AND name = ?', (ctx.user['id'], kind, item['name'])).fetchone():
+        made = c.execute('INSERT INTO bookings(user_id, type, name, ref_id, created_at) VALUES (?,?,?,?,?)'
+                         ' ON CONFLICT(user_id, type, name) DO NOTHING RETURNING id', (ctx.user['id'], kind, item['name'], item['id'], now)).fetchone()
+        if not made:
             raise conflict('Already booked.', 'already_booked')
-        cur = c.execute('INSERT INTO bookings(user_id, type, name, ref_id, created_at) VALUES (?,?,?,?,?)', (ctx.user['id'], kind, item['name'], item['id'], now))
-    return 201, {'booking': {'id': cur.lastrowid, 'type': kind, 'name': item['name'], 'date': now}}
+        booking_id = made['id']
+    return 201, {'booking': {'id': booking_id, 'type': kind, 'name': item['name'], 'date': now}}
 
 
 @route('GET', '/api/bookings')
@@ -237,8 +239,9 @@ def list_bookings(ctx):
 
 @route('DELETE', '/api/bookings/<bid>')
 def delete_booking(ctx):
-    cur = ctx.db.write('DELETE FROM bookings WHERE id = ? AND user_id = ?', (ctx.params['bid'], ctx.user['id']))
-    if cur.rowcount == 0:
+    bid = ctx.params['bid']
+    cur = ctx.db.write('DELETE FROM bookings WHERE id = ? AND user_id = ?', (int(bid), ctx.user['id'])) if bid.isdecimal() and len(bid) < 15 else None
+    if not cur or cur.rowcount == 0:
         raise not_found('Booking')
     return {'ok': True}
 
@@ -399,10 +402,10 @@ def mandi_proxy(ctx):
 def admin_stats(ctx):
     one = lambda sql: ctx.db.one(sql)['n']
     return {
-        'users': {r['role']: r['n'] for r in ctx.db.all('SELECT role, COUNT(*) AS n FROM users GROUP BY role')},
-        'lots': one('SELECT COUNT(*) AS n FROM lots'), 'offers': one('SELECT COUNT(*) AS n FROM offers'),
-        'orders': one('SELECT COUNT(*) AS n FROM orders'),
-        'orderValue': ctx.db.one('SELECT COALESCE(SUM(amount),0) AS n FROM orders')['n'],
+        'users': {r['role']: r['n'] for r in ctx.db.all('SELECT role, COUNT(*) AS n FROM users WHERE deleted_at IS NULL GROUP BY role')},
+        'lots': one('SELECT COUNT(*) AS n FROM lots WHERE deleted_at IS NULL'), 'offers': one('SELECT COUNT(*) AS n FROM offers'),
+        'orders': one('SELECT COUNT(*) AS n FROM orders WHERE deleted_at IS NULL'),
+        'orderValue': ctx.db.one('SELECT COALESCE(SUM(amount),0) AS n FROM orders WHERE deleted_at IS NULL')['n'],
         'openGrievances': one("SELECT COUNT(*) AS n FROM grievances WHERE status != 'Resolved'"),
         'activeSessions': ctx.db.one('SELECT COUNT(*) AS n FROM sessions WHERE revoked = 0 AND expires_at > ?', (now_ms(),))['n'],
     }

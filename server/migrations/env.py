@@ -9,9 +9,10 @@ import os
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+from server.config import database_url
 from server.schema import metadata
 
-url = os.environ.get('KM_DATABASE_URL', '')
+url = database_url(os.environ.get('KM_DATABASE_URL', ''))
 
 if context.is_offline_mode():
     context.configure(url=url or 'postgresql+psycopg://', target_metadata=metadata, literal_binds=True,

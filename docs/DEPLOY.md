@@ -1,7 +1,8 @@
 # Deploying Kisan Mitra
 
-One container serves the app, the API and the SQLite database. The steps below need your own accounts; nothing
-here can be done without your sign-in.
+One container serves the app and the API; the data lives in PostgreSQL 16 (a managed database on Render, a
+`db` container in docker-compose). The container applies pending database migrations (`alembic upgrade head`)
+when it starts. The steps below need your own accounts; nothing here can be done without your sign-in.
 
 ## What you need
 
@@ -23,9 +24,12 @@ estimate, prices are labelled samples and old forecasts are shown as out of date
 5. Wait for the deploy, then open `https://<your-service>.onrender.com/api/health`. Check `features`.
 6. Open the root URL and press **Try Demo Farmer Account**.
 
-**Cost:** the blueprint asks for a paid instance with a 1 GB disk so the database survives restarts. Check
-current pricing before confirming. To try it on a free instance, delete the `disk:` block and set `plan: free`;
-data then resets on every restart (the demo data is re-seeded automatically).
+**Cost:** the blueprint asks for a paid web instance and a managed PostgreSQL database (`databases:` in
+`render.yaml`, plan `basic-256mb`). Check the current plan names and prices on Render before confirming; the
+blueprint has not been tried on Render yet. The web service gets the database address from the database
+(`fromDatabase`), so no password is typed anywhere.
+
+**Moving an existing SQLite database:** see "Copying an old SQLite database" below.
 
 ## B. Any Linux server with Docker
 
@@ -59,8 +63,22 @@ Have them register in the app, then run this where the database is (a shell on t
 python scripts/make_admin.py <their phone number>
 ```
 
-It uses `KM_DB_PATH`, like the server. `--revoke` takes the role away. The **Admin** page appears in their
+It uses `KM_DATABASE_URL`, like the server. `--revoke` takes the role away. The **Admin** page appears in their
 menu after the app next syncs.
+
+## Copying an old SQLite database
+
+Only needed if you ran the server before the move to PostgreSQL and want to keep what is in `data/kisanmitra.db`.
+
+```bash
+export KM_DATABASE_URL=postgresql+psycopg://user:password@host:5432/dbname
+alembic upgrade head                                   # empty tables
+python scripts/sqlite_to_postgres.py --from data/kisanmitra.db --to "$KM_DATABASE_URL" --report copy-report.json
+```
+
+The SQLite file is only read. Every table's row count is compared and printed. A row that cannot be copied is never
+dropped quietly: it is listed in the report and, unless you add `--accept-set-aside`, nothing is committed so you can look
+first. Keep the SQLite file until you are happy with the result.
 
 ## Price alerts and push notifications
 
@@ -93,5 +111,5 @@ workflow. Pages has no backend, so the app runs in its browser-only mode.
 ## After deploying
 
 - Put the live URL at the top of the README (`<!-- TODO(owner): live link -->`).
-- Back up the database: `python scripts/backup.py --db /data/kisanmitra.db --out /data/backups`.
+- Back up the database: `python scripts/backup.py --out /backups` (needs `pg_dump` / `pg_restore`, or `--container <db container>`). A restore that has been tried end to end is step P9.
 - Read pilot feedback: `curl -H "X-Admin-Key: $KM_ADMIN_KEY" https://<host>/api/admin/feedback`.

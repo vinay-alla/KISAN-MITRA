@@ -560,7 +560,8 @@ class Community(ApiTestCase):
         self.assertAlmostEqual(bk['myCost'], 440, places=4)
         self.err('POST', '/api/trips/ST2/book', {'qty': 5}, a, status=409, code='already_booked')
         self.err('POST', '/api/trips/ST2/book', {'qty': 9}, b, status=409, code='trip_full')   # only 8 left now
-        self.ok('POST', '/api/trips/ST2/book', {'qty': 8}, b, status=201)
+        second = self.ok('POST', '/api/trips/ST2/book', {'qty': 8}, b, status=201)['trip']['myBooking']
+        self.assertEqual((second['perQtl'], second['myCost']), (32.27, 258.13))              # 968 / 30 = 32.2666..., kept to the paise
         self.ok('DELETE', '/api/trips/ST2/book', token=a)
         self.assertEqual({x['id']: x for x in self.ok('GET', '/api/trips', token=b)['trips']}['ST2']['seatsLeft'], 10)
         self.ok('DELETE', '/api/trips/ST2/book', token=b)

@@ -82,7 +82,7 @@ class AddressCase(RawRequests):
         answer = self.send((f'POST /api/auth/login HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n{head}'
                             f'Content-Length: {len(body)}\r\nConnection: close\r\n\r\n{body}').encode())
         self.assertTrue(answer.startswith(b'HTTP/1.1 200 '), answer[:200])
-        return self.httpd.app.db.one('SELECT ip FROM sessions ORDER BY rowid DESC LIMIT 1')['ip']
+        return self.httpd.app.db.one('SELECT ip FROM sessions ORDER BY created_at DESC LIMIT 1')['ip']
 
 
 class NoProxy(AddressCase):

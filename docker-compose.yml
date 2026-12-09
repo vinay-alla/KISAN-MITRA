@@ -1,16 +1,35 @@
-# docker compose up -d      → http://localhost:8800  (put a TLS proxy in front for the internet)
-# Copy .env.example to .env and fill in the secrets first.
+# docker compose up -d      -> http://localhost:8800  (put a TLS proxy in front for the internet)
+# Copy .env.example to .env and fill in the secrets first (POSTGRES_PASSWORD is required).
+# `docker compose up -d db` starts only the database, which is all the tests need.
 services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: km
+      POSTGRES_DB: kisan_mitra
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"      # this machine only; the app reaches it as db:5432 on the compose network
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U km -d kisan_mitra"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   kisan-mitra:
     build: .
     restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
       - "${KM_BIND:-0.0.0.0}:8800:8800"
     env_file: .env
     environment:
-      KM_DB_PATH: /data/kisanmitra.db
-    volumes:
-      - kisan-data:/data
+      KM_DATABASE_URL: postgresql+psycopg://km:${POSTGRES_PASSWORD}@db:5432/kisan_mitra
 
   # Optional: automatic HTTPS. Set DOMAIN in .env, then `docker compose --profile tls up -d`.
   caddy:
@@ -29,5 +48,5 @@ services:
       - kisan-mitra
 
 volumes:
-  kisan-data:
+  pgdata:
   caddy-data:

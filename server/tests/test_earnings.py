@@ -37,8 +37,8 @@ class EarningsCase(ApiTestCase):
 
     def price(self, crop, day, *prices):
         for n, price in enumerate(prices):
-            self.db().write('INSERT INTO mandi_prices(crop, mandi_key, mandi, state, price_date, price, source, fetched_at) VALUES (?,?,?,?,?,?,?,0)',
-                            (crop, f'market{n}', f'Market{n}', 'Maharashtra', day, price, 'test'))
+            self.db().write('INSERT INTO mandi_prices(crop, mandi_key, mandi, state, price_date, price, source, fetched_at) VALUES (?,?,?,?,?,?,?,?)',
+                            (crop, f'market{n}', f'Market{n}', 'Maharashtra', day, price, 'test', 0))
 
     def earnings(self, token):
         return self.ok('GET', '/api/earnings', token=token)
@@ -83,8 +83,8 @@ class FarmerTotals(EarningsCase):
         p = self.people()
         order = self.sale(p, agreed='2026-05-10T06:00')
         self.db().write("INSERT INTO contracts(id, buyer_id, farmer_id, crop, quantity, grade, price_type, price, window_start, window_end, status, expires_at, order_id, delivered_on, created_at, updated_at)"
-                        " VALUES ('CON-1', ?, ?, 'Onion', 10, 'Grade A', 'fixed', 1650, '2026-06-01', '2026-06-05', 'completed', 0, ?, '2026-06-02', 0, 0)",
-                        (p['bu']['id'], p['fu']['id'], order))
+                        " VALUES ('CON-1', ?, ?, 'Onion', 10, 'Grade A', 'fixed', 1650, '2026-06-01', '2026-06-05', 'completed', ?, ?, '2026-06-02', ?, ?)",
+                        (p['bu']['id'], p['fu']['id'], 0, order, 0, 0))
         self.price('Onion', '2026-05-10', 9000)
         self.price('Onion', '2026-06-02', 1500)
         sale = self.earnings(p['farmer'])['sales'][0]
@@ -147,7 +147,8 @@ class FpoView(EarningsCase):
         return p
 
     def verify(self, user, fpo):
-        self.db().write('INSERT OR REPLACE INTO fpo_verifications(user_id, fpo, verified_at) VALUES (?,?,0)', (user['id'], fpo))
+        self.db().write('INSERT INTO fpo_verifications(user_id, fpo, verified_at) VALUES (?,?,?)'
+                             ' ON CONFLICT(user_id) DO UPDATE SET fpo = excluded.fpo, verified_at = excluded.verified_at', (user['id'], fpo, 0))
 
     def test_an_unverified_operator_sees_nobody(self):
         self.member('Hill FPO')

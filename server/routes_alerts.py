@@ -31,7 +31,8 @@ def _view(ctx, row, today):
 
 def _own(ctx):
     try:
-        row = ctx.db.one('SELECT * FROM price_alerts WHERE id = ? AND user_id = ?', (int(ctx.params['aid']), ctx.user['id']))
+        aid = int(ctx.params['aid'])
+        row = ctx.db.one('SELECT * FROM price_alerts WHERE id = ? AND user_id = ?', (aid, ctx.user['id'])) if 0 < aid < 2 ** 62 else None
     except (ValueError, OverflowError):
         row = None
     if not row:
@@ -90,12 +91,13 @@ def create_alert(ctx):
             raise bad('No known market within that distance. Choose a larger distance or pick a market.', 'no_mandi_in_range')
     now = now_ms()
     with ctx.db.transaction() as c:
+        c.execute('SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE', (ctx.user['id'],))     # the limit is checked and used under one lock
         if c.execute('SELECT COUNT(*) AS n FROM price_alerts WHERE user_id = ?', (ctx.user['id'],)).fetchone()['n'] >= MAX_ALERTS:
             raise conflict(f'You can keep at most {MAX_ALERTS} alerts. Delete one first.', 'too_many_alerts')
         cur = c.execute('INSERT INTO price_alerts(user_id, crop, mandi, mandi_key, radius_km, lat, lon, near, target_price, watch_rise, created_at, updated_at)'
-                        ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+                        ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
                         (ctx.user['id'], b['crop'], mandi, key, radius, lat, lon, near, target, int(watch), now, now))
-        aid = cur.lastrowid
+        aid = cur.fetchone()['id']
     audit(ctx, 'alert_create', 'alert', str(aid))
     triggered = alerts.evaluate(ctx.app, alert_id=aid)      # the price may already be there
     row = ctx.db.one('SELECT * FROM price_alerts WHERE id = ?', (aid,))

@@ -130,14 +130,16 @@ class Access(AdminHelpers, ApiTestCase):
 
     def test_console_script(self):
         token, _, body = self.register('farmer')
-        old = os.environ.get('KM_DB_PATH')
-        os.environ['KM_DB_PATH'] = str(self.httpd.app.cfg.db_path)
+        saved = {k: os.environ.get(k) for k in ('KM_DATABASE_URL', 'KM_DB_SCHEMA')}
+        os.environ['KM_DATABASE_URL'] = self.httpd.app.cfg.database_url
+        os.environ['KM_DB_SCHEMA'] = self.httpd.app.cfg.db_schema
         try:
             with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
                 self.assertEqual(make_admin.main([body['phone']]), 0)
                 self.assertEqual(make_admin.main(['9000000000']), 1)
         finally:
-            os.environ.pop('KM_DB_PATH') if old is None else os.environ.update(KM_DB_PATH=old)
+            for k, v in saved.items():
+                os.environ.pop(k, None) if v is None else os.environ.update({k: v})
         self.assertIn('is now', out.getvalue())
         self.assertIn('No account', err.getvalue())
         self.ok('GET', '/api/admin/metrics', token=token)
@@ -557,7 +559,7 @@ class ActiveUsers(AdminHelpers, ApiTestCase):
         from server import admin
         farmer, user, _ = self.register('farmer')
         today = alerts.today_ist()
-        self.db().write('INSERT OR IGNORE INTO user_activity(user_id, day) VALUES (?,?)', (user['id'], (today - timedelta(days=10)).isoformat()))
+        self.db().write('INSERT INTO user_activity(user_id, day) VALUES (?,?) ON CONFLICT DO NOTHING', (user['id'], (today - timedelta(days=10)).isoformat()))
         then = admin.metrics(self.db(), today=today)['activeUsers']
         later = admin.metrics(self.db(), today=today + timedelta(days=25))['activeUsers']
         self.assertGreater(then['last30'], 0)

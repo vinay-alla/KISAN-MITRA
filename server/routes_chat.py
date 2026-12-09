@@ -44,7 +44,7 @@ def mask_phones(body: str):
 def _order_between(conn, chat):
     """The accepted order that lets these two see each other's number, or None."""
     column = 'id' if chat['kind'] == 'order' else 'lot_id'
-    return conn.execute(f'SELECT id FROM orders WHERE {column} = ? AND farmer_id = ? AND buyer_id = ?',
+    return conn.execute(f'SELECT id FROM orders WHERE {column} = ? AND farmer_id = ? AND buyer_id = ? AND deleted_at IS NULL',
                         (chat['ref'], chat['farmer_id'], chat['buyer_id'])).fetchone()
 
 
@@ -104,7 +104,7 @@ def _context(ctx, conn, b):
     """(farmer_id, buyer_id, kind, ref, crop) for a request to talk about an order, a bid or a lot."""
     me = ctx.user['id']
     if b.get('orderId'):
-        o = conn.execute('SELECT * FROM orders WHERE id = ? AND (farmer_id = ? OR buyer_id = ?)', (str(b['orderId'])[:24], me, me)).fetchone()
+        o = conn.execute('SELECT * FROM orders WHERE id = ? AND (farmer_id = ? OR buyer_id = ?) AND deleted_at IS NULL', (str(b['orderId'])[:24], me, me)).fetchone()
         if not o:
             raise not_found('Order')
         if not o['buyer_id']:
@@ -120,7 +120,7 @@ def _context(ctx, conn, b):
     if b.get('lotId'):
         if ctx.user['role'] != 'buyer':
             raise ApiError(403, 'forbidden', 'Farmers start a chat from a bid or an order.')
-        lot = conn.execute('SELECT * FROM lots WHERE id = ?', (str(b['lotId'])[:24],)).fetchone()
+        lot = conn.execute('SELECT * FROM lots WHERE id = ? AND deleted_at IS NULL', (str(b['lotId'])[:24],)).fetchone()
         involved = lot and conn.execute('SELECT 1 FROM offers WHERE lot_id = ? AND buyer_id = ?', (lot['id'], me)).fetchone()
         if not lot or (lot['status'] in ('Offer Accepted', 'Pending Pickup', 'Payment Received', 'Sold') and not involved):
             raise not_found('Lot')
@@ -143,9 +143,8 @@ def open_chat(ctx):
         if not row:
             if _blocked(c, farmer_id, buyer_id) or suspension(c, farmer_id) or suspension(c, buyer_id):
                 raise ApiError(403, 'chat_blocked', "You can't send messages in this chat.")
-            cur = c.execute('INSERT INTO conversations(farmer_id, buyer_id, kind, ref, crop, created_at, last_at) VALUES (?,?,?,?,?,?,?)',
-                            (farmer_id, buyer_id, kind, ref, crop, now, now))
-            row = c.execute('SELECT * FROM conversations WHERE id = ?', (cur.lastrowid,)).fetchone()
+            row = c.execute('INSERT INTO conversations(farmer_id, buyer_id, kind, ref, crop, created_at, last_at) VALUES (?,?,?,?,?,?,?) RETURNING *',
+                            (farmer_id, buyer_id, kind, ref, crop, now, now)).fetchone()
         out = _chat_dict(c, row, ctx.user['id'])
     return 201, {'chat': out}
 
@@ -206,6 +205,7 @@ def send_message(ctx):
     now = now_ms()
     with ctx.db.transaction() as c:
         chat = _own_chat(ctx, c)
+        c.execute('SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE', (me,))     # one send at a time per person: a retry, the photo limit and "first unread" all depend on it
         old = c.execute('SELECT * FROM chat_messages WHERE sender_id = ? AND client_id = ?', (me, cid_key)).fetchone()
         if old:                          # the first try got through and only the reply was lost
             return 200, {'message': _message_dict(old, me), 'masked': False}
@@ -218,8 +218,8 @@ def send_message(ctx):
         if body and not _order_between(c, chat):
             body, masked = mask_phones(body)
         first_unread = not c.execute('SELECT 1 FROM chat_messages WHERE conversation_id = ? AND sender_id = ? AND read_at IS NULL', (chat['id'], me)).fetchone()
-        cur = c.execute('INSERT INTO chat_messages(conversation_id, sender_id, body, quick, image, client_id, created_at) VALUES (?,?,?,?,?,?,?)',
-                        (chat['id'], me, body, quick, image, cid_key, now))
+        message_id = c.execute('INSERT INTO chat_messages(conversation_id, sender_id, body, quick, image, client_id, created_at) VALUES (?,?,?,?,?,?,?) RETURNING id',
+                               (chat['id'], me, body, quick, image, cid_key, now)).fetchone()['id']
         c.execute('UPDATE conversations SET last_at = ? WHERE id = ?', (now, chat['id']))
         for uid in (other, me):          # me: my other open tabs
             queue_event('chat', {'chatId': chat['id']}, user_id=uid)
@@ -228,7 +228,7 @@ def send_message(ctx):
             sender = c.execute('SELECT role, full_name, company FROM users WHERE id = ?', (me,)).fetchone()
             preview = body or (QUICK_REPLIES[quick][messages.code(language)] if quick else messages.msg(language, 'chat.photo'))
             notify(c, other, 'chat', messages.msg(language, 'chat.new.title', name=_display_name(sender)), preview[:120], f"#/chats/{chat['id']}")
-        row = c.execute('SELECT * FROM chat_messages WHERE id = ?', (cur.lastrowid,)).fetchone()
+        row = c.execute('SELECT * FROM chat_messages WHERE id = ?', (message_id,)).fetchone()
     ctx.app.limiter.hit(f'chat|{me}', 60)
     return 201, {'message': _message_dict(row, me), 'masked': masked}
 
@@ -263,7 +263,7 @@ def report_chat(ctx):
             c.execute('INSERT INTO chat_reports(conversation_id, reporter_id, reason, grievance_id, created_at) VALUES (?,?,?,?,?)',
                       (chat['id'], me, reason, gid, now))
         if block:
-            c.execute('INSERT OR IGNORE INTO chat_blocks(blocker_id, blocked_id, created_at) VALUES (?,?,?)', (me, _other(chat, me), now))
+            c.execute('INSERT INTO chat_blocks(blocker_id, blocked_id, created_at) VALUES (?,?,?) ON CONFLICT DO NOTHING', (me, _other(chat, me), now))
             queue_event('chat', {'chatId': chat['id']}, user_id=_other(chat, me))
         out = _chat_dict(c, chat, me)
     audit(ctx, 'chat_report', 'chat', str(out['id']))
@@ -275,7 +275,7 @@ def block_chat(ctx):
     me = ctx.user['id']
     with ctx.db.transaction() as c:
         chat = _own_chat(ctx, c)
-        c.execute('INSERT OR IGNORE INTO chat_blocks(blocker_id, blocked_id, created_at) VALUES (?,?,?)', (me, _other(chat, me), now_ms()))
+        c.execute('INSERT INTO chat_blocks(blocker_id, blocked_id, created_at) VALUES (?,?,?) ON CONFLICT DO NOTHING', (me, _other(chat, me), now_ms()))
         queue_event('chat', {'chatId': chat['id']}, user_id=_other(chat, me))
         return {'chat': _chat_dict(c, chat, me)}
 

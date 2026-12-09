@@ -130,8 +130,8 @@ def _forecast_hits(cfg, alert, today, reached_already):
 def _record(conn, alert, kind, mandi, price, price_date, dedupe, pct):
     """Write one triggered alert (once), and the in-app notification that goes with it."""
     mandi = places.display_name(mandi)
-    cur = conn.execute('INSERT OR IGNORE INTO alert_events(alert_id, user_id, kind, crop, mandi, price, price_date, target_price, rise_pct, dedupe_key, at)'
-                       ' VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+    cur = conn.execute('INSERT INTO alert_events(alert_id, user_id, kind, crop, mandi, price, price_date, target_price, rise_pct, dedupe_key, at)'
+                       ' VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING',
                        (alert['id'], alert['user_id'], kind, alert['crop'], mandi, price, price_date, alert['target_price'], pct, dedupe, now_ms()))
     if cur.rowcount == 0:
         return None

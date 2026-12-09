@@ -27,16 +27,33 @@ jobs:
     strategy:
       matrix:
         python: ['3.10', '3.12']
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres        # a throw-away database that exists only for this job; not a secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      KM_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      # The running server is standard library only, except Web Push encryption.
-      - run: pip install -r requirements-push.txt
-      # For the PostgreSQL schema tests. They check it offline; no database runs here yet.
-      - run: pip install -r requirements.txt
+      # SQLAlchemy, Alembic and the PostgreSQL driver, then Web Push encryption.
+      - run: pip install -r requirements.txt -r requirements-push.txt
+      # The server tests, including the 20-at-once tests, run against the PostgreSQL 16 service above.
       - run: python -m unittest discover -s server/tests -t .
+      # The same tables, built by the migration, must match the models (also tested above); try upgrade and downgrade once more from the CLI.
+      - run: |
+          export KM_DATABASE_URL=$KM_TEST_DATABASE_URL
+          alembic upgrade head && alembic downgrade base && alembic upgrade head
       # The data pipeline also runs without packages (LightGBM tests are skipped here).
       - run: python -m unittest discover -s ml/tests -t .
 
@@ -62,8 +79,47 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
 
+  contract:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres        # a throw-away database that exists only for this job; not a secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      KM_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt -r requirements-push.txt
+      # Starts the real server on a private schema and compares every response shape with tests/contract/snapshots.json.
+      - run: python tests/contract/run_local.py
+
   end-to-end:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres        # a throw-away database that exists only for this job; not a secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      KM_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -73,6 +129,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: pip install -r requirements.txt -r requirements-push.txt
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
@@ -89,9 +146,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t kisan-mitra .
-      # The image must start, report healthy and include the forecast file.
+      # The image must migrate an empty database, start, report healthy and include the forecast file.
       - run: |
-          docker run -d --name km -p 8800:8800 kisan-mitra
+          docker network create km-net
+          docker run -d --name km-db --network km-net -e POSTGRES_PASSWORD=ci-only -e POSTGRES_USER=km -e POSTGRES_DB=kisan_mitra postgres:16
+          for i in $(seq 1 30); do docker exec km-db pg_isready -U km -d kisan_mitra && break; sleep 1; done
+          docker run -d --name km --network km-net -p 8800:8800 -e KM_DATABASE_URL=postgresql+psycopg://km:ci-only@km-db:5432/kisan_mitra kisan-mitra
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8800/api/health && break; sleep 1; done
           curl -fs http://127.0.0.1:8800/api/health | grep -q '"status": "ok"'
           curl -fs 'http://127.0.0.1:8800/api/forecast?crop=Onion' | grep -q '"series"'

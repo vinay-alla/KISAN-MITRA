@@ -14,7 +14,6 @@ import json
 import os
 import platform
 import sys
-import tempfile
 import threading
 import time
 import urllib.parse
@@ -66,7 +65,7 @@ class Listener(threading.Thread):
             return
 
 
-def run(base, db_path, buyers=50, farmers=10, bids_each=6):
+def run(base, db, buyers=50, farmers=10, bids_each=6):
     setup = Stats()
     farmer_clients, lots, listeners = [], [], []
     for i in range(farmers):
@@ -139,7 +138,7 @@ def run(base, db_path, buyers=50, farmers=10, bids_each=6):
         'buyers': buyers, 'farmers': farmers, 'bidsPerBuyer': bids_each, 'seconds': round(elapsed, 2),
         'requestsPerSecond': round((len(bids) + len(reads)) / elapsed, 1),
         'placeBid': summary(bids), 'readMarketplace': summary(reads), 'bidToFarmerScreen': summary(delays),
-        'notificationsExpected': len(sent), 'errors': errors[:10], 'invariantViolations': audit_database(db_path),
+        'notificationsExpected': len(sent), 'errors': errors[:10], 'invariantViolations': audit_database(db),
     }
 
 
@@ -155,7 +154,8 @@ def report(result):
     lines += ['', f"- Throughput during the burst: **{result['requestsPerSecond']} requests/second** over {result['seconds']} s.",
               f"- Notifications delivered: {result['bidToFarmerScreen']['count']} of {result['notificationsExpected']}.",
               f"- Server errors: {len(result['errors'])}. Broken data invariants: {len(result['invariantViolations'])}.", '',
-              'The load generator and the server run on the same machine and share its CPUs, over the loopback network.',
+              'The load generator, the server and the PostgreSQL 16 database (a Docker container on the development machine) all share its CPUs, over the loopback network;',
+              'every database statement crosses that network, which adds time to each request. Before P2 these figures came from SQLite in the same process.',
               'These figures show behaviour under contention on that machine; they are not a production capacity estimate.',
               'A longer mixed-action consistency test is `python -m server.simulate --farmers 100 --buyers 80`.', '']
     return '\n'.join(lines)
@@ -172,15 +172,18 @@ def main(argv=None):
         getattr(stream, 'reconfigure', lambda **_: None)(encoding='utf-8', errors='replace')
     from .app import create_server
     from .config import Config
-    with tempfile.TemporaryDirectory() as tmp:
-        db = Path(tmp) / 'load.db'
-        httpd = create_server(Config(db_path=db, quiet=True, register_limit=10_000, demo_mode=False), port=0)
+    from .tests.testdb import TestSchema      # a private, empty set of tables in the PostgreSQL named by KM_TEST_DATABASE_URL
+    schema = TestSchema()
+    try:
+        httpd = create_server(Config(database_url=schema.url, db_schema=schema.name, quiet=True, register_limit=10_000, demo_mode=False), port=0)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         try:
-            result = run(f'http://127.0.0.1:{httpd.server_address[1]}', db, args.buyers, args.farmers, args.bids)
+            result = run(f'http://127.0.0.1:{httpd.server_address[1]}', httpd.app.db, args.buyers, args.farmers, args.bids)
         finally:
             httpd.shutdown()
             httpd.app.close()
+    finally:
+        schema.drop()
     print(json.dumps(result, indent=2))
     ok = not result['errors'] and not result['invariantViolations'] and result['bidToFarmerScreen']['count'] == result['notificationsExpected']
     if args.write and ok:

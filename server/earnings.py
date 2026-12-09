@@ -36,7 +36,7 @@ def sales(db, column, user_id):
         'SELECT o.*, u.full_name AS other_name, u.company AS other_company, c.delivered_on, c.provisional, c.id AS contract_id,'
         ' (SELECT MAX(at) FROM order_events e WHERE e.order_id = o.id AND e.stage = ?) AS paid_at'
         f' FROM orders o LEFT JOIN users u ON u.id = o.{other} LEFT JOIN contracts c ON c.order_id = o.id'
-        f' WHERE o.{column} = ? ORDER BY o.created_at DESC, o.id', (paid_stage(), user_id))
+        f' WHERE o.{column} = ? AND o.deleted_at IS NULL ORDER BY o.created_at DESC, o.id', (paid_stage(), user_id))
     out = []
     for r in rows:
         paid = r['stage'] >= paid_stage()
@@ -119,13 +119,14 @@ def record_choice(conn, order_id, farmer_id, crop, grade, option_id, quantity):
     if not chosen or not mandis:
         return
     nearest = min(mandis, key=lambda o: o['transport'])
-    conn.execute('INSERT OR REPLACE INTO sale_choices(order_id, farmer_id, chosen_net, baseline_net, baseline_label, quantity, created_at)'
-                 ' VALUES (?,?,?,?,?,?,?)', (order_id, farmer_id, chosen['net'], nearest['net'], nearest['label'], quantity, now_ms()))
+    conn.execute('INSERT INTO sale_choices(order_id, farmer_id, chosen_net, baseline_net, baseline_label, quantity, created_at)'
+                 ' VALUES (?,?,?,?,?,?,?) ON CONFLICT(order_id) DO UPDATE SET farmer_id = excluded.farmer_id, chosen_net = excluded.chosen_net,'
+                 ' baseline_net = excluded.baseline_net, baseline_label = excluded.baseline_label, quantity = excluded.quantity, created_at = excluded.created_at', (order_id, farmer_id, chosen['net'], nearest['net'], nearest['label'], quantity, now_ms()))
 
 
 def savings(db, farmer_id):
     rows = db.all('SELECT s.*, o.crop, o.buyer_name FROM sale_choices s JOIN orders o ON o.id = s.order_id'
-                  ' WHERE s.farmer_id = ? ORDER BY s.created_at DESC', (farmer_id,))
+                  ' WHERE s.farmer_id = ? AND o.deleted_at IS NULL ORDER BY s.created_at DESC', (farmer_id,))
     items = [{'orderId': r['order_id'], 'crop': r['crop'], 'choice': r['buyer_name'], 'baseline': r['baseline_label'],
               'quantity': r['quantity'], 'perQuintal': _money(r['chosen_net'] - r['baseline_net']),
               'amount': _money((r['chosen_net'] - r['baseline_net']) * r['quantity'])} for r in rows]

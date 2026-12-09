@@ -1,15 +1,17 @@
 # One-click deploy on Render (https://render.com): New → Blueprint → pick this repo.
-# The disk keeps the SQLite database across deploys. Set ANTHROPIC_API_KEY etc. in the dashboard.
+# The data lives in a managed PostgreSQL 16 database (below); the web service applies migrations when it starts.
+# Set ANTHROPIC_API_KEY etc. in the dashboard. NOT yet tried on Render: check the database plan name there.
+databases:
+  - name: kisan-db
+    postgresMajorVersion: "16"
+    plan: basic-256mb
+
 services:
   - type: web
     name: kisan-mitra
     runtime: docker
     plan: starter
     healthCheckPath: /api/health
-    disk:
-      name: kisan-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       # Demo accounts for visitors: locked against password change / deletion and reset every day.
       - key: KM_DEMO_MODE
@@ -21,8 +23,10 @@ services:
       # Cloudflare, in front of Render, writes the caller's address here.
       - key: KM_CLIENT_IP_HEADER
         value: CF-Connecting-IP
-      - key: KM_DB_PATH
-        value: /data/kisanmitra.db
+      - key: KM_DATABASE_URL
+        fromDatabase:
+          name: kisan-db
+          property: connectionString
       - key: KM_SECRET
         generateValue: true
       - key: KM_ADMIN_KEY

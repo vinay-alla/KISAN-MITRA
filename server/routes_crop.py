@@ -37,11 +37,10 @@ def check_crop_health(ctx):
         _limit_demo(ctx)
         result, source = crop_health.demo_result(language), 'demo'
     with ctx.db.transaction() as c:
-        cur = c.execute('INSERT INTO crop_checks(user_id, crop, source, result_json, thumbnail, created_at) VALUES (?,?,?,?,?,?)',
-                        (ctx.user['id'], crop, source, json.dumps(result, ensure_ascii=False), thumbnail, now_ms()))
+        row = c.execute('INSERT INTO crop_checks(user_id, crop, source, result_json, thumbnail, created_at) VALUES (?,?,?,?,?,?) RETURNING *',
+                        (ctx.user['id'], crop, source, json.dumps(result, ensure_ascii=False), thumbnail, now_ms())).fetchone()
         c.execute('DELETE FROM crop_checks WHERE user_id = ? AND id NOT IN (SELECT id FROM crop_checks WHERE user_id = ? ORDER BY id DESC LIMIT ?)',
                   (ctx.user['id'], ctx.user['id'], HISTORY_KEPT))
-        row = c.execute('SELECT * FROM crop_checks WHERE id = ?', (cur.lastrowid,)).fetchone()
         check = _check_dict(row)
     audit(ctx, 'crop_health', 'crop_check', str(check['id']))
     return 201, {'check': check}

@@ -5,7 +5,7 @@
 
 Two passes: one with the AI, price and push services pointed at local stand-ins (stubs.py), one with no keys
 at all, so both the success shapes and the "not set up" answers are covered. Nothing leaves this machine and
-the database is deleted afterwards. Push is covered only if the `cryptography` package is installed.
+the database schema it creates is dropped afterwards. Needs PostgreSQL 16 (KM_TEST_DATABASE_URL, see server/tests/testdb.py). Push is covered only if the `cryptography` package is installed.
 """
 import argparse
 import json
@@ -50,23 +50,25 @@ def wait_for(base, process):
     raise SystemExit('the server did not answer')
 
 
-def make_admin(base, database):
+def make_admin(base, url, schema):
     phone, password = '9' + ''.join(secrets.choice('0123456789') for _ in range(9)), secrets.token_urlsafe(12)
     body = {'role': 'farmer', 'fullName': 'Contract Admin', 'phone': phone, 'password': password}
     req = urllib.request.Request(base + '/api/auth/register', data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=15):
         pass
     subprocess.run([sys.executable, str(ROOT / 'scripts' / 'make_admin.py'), phone], check=True, stdout=subprocess.DEVNULL,
-                   env={**os.environ, 'KM_DB_PATH': database})
+                   env={**os.environ, 'KM_DATABASE_URL': url, 'KM_DB_SCHEMA': schema})
     return phone, password
 
 
 def one_pass(name, with_stubs, record, pattern):
     env = {k: v for k, v in os.environ.items() if k not in CLEARED and not k.startswith('KM_CONTRACT_')}
     stub = None
+    from server.tests.testdb import TestSchema
+    private = TestSchema()          # empty tables of its own, so a pass never sees another pass's data
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        database, port, admin_key = str(Path(tmp) / 'contract.db'), free_port(), secrets.token_urlsafe(18)
-        env.update(KM_DB_PATH=database, KM_DEMO_MODE='0', KM_REGISTER_LIMIT='100000', KM_ADMIN_KEY=admin_key,
+        port, admin_key = free_port(), secrets.token_urlsafe(18)
+        env.update(KM_DATABASE_URL=private.url, KM_DB_SCHEMA=private.name, KM_DEMO_MODE='0', KM_REGISTER_LIMIT='100000', KM_ADMIN_KEY=admin_key,
                    KM_PRICE_CHECK_MINUTES='0', KM_CONTRACT_SWEEP_MINUTES='0', PYTHONIOENCODING='utf-8')
         extra = {}
         if with_stubs:
@@ -87,9 +89,9 @@ def one_pass(name, with_stubs, record, pattern):
         base = f'http://127.0.0.1:{port}'
         try:
             wait_for(base, server)
-            phone, password = make_admin(base, database)
+            phone, password = make_admin(base, private.url, private.name)
             run_env = {**env, **extra, 'KM_CONTRACT_BASE_URL': base, 'KM_CONTRACT_ADMIN_PHONE': phone, 'KM_CONTRACT_ADMIN_PASSWORD': password,
-                       'KM_CONTRACT_ADMIN_KEY': admin_key, 'KM_CONTRACT_DB_PATH': database}
+                       'KM_CONTRACT_ADMIN_KEY': admin_key, 'KM_CONTRACT_DATABASE_URL': private.url, 'KM_CONTRACT_DB_SCHEMA': private.name}
             if record:
                 run_env['KM_CONTRACT_RECORD'] = '1'
             print(f'\n== {name} ==', flush=True)
@@ -103,6 +105,7 @@ def one_pass(name, with_stubs, record, pattern):
             log.close()
             if stub:
                 stub.shutdown()
+            private.drop()
 
 
 def main():

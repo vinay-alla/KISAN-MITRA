@@ -257,7 +257,7 @@ test('an admin checks a buyer, answers a grievance and suspends the account, whi
   const adminPhone = phone('6');
   await signUp(admin, 'farmer', 'Asha Admin', adminPhone);
   execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['scripts/make_admin.py', adminPhone],
-    { env: { ...process.env, KM_DB_PATH: process.env.KM_E2E_DB } });
+    { env: { ...process.env, KM_DATABASE_URL: process.env.KM_E2E_DATABASE_URL, KM_DB_SCHEMA: process.env.KM_E2E_SCHEMA } });
   await admin.reload();                                           // the next sync brings the new role
   await expect(async () => {
     await admin.goto(`${APP}#/admin`);
