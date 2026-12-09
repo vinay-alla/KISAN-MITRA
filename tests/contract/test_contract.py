@@ -139,6 +139,23 @@ class Conventions(Base):
 
 # ====================================================================== accounts
 
+class _ChunkedLines:
+    """Reads lines from a chunked HTTP/1.1 body, as any HTTP client does for the application."""
+
+    def __init__(self, raw):
+        self.raw, self.buffer = raw, b''
+
+    def readline(self):
+        while b'\n' not in self.buffer:
+            size = self.raw.readline().strip()
+            if not size or int(size, 16) == 0:
+                break
+            self.buffer += self.raw.read(int(size, 16))
+            self.raw.readline()                                    # the CRLF after each chunk
+        line, found, self.buffer = self.buffer.partition(b'\n')
+        return line + found
+
+
 class Accounts(Base):
     def test_health(self):
         self.check('GET /api/health')
@@ -214,6 +231,8 @@ class Accounts(Base):
             while (line := stream.readline().strip()):
                 name, _, value = line.decode().partition(':')
                 headers[name.lower()] = value.strip()
+            if headers.get('transfer-encoding') == 'chunked':      # how a streamed HTTP/1.1 body may be framed; clients decode it
+                stream = _ChunkedLines(stream)
             retry = stream.readline().decode().strip()
             hello = self._event(stream, 'hello')
             self.offer(buyer, lot)

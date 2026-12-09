@@ -1,7 +1,11 @@
 # Kisan Mitra API
 
-A JSON REST API served by `devserver.py` (Python, backed by PostgreSQL 16 through SQLAlchemy). The
-same process also serves the static app. Base path: `/api`.
+A JSON REST API served by `devserver.py` (FastAPI on uvicorn, backed by PostgreSQL 16 through SQLAlchemy). The
+same process also serves the static app. Base path: `/api`. The interactive OpenAPI pages (`/docs`, `/openapi.json`)
+are switched off: this document and `tests/contract/` are the reference.
+
+Besides `/api/health` (what the app shows), two plain endpoints exist for hosting platforms: `GET /healthz`
+(the process is alive) and `GET /readyz` (the database answers; `503` if not).
 
 ```
 KM_DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/kisan_mitra alembic upgrade head   # once

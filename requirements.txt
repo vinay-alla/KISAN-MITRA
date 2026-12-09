@@ -1,5 +1,8 @@
-# The server's database layer: PostgreSQL 16 through SQLAlchemy, with Alembic migrations
+# The server: FastAPI on uvicorn (server/web.py, server/app.py), PostgreSQL through SQLAlchemy with Alembic migrations
 # (server/db.py, server/schema.py, server/migrations). Web Push encryption is in requirements-push.txt.
+# uvicorn is pinned to one minor version because server/protocol.py uses one of its internals.
+fastapi>=0.166,<0.167
+uvicorn[standard]>=0.56,<0.57
 SQLAlchemy>=2.1,<2.2
 alembic>=1.20,<2
 psycopg[binary]>=3.3,<4

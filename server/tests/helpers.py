@@ -47,9 +47,9 @@ class ApiTestCase(unittest.TestCase):
             req.add_header(k, v)
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
-                payload, status, hdrs = r.read(), r.status, dict(r.headers)
+                payload, status, hdrs = r.read(), r.status, r.headers
         except urllib.error.HTTPError as e:
-            payload, status, hdrs = e.read(), e.code, dict(e.headers)
+            payload, status, hdrs = e.read(), e.code, e.headers      # header names are case-insensitive, as on the wire
         try:
             return status, json.loads(payload), hdrs
         except ValueError:

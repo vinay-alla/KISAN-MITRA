@@ -2,9 +2,10 @@
 
     python -m server.loadtest                          # 50 buyers, 10 farmers; prints the results
     python -m server.loadtest --write docs/PERFORMANCE.md
+    python -m server.loadtest --in-process             # server inside this process (they then share one GIL)
 
-Starts a throw-away server on this machine, signs everyone up (not measured), then releases all buyers at
-once. Measures request latency for bids and marketplace reads, and how long a bid takes to reach the
+Starts a throw-away server on this machine (its own process by default), signs everyone up (not measured), then
+releases all buyers at once. Measures request latency for bids and marketplace reads, and how long a bid takes to reach the
 farmer's open Server-Sent-Events connection. Load generator and server share one machine, so treat the
 figures as a floor for that machine, not a production capacity number.
 """
@@ -13,6 +14,8 @@ import http.client
 import json
 import os
 import platform
+import socket
+import subprocess
 import sys
 import threading
 import time
@@ -154,11 +157,41 @@ def report(result):
     lines += ['', f"- Throughput during the burst: **{result['requestsPerSecond']} requests/second** over {result['seconds']} s.",
               f"- Notifications delivered: {result['bidToFarmerScreen']['count']} of {result['notificationsExpected']}.",
               f"- Server errors: {len(result['errors'])}. Broken data invariants: {len(result['invariantViolations'])}.", '',
-              'The load generator, the server and the PostgreSQL 16 database (a Docker container on the development machine) all share its CPUs, over the loopback network;',
+              f"The server ran in {result.get('serverProcess', 'an unrecorded process')}. The load generator, the server and the PostgreSQL 16 database (a Docker container on the development machine) all share the CPUs, over the loopback network;",
               'every database statement crosses that network, which adds time to each request. Before P2 these figures came from SQLite in the same process.',
               'These figures show behaviour under contention on that machine; they are not a production capacity estimate.',
               'A longer mixed-action consistency test is `python -m server.simulate --farmers 100 --buyers 80`.', '']
     return '\n'.join(lines)
+
+
+def run_separate(schema, args):
+    """The server as `python devserver.py` in its own process, as in production, so it has a GIL of its own."""
+    from .db import Database
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1', 0))
+        port = probe.getsockname()[1]
+    env = {**os.environ, 'KM_DATABASE_URL': schema.url, 'KM_DB_SCHEMA': schema.name, 'KM_DEMO_MODE': '0', 'KM_REGISTER_LIMIT': '10000',
+           'KM_PRICE_CHECK_MINUTES': '0', 'KM_CONTRACT_SWEEP_MINUTES': '0', 'PYTHONIOENCODING': 'utf-8'}
+    root = Path(__file__).resolve().parent.parent
+    server = subprocess.Popen([sys.executable, str(root / 'devserver.py'), str(port)], cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    db = Database(schema.url, schema=schema.name)
+    try:
+        for _ in range(100):
+            if server.poll() is not None:
+                raise SystemExit('the server process stopped while starting')
+            try:
+                http.client.HTTPConnection('127.0.0.1', port, timeout=1).request('GET', '/api/health')
+                break
+            except OSError:
+                time.sleep(0.2)
+        return run(f'http://127.0.0.1:{port}', db, args.buyers, args.farmers, args.bids)
+    finally:
+        db.close()
+        server.terminate()
+        try:
+            server.wait(10)
+        except subprocess.TimeoutExpired:
+            server.kill()
 
 
 def main(argv=None):
@@ -167,6 +200,7 @@ def main(argv=None):
     ap.add_argument('--farmers', type=int, default=10)
     ap.add_argument('--bids', type=int, default=6)
     ap.add_argument('--write', help='write a markdown report to this file')
+    ap.add_argument('--in-process', action='store_true', help='run the server in this process instead of its own')
     args = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         getattr(stream, 'reconfigure', lambda **_: None)(encoding='utf-8', errors='replace')
@@ -175,13 +209,17 @@ def main(argv=None):
     from .tests.testdb import TestSchema      # a private, empty set of tables in the PostgreSQL named by KM_TEST_DATABASE_URL
     schema = TestSchema()
     try:
-        httpd = create_server(Config(database_url=schema.url, db_schema=schema.name, quiet=True, register_limit=10_000, demo_mode=False), port=0)
-        threading.Thread(target=httpd.serve_forever, daemon=True).start()
-        try:
-            result = run(f'http://127.0.0.1:{httpd.server_address[1]}', httpd.app.db, args.buyers, args.farmers, args.bids)
-        finally:
-            httpd.shutdown()
-            httpd.app.close()
+        if args.in_process:
+            httpd = create_server(Config(database_url=schema.url, db_schema=schema.name, quiet=True, register_limit=10_000, demo_mode=False), port=0)
+            threading.Thread(target=httpd.serve_forever, daemon=True).start()
+            try:
+                result = run(f'http://127.0.0.1:{httpd.server_address[1]}', httpd.app.db, args.buyers, args.farmers, args.bids)
+            finally:
+                httpd.shutdown()
+                httpd.app.close()
+        else:
+            result = run_separate(schema, args)
+        result['serverProcess'] = 'the same process as the load generator' if args.in_process else 'its own process'
     finally:
         schema.drop()
     print(json.dumps(result, indent=2))

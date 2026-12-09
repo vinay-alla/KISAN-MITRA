@@ -58,10 +58,12 @@ class Ctx:
 class Router:
     def __init__(self):
         self.routes = []
+        self.patterns = []       # the pattern text of each route, in the same order (web.py turns them into FastAPI routes)
 
     def add(self, method, pattern, fn, auth, roles):
         regex = re.compile('^' + re.sub(r'<(\w+)>', r'(?P<\1>[^/]+)', pattern) + '$')
         self.routes.append((method, regex, fn, auth, roles))
+        self.patterns.append(pattern)
 
     def match(self, method, path):
         """Returns (route, params), or (None, allowed_methods) when only the method is wrong."""

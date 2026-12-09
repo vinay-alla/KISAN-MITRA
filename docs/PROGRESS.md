@@ -7,7 +7,73 @@ The steps are described in [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md), section 8. 
 |---|---|
 | P1 Audit and contract tests | Done (`7da02cd`) |
 | P2 PostgreSQL | **Done on this machine** (commit "PostgreSQL 16 for the whole server (P2)"). CI and Docker image not yet run, see below |
-| P3 to P10 | Not started |
+| P3 FastAPI | **Done on this machine** (commit "FastAPI on uvicorn with the same API contract (P3)") |
+| P4 to P10 | Not started |
+
+## P3: FastAPI, same API contract (9 December 2026)
+
+Asked for P3, P4 and P5 together (9 December); done one after the other, each with its own commit and full test run.
+Packages approved and installed in `.venv`: `fastapi`, `uvicorn[standard]`, `pydantic`, `redis`, `rq`, `httpx`; images
+`redis:7` and `python:3.12-slim`.
+
+### What was done
+
+- `server/web.py`: the FastAPI application, built from the routes the route modules already register with `@route`
+  (`ROUTER` stays the source of truth: the admin-access and fuzz tests still read it). One `APIRouter` per `routes_*.py` module.
+  The route functions (`fn(ctx)`) are unchanged and still validate their own input, so the rules behind the contract did not move.
+- `Edge` middleware: request id, security headers, CORS, `OPTIONS`, body-size (`413`), content-type (`415`) and chunked (`411`)
+  checks, the access-log line, and routing on the path as written (not percent-decoded, trailing slash removed).
+- A catch-all route gives `404` / `405` (with `Allow`) in the old JSON shape and serves the static app; `/docs`, `/redoc` and
+  `/openapi.json` are switched off.
+- `/api/stream` is an async SSE response; the event hub now feeds asyncio queues from worker threads.
+- `/healthz` (alive) and `/readyz` (database answers, else `503`) are new.
+- `server/protocol.py`: uvicorn's parser refuses a malformed `Content-Length` before the app runs; this puts the old
+  `400 invalid_content_length` JSON back into that answer.
+- `server/app.py`: `App` keeps the state (database, signer, limiter, hub) and authentication; `create_server` returns a handle
+  with the interface the tests already used (`serve_forever`, `shutdown`, `server_address`). Uvicorn runs it, with proxy-header
+  rewriting off (the app does its own client-address logic) and open streams told to end on shutdown.
+- Route functions run on a worker thread (limit = 3 x the database pool). The access check and the route share one thread and one
+  database connection per request (a first version with separate dependencies took two and was slower).
+- The old stdlib HTTP server code is gone. `requirements.txt` pins `fastapi` and `uvicorn` to one minor version each, because
+  `protocol.py` uses a uvicorn internal.
+- `server/loadtest.py` now starts the server in its own process by default (`--in-process` for the old way) and records which.
+
+### API contract: what changed
+
+The contract tests (153 cases, two passes) match `snapshots.json` without re-recording. Differences:
+
+1. New: `GET /healthz`, `GET /readyz`.
+2. Streamed responses (`/api/stream`) use HTTP/1.1 chunked transfer encoding. Before, the body was written raw and the connection
+   closed. Every HTTP client decodes it; only the raw-socket contract test needed a decoder.
+3. Header names go out lowercase (`retry-after`), as uvicorn writes them. HTTP treats names as case-insensitive. The test client
+   now returns a case-insensitive header object.
+4. A response's `Server` header is `KisanMitra/2.0` (was `KisanMitra/1.0 Python/x`).
+5. A request the HTTP parser itself refuses other than for `Content-Length` (for example a garbled request line) now gets
+   `400 bad_request` JSON; before, Python's HTML error page.
+
+### Verified, and how (this machine; PostgreSQL 16.16 and Redis 7 in Docker)
+
+| Check | Result |
+|---|---|
+| Server tests | 328 tests OK, 6 skipped (push encryption needs `cryptography`) |
+| New `test_web.py` (15) | health and readiness (including `503`), `404`/`405` shapes, docs off, trailing slash, percent-encoded ids, headers, static files, `HEAD`, CORS, no connection kept after 192 requests on 24 threads, a stream does not block requests or hold a connection, the sixth stream is refused, shutdown with a stream open takes under 1.5 s |
+| Contract tests | 153 + 153 OK, 10 skipped per pass |
+| Browser (Playwright) | 11 pass, including live bids, chat and suspension over the new stream |
+| Real Docker image | built from `python:3.12-slim`; container migrated an empty database, `/api/health`, `/healthz`, `/readyz`, forecast and static pages answered, server code gave `404`, Docker reported it healthy (this was not verified in P2) |
+| Load test, server in its own process | 290.9 requests per second, bid p50 175.5 ms, p95 195.5 ms, 300 of 300 notified, 0 errors, 0 broken rules (`docs/PERFORMANCE.md`) |
+
+### Performance
+
+The same test with the server in the load generator's process: 254 requests per second, bid p50 199 ms. Before P3 (stdlib
+server, same PostgreSQL, in-process): 344 requests per second, bid p50 150 ms. So one process is slower by roughly 0.6 ms of FastAPI
+overhead per request. FastAPI lets several worker processes share the work, but that needs P4 (shared events and limits).
+
+### Not verified, carried over
+
+- CI (nothing pushed), Python 3.10/3.12 and Linux, Render, a backup restore: as in P2.
+- Strict request models: not added. The brief says "exactly the same API contract", and models that reject what the old
+  server accepted would break it. Validation stays in the route functions.
+- uvicorn's pure-Python (`h11`) fallback in `protocol.py` is untested; `httptools` is installed by `uvicorn[standard]`.
 
 ## P2: PostgreSQL 16 (9 December 2026)
 
@@ -82,8 +148,7 @@ against 630. Every statement crosses a loopback connection to a Docker container
 
 - **CI.** Nothing is pushed, so the new workflows have never run. Python 3.10 and 3.12 and Linux have not run this code (3.14, Windows here).
   The new CI YAML was only read, not run through GitHub.
-- **The Docker image build and `docker compose up`.** Not run: building needs the `python:3.12-slim` base image and package downloads, which were
-  not part of what was approved. The entrypoint script was run directly instead.
+- **The Docker image build.** Verified later, in P3 (see above). `docker compose up` still not run.
 - **Render.** `render.yaml` (managed database, `fromDatabase`) is untested and the database plan name `basic-256mb` must be checked
   against Render's current list.
 - **A restore.** A dump is written and read back; restoring it into an empty database was not tried (this is in step P9).

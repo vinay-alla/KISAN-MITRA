@@ -5,7 +5,7 @@ Usage:
     python devserver.py 3000            # custom port
     python devserver.py 8800 0.0.0.0    # expose on your LAN (e.g. to test on a phone)
 
-Needs PostgreSQL 16 and `pip install -r requirements.txt`; create the tables once with `alembic upgrade head`.
+Runs FastAPI on uvicorn. Needs PostgreSQL 16 and `pip install -r requirements.txt`; create the tables once with `alembic upgrade head`.
 Configuration is by environment variable:
     KM_DATABASE_URL      REQUIRED, e.g. postgresql+psycopg://user:password@localhost:5432/kisan_mitra
     KM_SECRET            token-signing secret (default: generated once and kept in the database)
