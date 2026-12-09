@@ -55,6 +55,9 @@ Exactly these, and nothing else (the contract tests, 153 cases in two passes, st
 
 ### Verified, and how (all on this machine, Windows 10, Python 3.14, PostgreSQL 16.16 in Docker)
 
+Every row below was run twice with the same results: in the working folder, and again from a fresh checkout of commit `a49daf4`
+(server, contract, front end, type check, ML and browser suites; the clean checkout reused this machine's virtualenv and `node_modules`).
+
 | Check | Result |
 |---|---|
 | Server tests (`unittest discover -s server/tests -t .`) | 313 tests, OK, 6 skipped (push encryption, needs `cryptography`) |
