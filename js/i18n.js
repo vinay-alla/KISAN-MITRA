@@ -74,6 +74,14 @@ export const DICT = {
 
   'Forecast for {mandi}: about ₹{price} per quintal tomorrow ({change}% from the latest ₹{last}).': { hi: '{mandi} का पूर्वानुमान: कल लगभग ₹{price} प्रति क्विंटल (ताज़ा ₹{last} से {change}%)।', mr: '{mandi} चा अंदाज: उद्या सुमारे ₹{price} प्रति क्विंटल (ताज्या ₹{last} पेक्षा {change}%).' },
   'Sample 7-day prices (illustrative)': { hi: 'नमूना 7-दिन की कीमतें (उदाहरण के लिए)', mr: 'नमुना 7 दिवसांच्या किंमती (उदाहरणादाखल)' },
+  'Weather is shown for your location. Use the location button above to load it.': { hi: 'मौसम आपके स्थान के लिए दिखाया जाता है। उसे लोड करने के लिए ऊपर का लोकेशन बटन दबाएँ।', mr: 'हवामान तुमच्या ठिकाणासाठी दाखवले जाते. ते लोड करण्यासाठी वरील लोकेशन बटण दाबा.' },
+  'Could not load live weather.': { hi: 'लाइव मौसम लोड नहीं हो सका।', mr: 'थेट हवामान लोड करता आले नाही.' },
+  'No recent data': { hi: 'हाल का डेटा नहीं', mr: 'अलीकडील माहिती नाही' },
+  'The latest price we have is from {date}.': { hi: 'हमारे पास सबसे ताज़ा भाव {date} का है।', mr: 'आमच्याकडे असलेला सर्वात ताजा भाव {date} चा आहे.' },
+  'Prices as of {date}. Source: Agmarknet via data.gov.in.': { hi: '{date} तक के भाव। स्रोत: data.gov.in के ज़रिए एगमार्कनेट।', mr: '{date} पर्यंतचे भाव. स्रोत: data.gov.in द्वारे अ‍ॅगमार्कनेट.' },
+  'Median price per day across markets, up to {date}. Source: Agmarknet via data.gov.in.': { hi: 'सभी मंडियों में रोज़ का मध्य भाव, {date} तक। स्रोत: data.gov.in के ज़रिए एगमार्कनेट।', mr: 'सर्व बाजारांतील दररोजचा मध्य भाव, {date} पर्यंत. स्रोत: data.gov.in द्वारे अ‍ॅगमार्कनेट.' },
+  'No FPO added': { hi: 'कोई एफपीओ नहीं जोड़ा गया', mr: 'कोणताही एफपीओ जोडलेला नाही' },
+  'Market prices here come from public government data and can be a day or more old. Confirm a price with the buyer before you sell.': { hi: 'यहाँ के बाज़ार भाव सरकारी सार्वजनिक आँकड़ों से आते हैं और एक दिन या उससे ज़्यादा पुराने हो सकते हैं। बेचने से पहले खरीदार से भाव पक्का कर लें।', mr: 'येथील बाजारभाव सरकारी सार्वजनिक माहितीतून येतात आणि एक दिवस किंवा अधिक जुने असू शकतात. विकण्यापूर्वी खरेदीदाराकडून भाव निश्चित करा.' },
 
   // assistant tools
   'Checked prices': { hi: 'कीमतें जाँचीं', mr: 'किंमती तपासल्या' },

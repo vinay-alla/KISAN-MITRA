@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 import harness
-from harness import (ADMIN_KEY, BASE, IMAGE, PASSWORD, RECORD, SNAPSHOTS, STUBS, ContractCase, features, only,
+from harness import (ADMIN_KEY, BASE, IMAGE, PASSWORD, RECORD, SNAPSHOTS, STUBS, ContractCase, demo_only, features, only,
                      push_enabled, request, save_snapshots, today, uid_text)
 from routes import ROLES, ROUTES
 
@@ -160,6 +160,7 @@ class Accounts(Base):
     def test_health(self):
         self.check('GET /api/health')
 
+    @demo_only
     def test_catalog(self):
         self.check('GET /api/catalog')
 
@@ -197,6 +198,7 @@ class Accounts(Base):
     def test_delete_account(self):
         self.check('DELETE /api/me', self.farmer(), body={'password': PASSWORD})
 
+    @demo_only
     def test_sync_farmer(self):
         farmer, buyer = self.farmer(), self.buyer()
         self.order(farmer, buyer)
@@ -204,6 +206,7 @@ class Accounts(Base):
         self.need('POST', '/api/bookings', {'type': 'transport', 'name': self._provider('transportProviders')}, farmer)
         self.check('GET /api/sync', farmer, case='farmer')
 
+    @demo_only
     def test_sync_buyer(self):
         farmer, buyer = self.farmer(), self.buyer()
         self.offer(buyer, self.lot(farmer))
@@ -347,6 +350,7 @@ class Offers(Base):
         self.check('POST /api/lots/{id}/accept', farmer, params={'id': lot['id']}, status=201,
                    body={'optionId': offer['id'], 'offerId': offer['id']})
 
+    @demo_only
     def test_accept_computed_option(self):
         farmer = self.farmer()
         lot = self.lot(farmer)
@@ -422,10 +426,12 @@ class PoolsTripsBookings(Base):
         trips = self.need('GET', '/api/trips', who=who)['trips']
         return max(trips, key=lambda t: t['seatsLeft'])
 
+    @demo_only
     def test_pools(self):
         f = self.farmer()
         self.check('GET /api/pools', f, focus=lambda b: {'pools': b['pools'][:1]})
 
+    @demo_only
     def test_contribution(self):
         f = self.farmer()
         pool = self.pool(f)
@@ -433,11 +439,13 @@ class PoolsTripsBookings(Base):
         self.check('PUT /api/pools/{id}/contribution', f, params={'id': pool['id']}, body={'qty': 1})
         self.check('DELETE /api/pools/{id}/contribution', f, params={'id': pool['id']})
 
+    @demo_only
     def test_trips(self):
         f = self.farmer()
         trip = self.trip(f)
         self.check('GET /api/trips', f, focus=only('trips', 'id', trip['id']))
 
+    @demo_only
     def test_book_trip(self):
         f = self.farmer()
         trip = self.trip(f)
@@ -447,14 +455,17 @@ class PoolsTripsBookings(Base):
     def provider(self):
         return self.need('GET', '/api/catalog')['storageFacilities'][0]['name']
 
+    @demo_only
     def test_create_booking(self):
         self.check('POST /api/bookings', self.farmer(), body={'type': 'storage', 'name': self.provider()}, status=201)
 
+    @demo_only
     def test_list_bookings(self):
         f = self.farmer()
         self.need('POST', '/api/bookings', {'type': 'storage', 'name': self.provider()}, f)
         self.check('GET /api/bookings', f)
 
+    @demo_only
     def test_delete_booking(self):
         f = self.farmer()
         booking = self.need('POST', '/api/bookings', {'type': 'storage', 'name': self.provider()}, f)['booking']
@@ -735,6 +746,7 @@ class AI(Base):
 class CropHealth(Base):
     BODY = {'crop': 'Onion', 'image': IMAGE, 'thumbnail': IMAGE}
 
+    @demo_only
     def test_check_without_ai(self):
         self.needs_off(features()['ai'])
         self.check('POST /api/crop-health', self.farmer(), case='demo-result', body=self.BODY, status=201)
@@ -749,10 +761,12 @@ class CropHealth(Base):
         f = self.farmer()
         return f, self.need('POST', '/api/crop-health', self.BODY, f)['check']
 
+    @demo_only
     def test_history(self):
         f, _ = self.mine()
         self.check('GET /api/crop-health', f)
 
+    @demo_only
     def test_delete(self):
         f, check = self.mine()
         self.check('DELETE /api/crop-health/{id}', f, params={'id': check['id']})

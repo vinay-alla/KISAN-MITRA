@@ -4,6 +4,7 @@ import { loadReports } from '../reports.js';
 import { api } from '../api.js';
 import * as D from '../data.js';
 import { forecastFor } from '../forecast.js';
+import { productionMode } from '../production.js';
 import { currentLangCode, t, tf } from '../i18n.js';
 import { LANGS } from '../langs.js';
 import { SPEECH_LOCALE, listenError, sayAloud, stopSpeaking } from '../speech.js';
@@ -122,6 +123,7 @@ export async function compactImageDataUrl(file, maxDim = 800, quality = 0.8) {
 }
 
 export function sparkline(trend, days) {
+  if (!trend.length) return '';
   const min = Math.min(...trend), max = Math.max(...trend);
   const range = max - min || 1;
   return `<div class="flex items-end gap-2 h-24">
@@ -258,7 +260,7 @@ function weatherConditionFor(code) {
 
 // Live current conditions + 5-day forecast for the given coordinates (Open-Meteo, no API key).
 export async function fetchFullWeather(lat, lon) {
-  const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=5`);
+  const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=5`);
   if (!res.ok) throw new Error('Weather data unavailable right now.');
   const data = await res.json();
   const cur = data.current || {};
@@ -271,16 +273,19 @@ export async function fetchFullWeather(lat, lon) {
     rain: Math.round(daily.precipitation_probability_max?.[i] ?? 0),
   }));
   return {
-    temp: Math.round(cur.temperature_2m ?? 28),
+    // A value the service did not send stays null ("—" on screen): no made-up 28 °C or 60 %.
+    temp: rounded(cur.temperature_2m),
     condition: weatherConditionFor(cur.weather_code),
     conditionIcon: weatherIconFor(cur.weather_code),
-    humidity: Math.round(cur.relative_humidity_2m ?? 60),
-    wind: Math.round(cur.wind_speed_10m ?? 10),
-    rainChance: days[0]?.rain ?? 20,
-    feelsLike: Math.round(cur.temperature_2m ?? 28),
+    humidity: rounded(cur.relative_humidity_2m),
+    wind: rounded(cur.wind_speed_10m),
+    rainChance: days[0]?.rain ?? null,
+    feelsLike: rounded(cur.apparent_temperature ?? cur.temperature_2m),
     daily: days.length ? days : D.WEATHER_FALLBACK.daily,
   };
 }
+
+function rounded(v) { return typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null; }
 
 async function fetchLiveTemp(lat, lon) {
   const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m`);
@@ -358,6 +363,25 @@ export async function fetchLiveTrend(commodityName, stateName) {
   };
 }
 
+// The newest stored price per market for one crop (GET /api/prices: what the scheduled data.gov.in ingestion saved).
+// Resolves with `available: false` and the newest date we do have when nothing is recent enough: callers say
+// "no recent data" and show nothing else. Never a sample figure.
+export async function fetchStoredPrices(crop) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  try {
+    const res = await fetch(`./api/prices?crop=${encodeURIComponent(crop)}`, { signal: controller.signal });
+    if (!res.ok) throw new Error('Stored prices unavailable');
+    const data = await res.json();
+    const mandis = (Array.isArray(data?.mandis) ? data.mandis : []).filter((m) => Number(m?.price) > 0)
+      .map((m) => ({ name: String(m.name), price: Number(m.price), date: String(m.date || ''), arrivals: m.district ? `${m.district} dist.` : '—', distance: '—', trend: null }));
+    const days = (Array.isArray(data?.days) ? data.days : []).filter((d) => Number(d?.price) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(String(d?.date)));
+    return { available: !!data?.available && mandis.length > 0, mandis, days, asOf: data?.asOf || null, newest: data?.newestPriceDate || null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Wires a "use my location" button: shows a locating state, resolves real GPS + live
 // weather, and hands the result to onResolved (or shows a toast if the user declines/fails).
 export function wireLocateButton(btn, onResolved) {
@@ -380,6 +404,7 @@ export function wireLocateButton(btn, onResolved) {
 
 /* ---------------- AI SELL-OR-HOLD ADVISOR ---------------- */
 export function sellHoldCardHtml(commodity, lot) {
+  if (productionMode() && !forecastFor(commodity.name)) return '';      // the rule of thumb reads the sample prices: with no model forecast there is nothing real to suggest
   const a = sellOrHoldAnalysis(commodity, lot, forecastFor(commodity.name));
   const modelled = a.source === 'forecast';
   const selling = a.verdict !== 'HOLD';
@@ -565,6 +590,14 @@ export function openBuyerVerification(buyer) {
 /* ---------------- PROFILE ---------------- */
 
 export function prototypeDisclaimerHtml() {
+  if (productionMode()) return `
+    <div class="relative z-10 px-4 md:px-6 mt-5">
+      <div class="rounded-xl border border-dashed border-border bg-card/95 backdrop-blur p-3 flex items-start gap-2 shadow-soft">
+        ${icon('alert', 'w-4 h-4 text-muted-foreground shrink-0 mt-0.5')}
+        <p class="text-[11px] text-muted-foreground leading-relaxed">${t('Market prices here come from public government data and can be a day or more old. Confirm a price with the buyer before you sell.')}</p>
+      </div>
+      <button id="feedback-btn" class="mt-2 w-full inline-flex items-center justify-center gap-1.5 bg-card/95 backdrop-blur border border-border text-sm font-bold py-2.5 rounded-xl hover:bg-muted transition shadow-soft">${icon('message', 'w-4 h-4')}${t('Send feedback')}</button>
+    </div>`;
   return `
     <div class="relative z-10 px-4 md:px-6 mt-5">
       <div class="rounded-xl border border-dashed border-border bg-card/95 backdrop-blur p-3 flex items-start gap-2 shadow-soft">

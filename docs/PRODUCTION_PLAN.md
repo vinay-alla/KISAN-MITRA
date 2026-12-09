@@ -21,7 +21,7 @@ Each of 1–5 was reproduced on a throwaway local server. **1, 4 and 5 were fixe
 | # | Defect | Where | Fix, and the step that should carry it |
 |---|---|---|---|
 | 1 | ~~A negative `Content-Length` skips the 2 MB body limit~~ **Fixed.** Anything but a plain number is refused, as are chunked bodies, and an unread body closes the connection | `server/app.py`, `_body_length` | FastAPI/uvicorn must behave the same in P3 |
-| 2 | With demo mode **off**, a real buyer can bid on a built-in sample listing (a bid on `LOT-2242` returned `201`) | `create_offer` | Accept only real lots outside demo (P5) |
+| 2 | With demo mode **off**, a real buyer can bid on a built-in sample listing (a bid on `LOT-2242` returned `201`) | `create_offer` | Accept only real lots outside demo (P5). **Fixed in P5**: `404 sample_listing` |
 | 3 | A farmer deleting their account erases the buyer's order history (buyer's orders went 1 → 0) | `orders.farmer_id`, `orders.lot_id` cascade | Anonymise users, soft delete (P2 schema, P9 flow) |
 | 4 | ~~A suspended farmer's lot is still readable by id~~ **Fixed.** Only the owner could read it, and a suspended owner cannot sign in | `get_lot` | Keep the filter in P3 |
 | 5 | ~~Changing `X-Forwarded-For` avoids the login limit~~ **Fixed.** The entry the proxy added is used (`KM_PROXY_HOPS`), or a header it overwrites (`KM_CLIENT_IP_HEADER`, set for Render) | `_client_ip` | **Check on the live host** which address is recorded; keep the rule in P3 |
@@ -238,6 +238,12 @@ file's own backtest the served method has a lower error than "tomorrow = today" 
 
 The GitHub Pages demo has no server and depends on all of this. Removing it from production (P5, P6) must be
 done **by mode**, not by deleting `js/data.js`.
+
+**Status after P5 (9 December 2026):** the rows marked "Yes" in the two tables above are gone from the production path
+(demo mode off), by mode: `seed.catalogue_for(cfg)`, `js/production.js`, and the gates listed in [DATA.md](DATA.md). Still there: the
+MSP table (hand-kept, with sources), `D.SEED_BIDS` (offline demo only), `store.js`'s default location "Rangareddy District,
+Telangana" and `fpoJoined: true` (a stand-in profile value; P6 replaces it with the user's own), and the forecast file's age (data to 20 April 2026
+until the weekly retrain runs with a key).
 
 ---
 

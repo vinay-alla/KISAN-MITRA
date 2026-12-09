@@ -61,14 +61,14 @@ def make_admin(base, url, schema):
     return phone, password
 
 
-def one_pass(name, with_stubs, record, pattern):
+def one_pass(name, with_stubs, record, pattern, demo):
     env = {k: v for k, v in os.environ.items() if k not in CLEARED and not k.startswith('KM_CONTRACT_')}
     stub = None
     from server.tests.testdb import TestSchema
     private = TestSchema()          # empty tables of its own, so a pass never sees another pass's data
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         port, admin_key = free_port(), secrets.token_urlsafe(18)
-        env.update(**private.env(), KM_JOBS_INLINE='1', KM_DEMO_MODE='0', KM_REGISTER_LIMIT='100000', KM_ADMIN_KEY=admin_key,
+        env.update(**private.env(), KM_JOBS_INLINE='1', KM_DEMO_MODE='1' if demo else '0', KM_REGISTER_LIMIT='100000', KM_ADMIN_KEY=admin_key,
                    KM_PRICE_CHECK_MINUTES='0', KM_CONTRACT_SWEEP_MINUTES='0', PYTHONIOENCODING='utf-8')
         extra = {}
         if with_stubs:
@@ -111,14 +111,21 @@ def one_pass(name, with_stubs, record, pattern):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--record', action='store_true', help='rewrite snapshots.json')
+    parser.add_argument('--add', action='store_true', help='record only cases that have no snapshot yet; every recorded one is still compared')
     parser.add_argument('-k', dest='pattern', help='only tests matching this (not with --record)')
     args = parser.parse_args()
+    if args.add:
+        args.record = True
     if args.record and args.pattern:
         parser.error('--record rewrites the whole file, so it cannot be combined with -k')
-    if args.record:
+    if args.record and not args.add:
         (HERE / 'snapshots.json').unlink(missing_ok=True)
-    failed = one_pass('with stand-in services', True, args.record, args.pattern)
-    failed |= one_pass('with no keys', False, args.record, args.pattern)
+    # Demo mode on: the built-in sample catalogue is there, which is the contract the app had before P5. Demo mode off: P5's contract.
+    failed = 0
+    for demo in (True, False):
+        mode = 'demo mode on' if demo else 'demo mode off'
+        failed |= one_pass(f'with stand-in services, {mode}', True, args.record, args.pattern, demo)
+        failed |= one_pass(f'with no keys, {mode}', False, args.record, args.pattern, demo)
     return 1 if failed else 0
 
 

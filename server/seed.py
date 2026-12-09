@@ -16,8 +16,39 @@ def catalogue() -> dict:
     return json.loads(SEED_PATH.read_text(encoding='utf-8'))
 
 
+SAMPLE_LISTS = ('availableLots', 'pools', 'sharedTrips', 'storageFacilities', 'transportProviders', 'buyers', 'demoUsers', 'demoLots', 'demoOrders')
+
+
+@lru_cache(maxsize=1)
+def _structure_only() -> dict:
+    """The catalogue without anything invented: crop names and units and the order stages (real structure), no prices,
+    listings, providers, buyers, pools, trips or demo people."""
+    cat = dict(catalogue())
+    for name in SAMPLE_LISTS:
+        cat[name] = []
+    cat['commodities'] = [{'id': c['id'], 'name': c['name'], 'unit': c['unit'], 'trend': [], 'forecast': None, 'mandis': []} for c in cat['commodities']]
+    return cat
+
+
+def catalogue_for(cfg) -> dict:
+    """What this server may show. Demo mode: the built-in sample catalogue. Otherwise: structure only, because a sample
+    price or a sample provider shown as real is a made-up number."""
+    return catalogue() if cfg.demo_mode else _structure_only()
+
+
+def remove_sample_catalogue(db):
+    """Takes the built-in sample pools and trips out of a database that has them (it ran in demo mode before). One that real
+    people already contributed to or booked stays, because those people did commit to it. Returns (pools, trips) removed."""
+    cat = catalogue()
+    pool_ids, trip_ids = [p['id'] for p in cat['pools']], [t['id'] for t in cat['sharedTrips']]
+    with db.transaction() as c:
+        pools = c.execute('DELETE FROM pools WHERE id = ANY(?) AND NOT EXISTS (SELECT 1 FROM pool_contributions x WHERE x.pool_id = pools.id)', (pool_ids,)).rowcount
+        trips = c.execute('DELETE FROM shared_trips WHERE id = ANY(?) AND NOT EXISTS (SELECT 1 FROM trip_bookings x WHERE x.trip_id = shared_trips.id)', (trip_ids,)).rowcount
+    return pools, trips
+
+
 def seed_catalogue(db):
-    """Pools and shared trips are definitions the server owns; contributions/bookings reference them."""
+    """Pools and shared trips are definitions the server owns; contributions/bookings reference them. Demo mode only."""
     cat = catalogue()
     with db.transaction() as c:
         for p in cat['pools']:

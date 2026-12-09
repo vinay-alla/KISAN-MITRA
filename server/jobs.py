@@ -9,7 +9,7 @@ Each takes an optional `app` so tests can run a job in their own process; a work
 import threading
 import time
 
-from . import alerts, contracts, webpush
+from . import alerts, contracts, forecasts, webpush
 from .config import Config
 from .events import discard_events, take_events
 from .seed import reset_demo_data
@@ -68,6 +68,11 @@ def contract_sweep(app=None):
     return _run(app, lambda a: contracts.sweep(a.db))
 
 
+def load_forecasts(app=None):
+    """Store the forecast file if it is new (see forecasts.py). Returns what happened."""
+    return _run(app, lambda a: forecasts.import_file(a.db, a.cfg.forecast_path))
+
+
 def clean_sessions(app=None):
     """Delete sessions that expired more than a day ago. Returns how many."""
     return _run(app, lambda a: a.db.write('DELETE FROM sessions WHERE expires_at < ?', (now_ms() - SESSION_GRACE_MS,)).rowcount)
@@ -112,6 +117,7 @@ def schedule(cfg):
     return [
         ('price_check', 'server.jobs.price_check', every(cfg.price_check_minutes)),
         ('contract_sweep', 'server.jobs.contract_sweep', every(cfg.contract_sweep_minutes)),
+        ('load_forecasts', 'server.jobs.load_forecasts', 6 * 3600),
         ('clean_sessions', 'server.jobs.clean_sessions', 6 * 3600),
         ('clean_notifications', 'server.jobs.clean_notifications', 24 * 3600),
         ('reset_demo', 'server.jobs.reset_demo', max(3600, int(cfg.demo_reset_hours * 3600)) if cfg.demo_mode and cfg.demo_reset_hours > 0 else None),

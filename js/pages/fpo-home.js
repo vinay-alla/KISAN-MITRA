@@ -19,7 +19,7 @@ export function renderFpoOperatorHome() {
         <div class="inline-flex items-center gap-1.5 text-white/90 text-sm font-semibold mt-1 drop-shadow">${icon('pin', 'w-4 h-4')}${esc(op.location)}</div>
       </div>
       <div class="text-right bg-white/85 backdrop-blur rounded-xl px-2.5 py-1.5 shadow-soft shrink-0">
-        <div class="text-xl font-extrabold text-primary">${op.weather}°C</div>
+        <div class="text-xl font-extrabold text-primary">${op.weather == null ? '—' : `${op.weather}°C`}</div>
         <div class="text-[10px] text-muted-foreground font-semibold">${t('Live')}</div>
       </div>
     </div>

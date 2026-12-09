@@ -12,7 +12,7 @@ from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from server import alerts, places, webpush
+from server import alerts, forecasts, places, webpush
 from server.config import Config
 from server.tests.helpers import ApiTestCase
 from server.tests.test_realtime import Stream
@@ -154,11 +154,21 @@ def write_forecast(peak, last=1000, through=None, peak_day=3):
     points = [{'date': day(i), 'price': peak if i == peak_day else last, 'low': 1, 'high': 99999} for i in range(1, 15)]
     FORECAST.write_text(json.dumps({'schema': 1, 'dataThrough': through or day(), 'series': [
         {'crop': 'Onion', 'mandi': 'Lasalgaon Mandi', 'method': 'model', 'lastDate': through or day(), 'lastPrice': last, 'points': points}]}), encoding='utf-8')
-    time.sleep(0.02)
+    app = _forecast_app[0]
+    app.db.write('DELETE FROM forecast_runs')
+    forecasts.import_file(app.db, FORECAST)            # what the server does when it starts or the load job runs
+
+
+_forecast_app = []
 
 
 class Forecasts(AlertCase):
     cfg_overrides = {'forecast_path': FORECAST}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        _forecast_app[:] = [cls.httpd.app]
 
     def watch(self, **body):
         return self.make(**{'targetPrice': None, 'watchRise': True, **body})

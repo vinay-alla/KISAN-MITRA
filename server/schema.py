@@ -473,6 +473,53 @@ class MandiPrice(Base):
     __table_args__ = (positive('price'), Index(None, 'crop', 'price_date'), Index(None, 'mandi_key'))
 
 
+INGESTION_STATUSES = ('running', 'ok', 'partial', 'failed')
+
+
+class IngestionRun(Base):
+    """One attempt to fetch prices from an outside source. A run that did not finish is still on record, with its error."""
+    __tablename__ = 'ingestion_runs'
+    id = serial()
+    source = required(Text)
+    trigger = required(Text)                      # 'scheduled', 'backfill' or 'manual'
+    started_at = stamp()
+    finished_at = stamp(nullable=True)
+    status = required(Text)
+    first_day = mapped_column(Date, nullable=False)
+    last_day = mapped_column(Date, nullable=False)
+    requests = required(Integer, server_default=text('0'))
+    failed_requests = required(Integer, server_default=text('0'))
+    rows_fetched = required(Integer, server_default=text('0'))
+    rows_stored = required(Integer, server_default=text('0'))
+    rows_skipped = required(Integer, server_default=text('0'))
+    newest_price_date = mapped_column(Date, nullable=True)
+    error = optional(Text)
+    __table_args__ = (one_of('status', INGESTION_STATUSES), Index(None, 'started_at'))
+
+
+class ForecastRun(Base):
+    """One forecast document (the file `python -m ml.train_forecast` writes), kept as imported. The newest by
+    generated_at is the one that is served."""
+    __tablename__ = 'forecast_runs'
+    id = serial()
+    generated_at = stamp()
+    data_through = mapped_column(Date, nullable=False)
+    source = blank()
+    synthetic = flag(0)
+    horizon_days = optional(Integer)
+    content_hash = required(Text, unique=True)    # the same file imported twice is stored once
+    imported_at = stamp()
+    __table_args__ = (zero_or_one('synthetic'), Index(None, 'generated_at'))
+
+
+class ForecastSeries(Base):
+    __tablename__ = 'forecast_series'
+    run_id = ref('forecast_runs.id', 'CASCADE', primary_key=True)
+    crop = mapped_column(Text, primary_key=True)
+    mandi = mapped_column(Text, primary_key=True)
+    series_json = required(Text)                  # the series exactly as the model wrote it (points, band, back-test)
+
+
 class PriceAlert(Base):
     __tablename__ = 'price_alerts'
     id = serial()

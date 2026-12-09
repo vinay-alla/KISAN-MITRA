@@ -28,10 +28,10 @@ ROUTES = {
     'POST /api/bookings': 'user', 'GET /api/bookings': 'user', 'DELETE /api/bookings/{id}': 'user',
     'GET /api/notifications': 'user', 'POST /api/notifications/read': 'user',
     'POST /api/price-reports': (F, O), 'GET /api/price-reports': 'user', 'POST /api/feedback': 'user',
-    'GET /api/mandi': 'public', 'GET /api/mandi/trend': 'public', 'GET /api/forecast': 'public',
+    'GET /api/mandi': 'public', 'GET /api/mandi/trend': 'public', 'GET /api/forecast': 'public', 'GET /api/prices': 'public',
     # KYC and admin
     'GET /api/kyc': (B, O), 'PUT /api/kyc': (B, O),
-    'GET /api/admin/stats': 'admin', 'GET /api/admin/feedback': 'admin', 'GET /api/admin/kyc': 'admin',
+    'GET /api/admin/stats': 'admin', 'GET /api/admin/ingestion': 'admin', 'GET /api/admin/feedback': 'admin', 'GET /api/admin/kyc': 'admin',
     'POST /api/admin/kyc/{id}/decision': 'admin', 'GET /api/admin/grievances': 'admin',
     'POST /api/admin/grievances/{id}/assign': 'admin', 'POST /api/admin/grievances/{id}/escalate': 'admin',
     'POST /api/admin/grievances/{id}/resolve': 'admin', 'POST /api/admin/grievances/{id}/advance': 'admin',

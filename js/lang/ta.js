@@ -1053,4 +1053,12 @@ export default {
   "Fri": "வெள்",
   "Sat": "சனி",
   "Sun": "ஞாயி",
+  "No recent data": "சமீபத்திய தரவு இல்லை",
+  "The latest price we have is from {date}.": "எங்களிடம் உள்ள சமீபத்திய விலை {date} அன்றையது.",
+  "Prices as of {date}. Source: Agmarknet via data.gov.in.": "{date} வரையிலான விலைகள். மூலம்: data.gov.in வழியாக அகமார்க்நெட்.",
+  "Median price per day across markets, up to {date}. Source: Agmarknet via data.gov.in.": "அனைத்து சந்தைகளிலும் தினசரி நடுநிலை விலை, {date} வரை. மூலம்: data.gov.in வழியாக அகமார்க்நெட்.",
+  "No FPO added": "எந்த எஃப்பிஓவும் சேர்க்கப்படவில்லை",
+  "Market prices here come from public government data and can be a day or more old. Confirm a price with the buyer before you sell.": "இங்குள்ள சந்தை விலைகள் அரசின் பொதுத் தரவிலிருந்து வருகின்றன; அவை ஒரு நாள் அல்லது அதற்கு மேல் பழையதாக இருக்கலாம். விற்கும் முன் வாங்குபவருடன் விலையை உறுதிசெய்யுங்கள்.",
+  "Weather is shown for your location. Use the location button above to load it.": "வானிலை உங்கள் இடத்திற்காகக் காட்டப்படும். அதை ஏற்ற மேலே உள்ள இருப்பிடப் பொத்தானை அழுத்துங்கள்.",
+  "Could not load live weather.": "நேரடி வானிலையை ஏற்ற முடியவில்லை.",
 };

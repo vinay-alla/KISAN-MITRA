@@ -1,9 +1,6 @@
 """Price alerts: store incoming mandi prices, check every active alert against them and against the
 forecasts, then tell the farmer in the app (SSE) and by Web Push.
 """
-import json
-import urllib.parse
-import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
 from . import forecasts, messages, places, webpush
@@ -16,7 +13,6 @@ CROPS = ('Tomato', 'Onion', 'Wheat', 'Cotton', 'Soybean')
 FRESH_DAYS = 3            # a price older than this never triggers an alert
 RISE_PCT = 8.0            # "likely to rise more than this within FORECAST_DAYS"
 FORECAST_DAYS = 7
-LIVE_RESOURCE = '9ef84268-d588-465a-a308-a864a43d0070'
 
 messages.add({
     'alert.reached.title': {'en': '{crop} reached your price', 'hi': '{crop} का भाव आपके लक्ष्य पर पहुँचा', 'mr': '{crop} चा भाव तुमच्या लक्ष्यावर पोहोचला', 'bn': '{crop}-এর দাম আপনার লক্ষ্যে পৌঁছেছে', 'te': '{crop} ధర మీ లక్ష్యానికి చేరింది', 'ta': '{crop} விலை உங்கள் இலக்கை எட்டியது'},
@@ -63,23 +59,6 @@ def store_prices(db, records, source) -> int:
     return stored
 
 
-def fetch_live_prices(cfg, state='Maharashtra', timeout=8):
-    """Today's list from data.gov.in for each crop. Raises nothing: a failed crop is simply missing."""
-    records = []
-    for crop in CROPS:
-        params = {'api-key': cfg.mandi_api_key, 'format': 'json', 'limit': '300',
-                  'filters[commodity]': 'Soyabean' if crop == 'Soybean' else crop, 'filters[state]': state}
-        try:
-            url = f'{cfg.mandi_base_url}/resource/{LIVE_RESOURCE}?' + urllib.parse.urlencode(params)
-            with urllib.request.urlopen(url, timeout=timeout) as response:
-                rows = json.loads(response.read()).get('records') or []
-        except Exception:
-            continue
-        records += [{'crop': crop, 'mandi': r.get('market'), 'price': r.get('modal_price'), 'date': r.get('arrival_date'), 'state': state}
-                    for r in rows if isinstance(r, dict)]
-    return records
-
-
 # ------------------------------------------------------------------ matching
 
 def _matches(alert, mandi_name):
@@ -97,8 +76,8 @@ def latest_prices(conn, crop, today):
     return list({r['mandi_key']: r for r in rows}.values())
 
 
-def _forecast_hits(cfg, alert, today, reached_already):
-    snap = forecasts.snapshot(cfg, alert['crop'], today=today)
+def _forecast_hits(conn, cfg, alert, today, reached_already):
+    snap = forecasts.snapshot(conn, cfg, alert['crop'], today=today)
     if not snap['available'] or snap['stale']:
         return []
     horizon = (today + timedelta(days=FORECAST_DAYS)).isoformat()
@@ -165,7 +144,7 @@ def evaluate(app, *, alert_id=None, today=None):
                 # Say it once; speak again only after the price has dropped below the target and come back.
                 if bool(alert['armed']) == reached:
                     c.execute('UPDATE price_alerts SET armed = ? WHERE id = ?', (0 if reached else 1, alert['id']))
-            for hit in _forecast_hits(app.cfg, alert, today, reached or not alert['armed']):
+            for hit in _forecast_hits(c, app.cfg, alert, today, reached or not alert['armed']):
                 done = _record(c, alert, *hit)
                 pushes += [done] if done else []
     send_pushes(app, pushes)
@@ -186,10 +165,8 @@ def send_pushes(app, pushes):
 
 def check_once(app):
     """Fetch today's prices (when there is a key) and evaluate every alert. Run by a worker (jobs.price_check)."""
-    if app.cfg.mandi_api_key:
-        records = fetch_live_prices(app.cfg)
-        if records:
-            store_prices(app.db, records, 'data.gov.in')
+    from .ingest import ingest      # (ingest imports this module)
+    ingest(app.db, app.cfg)         # nothing when there is no key; a failed request adds no rows
     count = evaluate(app)
     for event_type, data, user_id, role in take_events():     # there is no request to flush them for us
         app.hub.publish(event_type, data, user_id=user_id, role=role)

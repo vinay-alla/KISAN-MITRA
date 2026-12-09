@@ -1053,4 +1053,12 @@ export default {
   "Fri": "শুক্র",
   "Sat": "শনি",
   "Sun": "রবি",
+  "No recent data": "সাম্প্রতিক তথ্য নেই",
+  "The latest price we have is from {date}.": "আমাদের কাছে সবচেয়ে নতুন দাম {date} তারিখের।",
+  "Prices as of {date}. Source: Agmarknet via data.gov.in.": "{date} পর্যন্ত দাম। সূত্র: data.gov.in-এর মাধ্যমে অ্যাগমার্কনেট।",
+  "Median price per day across markets, up to {date}. Source: Agmarknet via data.gov.in.": "সব বাজারে প্রতিদিনের মধ্যম দাম, {date} পর্যন্ত। সূত্র: data.gov.in-এর মাধ্যমে অ্যাগমার্কনেট।",
+  "No FPO added": "কোনো এফপিও যোগ করা হয়নি",
+  "Market prices here come from public government data and can be a day or more old. Confirm a price with the buyer before you sell.": "এখানকার বাজারদর সরকারি জনসাধারণের তথ্য থেকে আসে এবং এক দিন বা তার বেশি পুরনো হতে পারে। বিক্রির আগে ক্রেতার সঙ্গে দাম নিশ্চিত করুন।",
+  "Weather is shown for your location. Use the location button above to load it.": "আবহাওয়া আপনার অবস্থানের জন্য দেখানো হয়। লোড করতে ওপরের লোকেশন বোতামে চাপ দিন।",
+  "Could not load live weather.": "লাইভ আবহাওয়া লোড করা যায়নি।",
 };

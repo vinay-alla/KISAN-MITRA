@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from . import contracts, earnings
 from .core import audit, lot_dict, no_ratings, notify, offer_dict, order_dict, reputations, route, require_role, NOT_SUSPENDED, refuse_suspended_party, suspension
 from .routes_auth import market_lot
-from .seed import catalogue
+from .seed import catalogue, catalogue_for
 from .util import ApiError, bad, check_total, client_id, conflict, display_date, forbidden, iso, new_id, not_found, now_ms, number, text
 
 GRADES = ('Premium Quality', 'Grade A', 'Grade B')
@@ -285,7 +285,9 @@ def create_offer(ctx):
     now = now_ms()
     with ctx.db.transaction() as c:
         lot = c.execute('SELECT l.*, u.full_name AS owner_name FROM lots l JOIN users u ON u.id = l.user_id WHERE l.id = ? AND l.deleted_at IS NULL FOR NO KEY UPDATE OF l', (farmer_lot_id,)).fetchone() if farmer_lot_id else None
-        static = next((l for l in catalogue()['availableLots'] if l['id'] == listing_id), None)
+        static = next((l for l in catalogue_for(ctx.cfg)['availableLots'] if l['id'] == listing_id), None)
+        if not lot and not static and not ctx.cfg.demo_mode and any(l['id'] == listing_id for l in catalogue()['availableLots']):
+            raise ApiError(404, 'sample_listing', 'This is a sample listing shown for illustration. It cannot receive bids.')
         if lot and suspension(c, lot['user_id']):
             raise not_found('Lot')
         if lot:
@@ -306,7 +308,7 @@ def create_offer(ctx):
             raise conflict('You already have a pending offer on this lot. Withdraw it first.', 'duplicate_offer')
         offer_id = _unique_id(c, 'offers', 'OFR', wanted)
         buyer_name = ctx.user['company'] or ctx.user['full_name']
-        buyer_ref = next((x['id'] for x in catalogue()['buyers'] if x['name'] == buyer_name), None)
+        buyer_ref = next((x['id'] for x in catalogue_for(ctx.cfg)['buyers'] if x['name'] == buyer_name), None)
         made = c.execute(      # the unique index (one pending bid per buyer and listing) is the real guard when two requests race
             'INSERT INTO offers(id, lot_id, static_lot_ref, listing_id, buyer_id, farmer_id, buyer_name, buyer_ref, farmer_name, crop, quantity, unit, price, amount, created_at, updated_at)'
             ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (buyer_id, listing_id) WHERE status = \'Pending\' DO NOTHING RETURNING id',
@@ -373,6 +375,8 @@ def accept_option(ctx):
             refuse_suspended_party(c, offer['buyer_id'])
             buyer_name, rate, qty, buyer_id = offer['buyer_name'], offer['price'], min(offer['quantity'], lot['quantity']), offer['buyer_id']
         else:
+            if not ctx.cfg.demo_mode:      # the buyer and rate would come from the client, from sample prices: nothing real stands behind them
+                raise bad("Accept a buyer's bid (offerId). An order cannot be created from estimates.", 'offer_required')
             buyer_name = text(b.get('buyer'), 'Buyer', min_len=1, max_len=80)
             rate = number(b.get('rate'), 'Rate', minimum=1, maximum=1_000_000)
             qty, buyer_id = lot['quantity'], None
@@ -384,7 +388,7 @@ def accept_option(ctx):
             (order_id, lot['id'], ctx.user['id'], buyer_id, offer['id'] if offer else None, lot['crop'], qty, lot['unit'], buyer_name, rate, rate * qty, now, now))
         c.execute('INSERT INTO order_events(order_id, stage, at, user_id) VALUES (?,0,?,?)', (order_id, now, ctx.user['id']))
         if not offer:
-            earnings.record_choice(c, order_id, ctx.user['id'], lot['crop'], lot['grade'], option_id, qty)
+            earnings.record_choice(c, order_id, ctx.user['id'], lot['crop'], lot['grade'], option_id, qty, ctx.cfg)
         c.execute("UPDATE lots SET status = 'Offer Accepted', accepted_option = ?, accepted_at = ?, updated_at = ? WHERE id = ?", (option_id, now, now, lot['id']))
         if offer:
             c.execute("UPDATE offers SET status = 'Accepted', updated_at = ? WHERE id = ?", (now, offer['id']))

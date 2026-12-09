@@ -92,7 +92,7 @@ class FarmerTotals(EarningsCase):
 
     def test_savings_come_only_from_picks_out_of_the_compare_list(self):
         p = self.people()
-        listed = options('Onion', 'Grade A')
+        listed = options('Onion', 'Grade A', self.httpd.app.cfg)
         nearest = min((o for o in listed if o['id'].startswith('mandi-')), key=lambda o: o['transport'])
         best = listed[0]
 

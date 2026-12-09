@@ -60,7 +60,7 @@ export function renderHome() {
         <button id="locate-home-btn" class="inline-flex items-center gap-1.5 text-white/90 text-sm font-semibold mt-0.5 drop-shadow">${icon('pin', 'w-4 h-4')}<span id="locate-home-label">${esc(farmer.location)}</span> <span class="text-[10px] underline underline-offset-2 opacity-90">${t('(update)')}</span></button>
       </div>
       <div class="text-right bg-white/85 backdrop-blur rounded-xl px-2.5 py-1.5 shadow-soft shrink-0">
-        <div class="text-xl font-extrabold text-primary">${farmer.weather}°C</div>
+        <div class="text-xl font-extrabold text-primary">${farmer.weather == null ? '—' : `${farmer.weather}°C`}</div>
         <div class="text-[10px] text-muted-foreground font-semibold">${t('Live')}</div>
       </div>
     </div>

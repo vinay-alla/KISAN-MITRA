@@ -10,7 +10,7 @@ from .core import (NOT_SUSPENDED, account, audit, grievance_dict, lot_dict, offe
 from .db import loads
 from .routes_chat import unread_total
 from .security import hash_password, verify_password
-from .seed import catalogue
+from .seed import catalogue_for
 from .util import ApiError, bad, conflict, iso, now_ms, phone_key, text, valid_mobile
 
 ROLES = ('farmer', 'buyer', 'fpo_operator')
@@ -32,12 +32,11 @@ def _user_by_id(ctx, uid):
 
 @route('GET', '/api/health', auth='none')
 def health(ctx):
-    features = {'ai': bool(ctx.cfg.ai_key), 'livePrices': bool(ctx.cfg.mandi_api_key), 'forecast': forecasts.is_live(ctx.cfg),
+    features = {'ai': bool(ctx.cfg.ai_key), 'livePrices': bool(ctx.cfg.mandi_api_key), 'forecast': forecasts.is_live(ctx.db.conn(), ctx.cfg),
                 'realtime': True, 'demoAccounts': ctx.cfg.demo_mode}
-    snap = forecasts.snapshot(ctx.cfg)
     return {'status': 'ok', 'time': iso(now_ms()), 'demoMode': ctx.cfg.demo_mode, 'liveMandi': features['livePrices'],
             'ai': features['ai'], 'forecast': features['forecast'], 'realtime': True, 'online': sum(ctx.app.hub.online().values()),
-            'features': features, 'forecastDataThrough': snap.get('dataThrough')}
+            'features': features, 'forecastDataThrough': forecasts.data_through(ctx.db.conn())}
 
 
 @route('POST', '/api/stream/ticket')
@@ -50,7 +49,7 @@ def stream_ticket(ctx):
 
 @route('GET', '/api/catalog', auth='none')
 def catalog(ctx):
-    cat = catalogue()
+    cat = catalogue_for(ctx.cfg)
     return {k: cat[k] for k in ('commodities', 'transportProviders', 'storageFacilities', 'buyers', 'orderStages')}
 
 
@@ -250,7 +249,7 @@ def remove_account(conn, uid, now):
 
 
 def _marketplace_rows(ctx):
-    skip = {l['farmerLotId'] for l in catalogue()['availableLots'] if l.get('farmerLotId')}
+    skip = {l['farmerLotId'] for l in catalogue_for(ctx.cfg)['availableLots'] if l.get('farmerLotId')}
     rows = ctx.db.all(
         "SELECT l.*, u.full_name AS owner_name, u.fpo AS owner_fpo FROM lots l JOIN users u ON u.id = l.user_id"
         " WHERE l.deleted_at IS NULL AND l.status NOT IN ('Sold','Payment Received','Offer Accepted') AND l.user_id != ?"

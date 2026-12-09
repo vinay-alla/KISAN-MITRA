@@ -10,6 +10,7 @@ import { store, onStoreAction } from './store.js';
 import { toast } from './ui.js';
 import * as D from './data.js';
 import { disablePush } from './push.js';
+import { applyProductionMode } from './production.js';
 
 const POLL_MS = 60000;   // safety net only: the live stream below is the primary channel
 let pullTimer = null;
@@ -298,6 +299,7 @@ export async function initRemote() {
   // several requests can fail at once: sign out (and say why) only while there is still a session to end
   api.onUnauthorized((err) => { if (api.token) endSession(err.code === 'account_suspended' ? 'suspended' : true); });
   await api.detect();
+  applyProductionMode();     // a real server with demo mode off: no sample data on screen
   if (isRemote()) {
     connectLive();
     loadOutbox();

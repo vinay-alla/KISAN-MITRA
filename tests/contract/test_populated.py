@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from harness import IMAGE, PASSWORD, ContractCase, only, save_snapshots, today, uid_text
+from harness import IMAGE, PASSWORD, ContractCase, demo_only, only, save_snapshots, today, uid_text
 
 
 def tearDownModule():
@@ -22,12 +22,14 @@ class Populated(ContractCase):
         self.need('POST', f"/api/orders/{order['id']}/rating", {'stars': 4}, buyer)
         return farmer, buyer, order
 
+    @demo_only
     def test_lots_and_market(self):
         farmer, buyer, _ = self.rated_pair()
         lot = self.lot(farmer, photo=IMAGE)
         self.check('GET /api/lots/{id}', buyer, case='populated', params={'id': lot['id']})
         self.check('GET /api/market/lots', buyer, case='populated', query={'q': 'Nashik', 'limit': 100}, focus=only('lots', 'id', lot['id']))
 
+    @demo_only
     def test_offers_and_demands(self):
         farmer, buyer, _ = self.rated_pair()
         lot = self.lot(farmer)
@@ -37,6 +39,7 @@ class Populated(ContractCase):
         self.need('POST', f"/api/demands/{demand['id']}/respond", {'lotId': lot['id']}, farmer)
         self.check('GET /api/demands', farmer, case='populated', query={'crop': 'Onion'}, focus=only('demands', 'id', demand['id']))
 
+    @demo_only
     def test_trip_and_pool_membership(self):
         farmer = self.farmer()
         trip = max(self.need('GET', '/api/trips', who=farmer)['trips'], key=lambda t: t['seatsLeft'])
@@ -78,6 +81,7 @@ class Populated(ContractCase):
         self.need('POST', f"/api/contracts/{defaulted['id']}/cancel", {'reason': 'Too late now.', 'acceptDefault': True}, buyer)
         return farmer, buyer, claimed
 
+    @demo_only
     def test_contracts(self):
         self.admin()
         farmer, _, claimed = self.contracts_of_every_kind()
@@ -85,6 +89,7 @@ class Populated(ContractCase):
         self.check('GET /api/contracts/{id}', farmer, case='claimed', params={'id': claimed['id']})
         self.check('GET /api/earnings', farmer, case='populated')
 
+    @demo_only
     def test_sync_farmer(self):
         self.admin()
         farmer, buyer, _ = self.contracts_of_every_kind()
@@ -104,6 +109,7 @@ class Populated(ContractCase):
             self.need('DELETE', f"/api/pools/{pool['id']}/contribution", who=farmer)
             self.need('DELETE', f"/api/trips/{trip['id']}/book", who=farmer)
 
+    @demo_only
     def test_sync_buyer(self):
         self.admin()
         farmer, buyer, _ = self.contracts_of_every_kind()
@@ -171,6 +177,7 @@ class Populated(ContractCase):
         self.need('POST', f'/api/admin/chat-reports/{rid}/review', {'action': 'dismiss', 'note': 'Nothing wrong here.'}, admin)
         self.check('GET /api/admin/chat-reports', admin, case='reviewed', query={'status': 'reviewed'}, focus=only('reports', 'id', rid))
 
+    @demo_only
     def test_earnings_for_fpo_with_a_pool(self):
         admin = self.admin()
         operator = self.operator()

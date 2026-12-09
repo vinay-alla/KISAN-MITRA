@@ -64,6 +64,9 @@ class Config:
         # Assistant tool loop: outside services and hard limits.
         self.weather_base_url = (overrides.get('weather_base_url') or env('KM_WEATHER_BASE_URL') or 'https://api.open-meteo.com').rstrip('/')
         self.mandi_base_url = (overrides.get('mandi_base_url') or env('KM_MANDI_BASE_URL') or 'https://api.data.gov.in').rstrip('/')
+        # Prices older than this many days are "no recent data": never shown as current, never fed to an alert or an estimate.
+        self.price_max_age_days = int(overrides.get('price_max_age_days') or env('KM_PRICE_MAX_AGE_DAYS') or 3)
+        self.ingest_states = tuple(overrides.get('ingest_states') or [s.strip() for s in (env('KM_INGEST_STATES') or 'Maharashtra').split(',') if s.strip()])
         self.tool_timeout_s = int(overrides.get('tool_timeout_s') or env('KM_TOOL_TIMEOUT') or 6)
         self.ai_max_steps = int(overrides.get('ai_max_steps') or env('KM_AI_MAX_STEPS') or 5)           # model calls per question
         self.ai_deadline_s = int(overrides.get('ai_deadline_s') or env('KM_AI_DEADLINE') or 60)

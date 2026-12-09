@@ -7,7 +7,8 @@ import urllib.request
 
 from .core import admin_ok, audit, grievance_dict, notify, route, require_role
 from .db import loads
-from .seed import catalogue
+from .ingest import recent_prices
+from .seed import catalogue, catalogue_for
 from .util import ApiError, bad, client_id, conflict, forbidden, iso, new_id, not_found, now_ms, number, text
 
 GRIEVANCE_TYPES = ('Quality dispute', 'Payment delay', 'Logistics issue', 'Buyer unreachable', 'Other')
@@ -214,7 +215,7 @@ def cancel_trip(ctx):
 def create_booking(ctx):
     b = ctx.body()
     kind = b.get('type')
-    cat = catalogue()
+    cat = catalogue_for(ctx.cfg)
     pools = {'transport': cat['transportProviders'], 'storage': cat['storageFacilities']}
     if not isinstance(kind, str) or kind not in pools:   # (a list/dict would be unhashable)
         raise bad("type must be 'transport' or 'storage'.")
@@ -283,14 +284,20 @@ REPORTS_PER_DAY = 10
 MIN_RELIABLE = 3          # a market-wide figure needs at least this many different reporters
 
 
-def _reference_price(db, crop):
-    """What a plausible price looks like right now: recent reports, else the built-in sample prices."""
+def _reference_price(db, cfg, crop):
+    """What a plausible price looks like right now: recent reports, else the newest stored market prices, else (demo mode
+    only) the built-in sample prices. None when there is nothing real to compare with: the check is then skipped."""
     since = (date.today() - timedelta(days=14)).isoformat()
     rows = db.all('SELECT price FROM price_reports WHERE crop = ? AND report_day >= ?', (crop, since))
     if len(rows) >= MIN_RELIABLE:
         return statistics.median(r['price'] for r in rows)
-    commodity = next((c for c in catalogue()['commodities'] if c['name'] == crop), None)
-    return max(m['price'] for m in commodity['mandis']) if commodity else None
+    recent = recent_prices(db, cfg, crop)
+    if recent:
+        return max(m['price'] for m in recent)
+    if cfg.demo_mode:
+        commodity = next((c for c in catalogue()['commodities'] if c['name'] == crop), None)
+        return max(m['price'] for m in commodity['mandis']) if commodity else None
+    return None
 
 
 @route('POST', '/api/price-reports', roles=('farmer', 'fpo_operator'))
@@ -310,7 +317,7 @@ def report_price(ctx):
     wait = ctx.app.limiter.blocked_for(f"reports|{ctx.user['id']}", REPORTS_PER_DAY, 86400)
     if wait:
         raise ApiError(429, 'rate_limited', 'You have reported enough prices for today. Thank you!', headers={'Retry-After': str(wait)})
-    ref = _reference_price(ctx.db, crop)
+    ref = _reference_price(ctx.db, ctx.cfg, crop)
     if ref and not 0.4 * ref <= price <= 2.5 * ref:
         raise ApiError(422, 'implausible', f'That price is far from the {crop} prices we know (about ₹{ref:,.0f} per quintal). Please check it is per quintal.')
     ctx.app.limiter.hit(f"reports|{ctx.user['id']}", 86400)

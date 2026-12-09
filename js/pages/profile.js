@@ -78,7 +78,7 @@ function renderFarmerProfile() {
         <div class="flex items-center gap-3 mb-3">
           ${icon('users', 'w-5 h-5 text-primary')}
           <div>
-            <div class="font-bold text-sm">${esc(F.fpo)}</div>
+            <div class="font-bold text-sm">${F.fpo ? esc(F.fpo) : t('No FPO added')}</div>
             <div class="text-xs text-muted-foreground">${t(st.fpoJoined !== false ? 'Active member' : 'Not a member')}</div>
           </div>
           <a href="#/fpo" class="ml-auto text-xs font-bold text-primary">${t('Manage')}</a>

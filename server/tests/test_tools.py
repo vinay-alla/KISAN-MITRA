@@ -3,6 +3,9 @@ import unittest
 from pathlib import Path
 
 from server import knowledge, net_returns
+from server.config import Config
+
+DEMO, PRODUCTION = Config(demo_mode=True), Config(demo_mode=False)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -12,12 +15,15 @@ class NetReturnsMatchTheFrontEnd(unittest.TestCase):
         cases = json.loads((ROOT / 'tests' / 'fixtures' / 'net_returns.json').read_text(encoding='utf-8'))
         self.assertGreaterEqual(len(cases), 15)
         for case in cases:
-            got = net_returns.options(case['crop'], case['grade'])
+            got = net_returns.options(case['crop'], case['grade'], DEMO)
             fields = list(case['options'][0]) if case['options'] else []
             self.assertEqual([{f: o[f] for f in fields} for o in got], case['options'], f"{case['crop']} / {case['grade']}")
 
     def test_unknown_crop(self):
-        self.assertEqual(net_returns.options('Moonrock', 'Grade A'), [])
+        self.assertEqual(net_returns.options('Moonrock', 'Grade A', DEMO), [])
+
+    def test_outside_demo_mode_there_is_no_estimate_at_all(self):
+        self.assertEqual(net_returns.options('Onion', 'Grade A', PRODUCTION), [])
 
 
 class SchemeRetrieval(unittest.TestCase):

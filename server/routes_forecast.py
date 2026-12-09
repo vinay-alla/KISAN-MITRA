@@ -9,4 +9,4 @@ def get_forecast(ctx):
     crop, mandi = ctx.q('crop'), ctx.q('mandi')
     if len(crop or '') > 40 or len(mandi or '') > 60:
         raise bad('crop or mandi is too long.')
-    return forecasts.snapshot(ctx.cfg, crop, mandi)
+    return forecasts.snapshot(ctx.db.conn(), ctx.cfg, crop, mandi)

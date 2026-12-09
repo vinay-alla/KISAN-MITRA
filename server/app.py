@@ -11,13 +11,13 @@ import uvicorn
 
 from .protocol import Protocol
 from .queueing import job_queue
-from . import admin, alerts, bus, contracts, jobs, queueing, webpush, routes_admin, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_earnings, routes_forecast, routes_mandi, routes_market  # noqa: F401  (importing registers the routes)
+from . import admin, alerts, bus, contracts, forecasts, jobs, queueing, webpush, routes_admin, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_earnings, routes_forecast, routes_mandi, routes_market, routes_prices  # noqa: F401  (importing registers the routes)
 from .config import Config
 from .core import Ctx, admin_ok, is_admin, suspension
 from .db import Database
 from .events import discard_events, take_events
 from .security import TokenSigner, hash_password
-from .seed import seed_catalogue, seed_demo_users
+from .seed import remove_sample_catalogue, seed_catalogue, seed_demo_users
 from .util import ApiError, now_ms
 from .web import build_asgi
 
@@ -44,9 +44,12 @@ class App:
         self.activity = admin.ActivityLog(self.db)
         self.dummy_hash = hash_password('not-a-real-password')
         if role == 'server':
-            seed_catalogue(self.db)
+            forecasts.import_file(self.db, self.cfg.forecast_path)      # the shipped file, stored once (see forecasts.py)
             if self.cfg.demo_mode:
+                seed_catalogue(self.db)
                 seed_demo_users(self.db)
+            else:
+                remove_sample_catalogue(self.db)
         self.db.release()          # the starting thread does not keep a connection
 
     def close(self):

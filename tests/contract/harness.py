@@ -3,6 +3,7 @@
 Everything goes through the public API of the server at KM_CONTRACT_BASE_URL. The one exception is moving a
 forward contract's delivery window into the past (see backdate_contract), which no route can do.
 """
+import functools
 import json
 import os
 import secrets
@@ -78,6 +79,17 @@ def features():
         health = request('GET', '/api/health').body
         _features = {**health['features'], 'demoMode': health['demoMode'], 'push': None}
     return _features
+
+
+def demo_only(test):
+    """For a case that needs the built-in sample catalogue (pools, trips, providers, buyers, sample prices), which a server with
+    demo mode off no longer has (P5). It runs in the demo-mode passes; tests/contract/test_production.py covers the other mode."""
+    @functools.wraps(test)
+    def run(self, *args, **kwargs):
+        if not features()['demoMode']:
+            self.skipTest('needs the sample catalogue: demo mode only')
+        return test(self, *args, **kwargs)
+    return run
 
 
 def push_enabled(token):

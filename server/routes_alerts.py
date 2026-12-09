@@ -45,7 +45,7 @@ def list_alerts(ctx):
     today = alerts.today_ist()
     rows = ctx.db.all('SELECT * FROM price_alerts WHERE user_id = ? ORDER BY id DESC', (ctx.user['id'],))
     history = ctx.db.all('SELECT * FROM alert_events WHERE user_id = ? ORDER BY id DESC LIMIT 50', (ctx.user['id'],))
-    snap = forecasts.snapshot(ctx.cfg)
+    snap = forecasts.snapshot(ctx.db.conn(), ctx.cfg)
     newest = ctx.db.one('SELECT MAX(price_date) AS d FROM mandi_prices')['d']
     return {'alerts': [_view(ctx, r, today) for r in rows],
             'history': [{'id': h['id'], 'alertId': h['alert_id'], 'kind': h['kind'], 'crop': h['crop'], 'mandi': h['mandi'], 'price': h['price'],

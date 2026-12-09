@@ -1053,4 +1053,12 @@ export default {
   "Fri": "శుక్ర",
   "Sat": "శని",
   "Sun": "ఆది",
+  "No recent data": "ఇటీవలి సమాచారం లేదు",
+  "The latest price we have is from {date}.": "మా వద్ద ఉన్న తాజా ధర {date} నాటిది.",
+  "Prices as of {date}. Source: Agmarknet via data.gov.in.": "{date} వరకు ధరలు. మూలం: data.gov.in ద్వారా అగ్మార్క్‌నెట్.",
+  "Median price per day across markets, up to {date}. Source: Agmarknet via data.gov.in.": "అన్ని మార్కెట్లలో రోజువారీ మధ్యస్థ ధర, {date} వరకు. మూలం: data.gov.in ద్వారా అగ్మార్క్‌నెట్.",
+  "No FPO added": "ఏ ఎఫ్‌పీఓ జోడించలేదు",
+  "Market prices here come from public government data and can be a day or more old. Confirm a price with the buyer before you sell.": "ఇక్కడి మార్కెట్ ధరలు ప్రభుత్వ ప్రజా సమాచారం నుండి వస్తాయి, ఒక రోజు లేదా అంతకంటే ఎక్కువ పాతవై ఉండవచ్చు. అమ్మే ముందు కొనుగోలుదారుతో ధరను నిర్ధారించుకోండి.",
+  "Weather is shown for your location. Use the location button above to load it.": "వాతావరణం మీ ప్రదేశం కోసం చూపబడుతుంది. దాన్ని లోడ్ చేయడానికి పైన ఉన్న లొకేషన్ బటన్ నొక్కండి.",
+  "Could not load live weather.": "ప్రత్యక్ష వాతావరణాన్ని లోడ్ చేయలేకపోయాం.",
 };

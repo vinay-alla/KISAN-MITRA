@@ -57,7 +57,8 @@ See the table in [API.md](API.md#configuration). The ones that matter for a publ
 
 | Variable | Suggested | Why |
 |---|---|---|
-| `KM_DEMO_MODE` | `1` for a portfolio demo, `0` for real users | seeds locked demo accounts, enables the grievance simulator |
+| `KM_DEMO_MODE` | `1` for a portfolio demo, `0` for real users | `1` seeds locked demo accounts, the sample catalogue and the grievance simulator. `0` shows only real data: no sample prices, listings, providers, pools or trips, and "no recent data" instead (see [DATA.md](DATA.md)) |
+| `DATA_GOV_IN_API_KEY` | your key, in the host's secret store | the scheduled price ingestion; without it a `KM_DEMO_MODE=0` server has no prices and says so |
 | `KM_DEMO_RESET_HOURS` | `24` | clears what visitors did to the demo accounts (done by the scheduler) |
 | `REDIS_PASSWORD` / `KM_REDIS_URL` | long random, URL-safe | Redis 7 is required: live events, rate limits and the job queue. docker compose builds the URL; elsewhere set `KM_REDIS_URL` |
 | `KM_TRUST_PROXY` | `1` behind Render or Caddy, else `0` | rate limits see real client addresses |
@@ -92,7 +93,7 @@ first. Keep the SQLite file until you are happy with the result.
 
 ## Price alerts and push notifications
 
-Alerts need prices: set `DATA_GOV_IN_API_KEY`, or load them through `POST /api/admin/mandi-prices`. For
+Alerts need prices: set `DATA_GOV_IN_API_KEY` (the worker's `price_check` job then ingests them, see [DATA.md](DATA.md); check `GET /api/admin/ingestion` after the first run), or load them through `POST /api/admin/mandi-prices`. For
 notifications while the app is closed, run `python scripts/make_vapid_keys.py` once and add the three
 `KM_VAPID_*` values to the service (the Docker image already includes the one package push needs). The
 check runs in the worker, queued by the scheduler (`docker compose up -d` starts both), so it keeps running whatever the web servers do; a host that puts the worker to sleep will check late.

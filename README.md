@@ -39,7 +39,7 @@ Built for Smart India Hackathon 2026, **Problem Statement 26132** (*strengthenin
 | Forward contracts | **Real** with the backend: offer, counter, accept, expiry, order creation, cancellation and default record, live updates. A formula price needs mandi prices coming in. Nothing is enforced beyond the profile record: **no money is held, no penalty collected, and the agreement has not been checked by a lawyer**. Not available in the static demo |
 | Earnings, spend and FPO totals | **Real** sums over the orders in the database. "Did I beat the market?" uses only mandi prices the server received for the same day and says how many sales that covers. "Savings from net-return choices" is an **estimate built on the app's sample prices and distances**, and pool premiums are **expected, not earned** |
 | Price alerts | **Real** checks and in-app (SSE) notifications. They need incoming prices (a data.gov.in key or the admin price feed), and forecast alerts need a current forecast, which the committed data is not. Web Push is implemented and tested against a stand-in; **not yet tried with a real push service** |
-| Mandi price cards and 7-day chart | **Live Agmarknet prices when `DATA_GOV_IN_API_KEY` is set** (cards from today's list, chart = median of the modal prices reported each day); **labelled sample data** without a key or if the service fails. Tested against a stand-in service only, not yet against the real API |
+| Mandi price cards and 7-day chart | With a server and `KM_DEMO_MODE=0`: **prices stored by the scheduled data.gov.in ingestion** (newest price per market, median per day), or **"no recent data"**; never a sample figure ([docs/DATA.md](docs/DATA.md)). The GitHub Pages demo and demo-mode servers show **labelled sample data**. The ingestion is tested against a stand-in service only, not yet against the real API (no key yet) |
 | Admin panel | **Real** with the backend: server-checked role, KYC decisions, grievance queue with response times, suspension, reported-chat review, contract claim decisions, metrics counted from the database, audit log. **KYC is a format check plus a person's decision; nothing is verified against government records.** Not available in the static demo |
 | Buyers shown in the sample list and their KYC badges, transport and storage providers, FPO members | **Sample data** |
 | Farmer-reported prices, "Is this price fair?" and ratings | **Real** with the backend, but only as good as the number of users reporting: a comparison needs reports from 3 farmers. Nothing is shown from invented data |
@@ -132,11 +132,11 @@ The naive baseline is the price on the same weekday a week before the day being 
 
 | Suite | Tests |
 |---|---:|
-| Front end (`node --test`) | 283 |
-| API (`unittest`) | 313 |
+| Front end (`node --test`) | 290 |
+| API (`unittest`) | 422 |
 | ML pipeline (`unittest`) | 36 |
-| Browser end-to-end (Playwright) | 11 |
-| **Total** | **643** |
+| Browser end-to-end (Playwright) | 18 |
+| **Total** | **766** |
 
 Interface languages: 6 (English, हिंदी, বাংলা, मराठी, తెలుగు, தமிழ்).
 

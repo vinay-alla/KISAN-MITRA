@@ -33,9 +33,11 @@ def check_crop_health(ctx):
     if ctx.cfg.ai_key:
         _quota(ctx, cost=2)
         result, source = crop_health.analyse(ctx.cfg, m.group(1), m.group(2), crop, language), 'claude'
-    else:
+    elif ctx.cfg.demo_mode:
         _limit_demo(ctx)
         result, source = crop_health.demo_result(language), 'demo'
+    else:
+        raise ApiError(503, 'ai_unavailable', 'Crop health checks need the AI service, which is not set up on this server.')
     with ctx.db.transaction() as c:
         row = c.execute('INSERT INTO crop_checks(user_id, crop, source, result_json, thumbnail, created_at) VALUES (?,?,?,?,?,?) RETURNING *',
                         (ctx.user['id'], crop, source, json.dumps(result, ensure_ascii=False), thumbnail, now_ms())).fetchone()

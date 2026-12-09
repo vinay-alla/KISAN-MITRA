@@ -6,6 +6,7 @@ import urllib.parse
 import urllib.request
 
 from . import forecasts, knowledge, net_returns
+from .ingest import recent_prices
 from .seed import catalogue
 
 CROPS = ['Tomato', 'Onion', 'Wheat', 'Cotton', 'Soybean']
@@ -42,6 +43,11 @@ def _get_json(url, timeout):
 
 def get_mandi_prices(ctx, args):
     crop = _crop(args)
+    stored = recent_prices(ctx.db, ctx.cfg, crop)      # what the scheduled ingestion saved: no outside call needed
+    if stored:
+        return ({'crop': crop, 'source': 'data.gov.in daily prices (stored)', 'unit': 'rupees per quintal',
+                 'mandis': [{'market': m['name'], 'modalPrice': m['price'], 'date': m['date']} for m in stored[:10]]},
+                {'name': 'get_mandi_prices', 'crop': crop})
     if ctx.cfg.mandi_api_key:
         try:
             url = f'{ctx.cfg.mandi_base_url}/resource/{MANDI_RESOURCE}?' + urllib.parse.urlencode(
@@ -50,8 +56,11 @@ def get_mandi_prices(ctx, args):
                     for r in _get_json(url, ctx.cfg.tool_timeout_s).get('records', [])]
             if rows:
                 return {'crop': crop, 'source': 'live data.gov.in feed', 'unit': 'rupees per quintal', 'mandis': rows}, {'name': 'get_mandi_prices', 'crop': crop}
-        except Exception:      # any failure: fall back to the labelled sample prices
+        except Exception:      # any failure: the sample prices (demo mode only), else "no recent data"
             pass
+    if not ctx.cfg.demo_mode:
+        return ({'crop': crop, 'available': False, 'reason': 'no recent price data for this crop',
+                 'maxAgeDays': ctx.cfg.price_max_age_days}, {'name': 'get_mandi_prices', 'crop': crop})
     commodity = next(c for c in catalogue()['commodities'] if c['name'] == crop)
     return ({'crop': crop, 'source': 'SAMPLE prices built into the app, not live market data', 'unit': 'rupees per quintal',
              'mandis': [{'market': m['name'], 'modalPrice': m['price']} for m in commodity['mandis']]},
@@ -60,7 +69,7 @@ def get_mandi_prices(ctx, args):
 
 def get_forecast(ctx, args):
     crop = _crop(args)
-    snap = forecasts.snapshot(ctx.cfg, crop)
+    snap = forecasts.snapshot(ctx.db.conn(), ctx.cfg, crop)
     summary = {'name': 'get_forecast', 'crop': crop}
     if not snap['available'] or snap['stale']:
         reason = 'the newest price data is too old to rely on' if snap.get('stale') else 'no forecast is available for this crop'
@@ -74,7 +83,10 @@ def get_forecast(ctx, args):
 def compare_net_returns(ctx, args):
     crop, qty = _crop(args), _quantity(args)
     grade = args.get('grade') if args.get('grade') in GRADES else 'Grade A'
-    found = net_returns.options(crop, grade)
+    found = net_returns.options(crop, grade, ctx.cfg)
+    if not found:
+        return ({'crop': crop, 'available': False, 'reason': 'no estimate: this needs prices and costs the app does not have for real yet'},
+                {'name': 'compare_net_returns', 'crop': crop, 'count': 0})
     rows = [{'option': o['label'], 'netPerQuintal': o['net'], 'totalNet': round(o['net'] * qty), 'price': o['basePrice'],
              'transport': o['transport'], 'commission': o['commission'], 'verifiedBuyer': o['verified']} for o in found[:6]]
     return ({'crop': crop, 'grade': grade, 'quantityQuintals': qty, 'note': 'based on the app\'s sample prices and costs', 'rankedByNet': rows},

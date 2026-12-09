@@ -37,9 +37,10 @@ python -m unittest discover -s server/tests -t .     # API tests
 | | | |
 |---|---|---|
 | GET | `/health` | `{status, features: {ai, livePrices, forecast, realtime, demoAccounts}, forecastDataThrough, …}` — the front end uses it to detect a backend |
-| GET | `/catalog` | commodities, transport providers, storage facilities, buyers, order stages |
+| GET | `/catalog` | commodities, transport providers, storage facilities, buyers, order stages. With `KM_DEMO_MODE=0` the lists are empty and commodities carry no prices or trends: only names, units and order stages remain |
 | GET | `/mandi?commodity=&state=` | proxy for live mandi prices (503 unless `DATA_GOV_IN_API_KEY` is set), cached 5 min |
 | GET | `/mandi/trend?commodity=&state=` | last 7 days for the market chart: the median modal price reported each day across that state's mandis (days with no reports are left out). 503 without a key, 502 if the service is down; cached 6 h. Field names follow the historical resource that `ml/fetch_data.py` reads; tested against a stand-in, not yet against the live service |
+| GET | `/prices?crop=` | the newest stored price in each market for one crop (from the scheduled data.gov.in ingestion, see [DATA.md](DATA.md)): `{crop, available, unit, source, maxAgeDays, newestPriceDate, asOf, mandis: [{name, price, date}], days: [{date, price, markets}]}`. With no price newer than `KM_PRICE_MAX_AGE_DAYS`: `available: false`, `reason: "no_recent_data"`, empty `mandis`. Nothing is invented or carried forward |
 | GET | `/forecast?crop=&mandi=` | precomputed 1–14 day price forecasts with an 80% band (see below) |
 
 ### Accounts
@@ -182,6 +183,7 @@ A buyer agrees today to buy a harvest to be delivered later. Only the two partie
 | GET | `/alerts/places` | market names, with approximate coordinates where known |
 | GET | `/push/key` | `{enabled, publicKey}` |
 | POST / DELETE | `/push/subscription` | the browser's `PushSubscription` JSON / `{endpoint}`. Only known push services are accepted (`invalid_endpoint`); max 5 browsers per user; not for demo accounts |
+| GET | `/admin/ingestion?limit=` | admin: the latest price-ingestion runs (counts, newest price date, status, error) and whether prices are fresh: `{runs, prices: {newest, ageDays, fresh}, today, configured}` |
 | POST | `/admin/mandi-prices` | admin: `{records: [{crop, mandi, price, date?, state?}]}` → `{stored, skipped, triggered}`. A second way to feed prices, and how to try alerts without a data.gov.in key |
 
 **What fires an alert**
@@ -237,7 +239,7 @@ python scripts/make_admin.py <phone> --revoke
 
 ## Price forecasts
 
-`GET /forecast` reads the file written by [`ml/train_forecast.py`](../ml/README.md); both filters are optional.
+`GET /forecast` serves the newest forecast run stored in the database ([DATA.md](DATA.md)), which is the file written by [`ml/train_forecast.py`](../ml/README.md) loaded at start-up and every 6 hours; both filters are optional.
 
 ```json
 {"available": true, "stale": false, "ageDays": 1, "dataThrough": "YYYY-MM-DD", "source": "…", "horizonDays": 14,
@@ -283,7 +285,9 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 | `KM_VAPID_PUBLIC_KEY` / `KM_VAPID_PRIVATE_KEY` / `KM_VAPID_SUBJECT` | unset | Web Push; the private key is a secret |
 | `KM_CONTRACT_SWEEP_MINUTES` | `60` | how often the scheduler queues the contract sweep (0 = only when read) |
 | `KM_PUSH_ALLOWED_HOSTS` | unset | extra push service host names, comma separated |
-| `KM_FORECAST_PATH` | `server/forecasts.json` | forecast file to serve |
+| `KM_FORECAST_PATH` | `server/forecasts.json` | forecast file stored in the database (start-up, `load_forecasts` job, `scripts/import_forecasts.py`) |
+| `KM_PRICE_MAX_AGE_DAYS` | `3` | a stored price older than this is not shown as current ("no recent data") |
+| `KM_INGEST_STATES` | `Maharashtra` | states the price ingestion fetches, comma separated |
 | `KM_FORECAST_MAX_AGE_DAYS` | `7` | older forecasts are reported as stale |
 | `KM_ALLOW_SYNTHETIC_FORECAST` | `0` | development only: serve forecasts made from synthetic data |
 

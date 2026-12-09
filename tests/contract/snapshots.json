@@ -826,6 +826,50 @@
    "type": "application/json"
   }
  },
+ "GET /api/admin/ingestion [access]": {
+  "allowed": "admin",
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "buyer": [
+    403,
+    "forbidden"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ],
+   "fpo_operator": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "GET /api/admin/ingestion [ok]": {
+  "request": {
+   "auth": "admin-key",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "configured": "boolean",
+    "prices": {
+     "ageDays": "number",
+     "fresh": "boolean",
+     "newest": "string"
+    },
+    "runs": [],
+    "today": "string"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
  "GET /api/admin/kyc [access]": {
   "allowed": "admin",
   "refused": {
@@ -1724,6 +1768,37 @@
       "verified": "boolean"
      }
     ]
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "GET /api/catalog [production]": {
+  "request": {
+   "auth": "none",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "buyers": [],
+    "commodities": [
+     {
+      "forecast": "null",
+      "id": "string",
+      "mandis": [],
+      "name": "string",
+      "trend": [],
+      "unit": "string"
+     }
+    ],
+    "orderStages": [
+     "string"
+    ],
+    "storageFacilities": [],
+    "transportProviders": []
    },
    "cacheControl": "no-store",
    "requestId": true,
@@ -4063,6 +4138,22 @@
    "type": "application/json"
   }
  },
+ "GET /api/pools [production]": {
+  "request": {
+   "auth": "farmer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "pools": []
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
  "GET /api/pools [tier-reached]": {
   "request": {
    "auth": "farmer",
@@ -4156,6 +4247,126 @@
      "reporters": "number",
      "reports": "number"
     }
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "GET /api/prices [bad-crop]": {
+  "request": {
+   "auth": "none",
+   "body": null,
+   "query": [
+    "crop"
+   ]
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_input",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
+ "GET /api/prices [no-crop]": {
+  "request": {
+   "auth": "none",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_input",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
+ "GET /api/prices [ok]": {
+  "request": {
+   "auth": "none",
+   "body": null,
+   "query": [
+    "crop"
+   ]
+  },
+  "response": {
+   "body": {
+    "asOf": "string",
+    "available": "boolean",
+    "crop": "string",
+    "days": [
+     {
+      "date": "string",
+      "markets": "number",
+      "price": "number"
+     }
+    ],
+    "mandis": [
+     {
+      "date": "string",
+      "name": "string",
+      "price": "number"
+     }
+    ],
+    "maxAgeDays": "number",
+    "newestPriceDate": "string",
+    "source": "string",
+    "unit": "string"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "GET /api/prices [with-data]": {
+  "request": {
+   "auth": "none",
+   "body": null,
+   "query": [
+    "crop"
+   ]
+  },
+  "response": {
+   "body": {
+    "asOf": "string",
+    "available": "boolean",
+    "crop": "string",
+    "days": [
+     {
+      "date": "string",
+      "markets": "number",
+      "price": "number"
+     }
+    ],
+    "mandis": [
+     {
+      "date": "string",
+      "name": "string",
+      "price": "number"
+     }
+    ],
+    "maxAgeDays": "number",
+    "newestPriceDate": "string",
+    "source": "string",
+    "unit": "string"
    },
    "cacheControl": "no-store",
    "requestId": true,
@@ -4981,6 +5192,22 @@
       "when": "string"
      }
     ]
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "GET /api/trips [production]": {
+  "request": {
+   "auth": "farmer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "trips": []
    },
    "cacheControl": "no-store",
    "requestId": true,
@@ -6366,6 +6593,30 @@
    "type": "application/json"
   }
  },
+ "POST /api/bookings [production]": {
+  "request": {
+   "auth": "farmer",
+   "body": {
+    "name": "string",
+    "type": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "not_found",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 404,
+   "type": "application/json"
+  }
+ },
  "POST /api/chats [access]": {
   "allowed": [
    "buyer",
@@ -7650,6 +7901,30 @@
    "type": "application/json"
   }
  },
+ "POST /api/crop-health [production-no-ai]": {
+  "request": {
+   "auth": "farmer",
+   "body": {
+    "crop": "string",
+    "image": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "ai_unavailable",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 503,
+   "type": "application/json"
+  }
+ },
  "POST /api/demands [access]": {
   "allowed": [
    "buyer"
@@ -7890,6 +8165,35 @@
    "type": "application/json"
   }
  },
+ "POST /api/grievances/{id}/advance [demo-on]": {
+  "request": {
+   "auth": "farmer",
+   "body": {},
+   "query": []
+  },
+  "response": {
+   "body": {
+    "grievance": {
+     "createdAt": "string",
+     "description": "string",
+     "history": [
+      {
+       "at": "string",
+       "status": "string"
+      }
+     ],
+     "id": "string",
+     "ref": "string",
+     "status": "string",
+     "type": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
  "POST /api/lots [access]": {
   "allowed": [
    "farmer"
@@ -7986,6 +8290,31 @@
     403,
     "forbidden"
    ]
+  }
+ },
+ "POST /api/lots/{id}/accept [computed-option-production]": {
+  "request": {
+   "auth": "farmer",
+   "body": {
+    "buyer": "string",
+    "optionId": "string",
+    "rate": "number"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "offer_required",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
   }
  },
  "POST /api/lots/{id}/accept [computed-option]": {
@@ -8262,6 +8591,31 @@
    "cacheControl": "no-store",
    "requestId": true,
    "status": 201,
+   "type": "application/json"
+  }
+ },
+ "POST /api/offers [sample-listing]": {
+  "request": {
+   "auth": "buyer",
+   "body": {
+    "lotId": "string",
+    "price": "number",
+    "quantity": "number"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "sample_listing",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 404,
    "type": "application/json"
   }
  },

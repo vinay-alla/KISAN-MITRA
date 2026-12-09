@@ -110,10 +110,10 @@ def market_comparison(db, items):
 
 # ------------------------------------------------------------------ choices from the net-return list
 
-def record_choice(conn, order_id, farmer_id, crop, grade, option_id, quantity):
+def record_choice(conn, order_id, farmer_id, crop, grade, option_id, quantity, cfg):
     """When a farmer picks from "Compare Options", note how it compared with the nearest mandi, using the same
     estimates they were shown. Nothing is recorded for a buyer's bid: its transport cost is not known."""
-    listed = options(crop, grade)
+    listed = options(crop, grade, cfg)
     chosen = next((o for o in listed if o['id'] == option_id), None)
     mandis = [o for o in listed if o['id'].startswith('mandi-')]
     if not chosen or not mandis:

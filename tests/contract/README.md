@@ -24,7 +24,7 @@ KM_CONTRACT_BASE_URL=http://127.0.0.1:8800 python -m unittest discover -s tests/
 | `KM_CONTRACT_DATABASE_URL`, `KM_CONTRACT_DB_SCHEMA` | contract claim and dispute cases, which need a delivery window moved into the past: the server's PostgreSQL (and schema, if it uses one). Skipped without it |
 | `KM_CONTRACT_RECORD=1` | record instead of compare |
 
-The server needs `KM_REGISTER_LIMIT=100000` and should run with `KM_DEMO_MODE=0`.
+The server needs `KM_REGISTER_LIMIT=100000` and runs in both modes: `run_local.py` makes four passes (stand-in services or none, demo mode on or off). Cases that need the built-in sample catalogue are marked `@demo_only` and run only with demo mode on (that is the contract the app had before P5, unchanged); `test_production.py` holds the cases for demo mode off. `--add` records new cases and still compares every recorded one.
 
 ## What is compared
 
