@@ -2,15 +2,13 @@
 forecasts, then tell the farmer in the app (SSE) and by Web Push.
 """
 import json
-import threading
-import time
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
 from . import forecasts, messages, places, webpush
 from .core import NOT_SUSPENDED, notify
-from .events import discard_events, take_events
+from .events import take_events
 from .util import now_ms
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -175,27 +173,19 @@ def evaluate(app, *, alert_id=None, today=None):
 
 
 def send_pushes(app, pushes):
-    """Deliver on a separate thread: a slow push service must never hold up the request that found the price."""
+    """One queued job per subscription: a slow push service never holds up the request that found the price, and a
+    push service that is down is retried later (see jobs.send_push)."""
     if not pushes or not webpush.enabled(app.cfg):
         return
-
-    def run():
-        try:
-            for user_id, message in pushes:
-                for sub in app.db.all('SELECT * FROM push_subscriptions WHERE user_id = ?', (user_id,)):
-                    status = webpush.send(app.cfg, sub, message)
-                    if status in (404, 410):           # the browser dropped this subscription
-                        app.db.write('DELETE FROM push_subscriptions WHERE endpoint = ?', (sub['endpoint'],))
-        finally:
-            app.db.release()
-
-    threading.Thread(target=run, daemon=True).start()
+    for user_id, message in pushes:
+        for sub in app.db.all('SELECT endpoint FROM push_subscriptions WHERE user_id = ?', (user_id,)):
+            app.enqueue('send_push', sub['endpoint'], message)
 
 
 # ------------------------------------------------------------------ background checking
 
 def check_once(app):
-    """Fetch today's prices (when there is a key) and evaluate every alert. Used by the poller."""
+    """Fetch today's prices (when there is a key) and evaluate every alert. Run by a worker (jobs.price_check)."""
     if app.cfg.mandi_api_key:
         records = fetch_live_prices(app.cfg)
         if records:
@@ -204,19 +194,3 @@ def check_once(app):
     for event_type, data, user_id, role in take_events():     # there is no request to flush them for us
         app.hub.publish(event_type, data, user_id=user_id, role=role)
     return count
-
-
-def poll_forever(app, stop, first_delay=20):
-    delay = first_delay
-    while not stop.wait(delay):
-        started = time.monotonic()
-        try:
-            check_once(app)
-        except Exception:                  # try again next time; never take the server down
-            discard_events()
-            if not app.cfg.quiet:
-                import traceback
-                traceback.print_exc()
-        finally:
-            app.db.release()
-        delay = max(60, app.cfg.price_check_minutes * 60 - (time.monotonic() - started))

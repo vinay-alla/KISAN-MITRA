@@ -39,8 +39,18 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     env:
       KM_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+      KM_TEST_REDIS_URL: redis://localhost:6379/0
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -48,7 +58,7 @@ jobs:
           python-version: ${{ matrix.python }}
       # SQLAlchemy, Alembic and the PostgreSQL driver, then Web Push encryption.
       - run: pip install -r requirements.txt -r requirements-push.txt
-      # The server tests, including the 20-at-once tests, run against the PostgreSQL 16 service above.
+      # The server tests, including the 20-at-once tests and the two-server-instance tests, run against the PostgreSQL 16 and Redis 7 services above.
       - run: python -m unittest discover -s server/tests -t .
       # The same tables, built by the migration, must match the models (also tested above); try upgrade and downgrade once more from the CLI.
       - run: |
@@ -93,8 +103,18 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     env:
       KM_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+      KM_TEST_REDIS_URL: redis://localhost:6379/0
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -118,8 +138,18 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     env:
       KM_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+      KM_TEST_REDIS_URL: redis://localhost:6379/0
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -151,11 +181,19 @@ jobs:
           docker network create km-net
           docker run -d --name km-db --network km-net -e POSTGRES_PASSWORD=ci-only -e POSTGRES_USER=km -e POSTGRES_DB=kisan_mitra postgres:16
           for i in $(seq 1 30); do docker exec km-db pg_isready -U km -d kisan_mitra && break; sleep 1; done
-          docker run -d --name km --network km-net -p 8800:8800 -e KM_DATABASE_URL=postgresql+psycopg://km:ci-only@km-db:5432/kisan_mitra kisan-mitra
+          docker run -d --name km-redis --network km-net redis:7
+          env_args="-e KM_DATABASE_URL=postgresql+psycopg://km:ci-only@km-db:5432/kisan_mitra -e KM_REDIS_URL=redis://km-redis:6379/0"
+          docker run -d --name km --network km-net -p 8800:8800 $env_args kisan-mitra
+          docker run -d --name km-worker --network km-net $env_args -e KM_ROLE=worker kisan-mitra
+          docker run -d --name km-scheduler --network km-net $env_args -e KM_ROLE=scheduler kisan-mitra
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8800/api/health && break; sleep 1; done
+          curl -fs http://127.0.0.1:8800/readyz | grep -q '"status": "ready"'
+          # the scheduler queued the periodic jobs and the worker ran them
+          for i in $(seq 1 30); do docker logs km-worker 2>&1 | grep -q 'Job OK' && break; sleep 1; done
+          docker logs km-worker 2>&1 | grep -q 'Job OK'
           curl -fs http://127.0.0.1:8800/api/health | grep -q '"status": "ok"'
           curl -fs 'http://127.0.0.1:8800/api/forecast?crop=Onion' | grep -q '"series"'
           curl -fs http://127.0.0.1:8800/ | grep -q 'Kisan Mitra'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8800/server/app.py)" = 404
       - if: always()
-        run: docker logs km
+        run: docker logs km; docker logs km-worker; docker logs km-scheduler

@@ -152,7 +152,7 @@ class Shutdown(unittest.TestCase):
     def test_the_server_stops_promptly_even_with_a_stream_open(self):
         schema = TestSchema()
         self.addCleanup(schema.drop)
-        cfg = Config(database_url=schema.url, db_schema=schema.name, quiet=True, secret='s', price_check_minutes=0, contract_sweep_minutes=0, register_limit=1000)
+        cfg = Config(**schema.config(jobs_inline=True), quiet=True, secret='s', price_check_minutes=0, contract_sweep_minutes=0, register_limit=1000)
         httpd = create_server(cfg, port=0)
         thread = threading.Thread(target=httpd.serve_forever, daemon=True)
         thread.start()

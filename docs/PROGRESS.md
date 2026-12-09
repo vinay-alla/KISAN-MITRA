@@ -8,7 +8,56 @@ The steps are described in [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md), section 8. 
 | P1 Audit and contract tests | Done (`7da02cd`) |
 | P2 PostgreSQL | **Done on this machine** (commit "PostgreSQL 16 for the whole server (P2)"). CI and Docker image not yet run, see below |
 | P3 FastAPI | **Done on this machine** (commit "FastAPI on uvicorn with the same API contract (P3)") |
-| P4 to P10 | Not started |
+| P4 Redis, worker, scheduler | **Done on this machine** (commit "Redis for events, limits and jobs; worker and scheduler (P4)"). CI and Render not yet run |
+| P5 to P10 | Not started |
+
+## P4: Redis, a worker and a scheduler (9 December 2026)
+
+Details of the design: [REDIS.md](REDIS.md).
+
+### What was done
+
+- `server/bus.py`: live events in a Redis Stream (any process publishes, every web server delivers to its own connections),
+  the rate limiter and the caches in Redis, and a circuit breaker so a dead Redis costs requests nothing after the first failure.
+  `/api/stream` events carry an `id:`; a reconnecting client sends `&last=<id>` and is sent what it missed (`js/remote.js`).
+- Per-account stream limit (5) and the online count are kept in Redis, so they hold over all servers.
+- The mandi proxy cache and the price-trend cache are in Redis with time limits (the in-process dictionaries are gone).
+- `server/queueing.py`, `jobs.py`, `worker.py`, `scheduler.py`: RQ queue; jobs `price_check`, `contract_sweep`, `clean_sessions`,
+  `clean_notifications`, `reset_demo` (demo mode only) and `send_push` (one job per subscription, retried after 30 s / 2 min / 10 min).
+  The scheduler claims each time slot with `SET NX`, so a job is queued once however many schedulers run.
+- The three background threads in `App.__init__` and the push thread are gone. `App(role='worker')` does not seed or create the secret.
+- Signing secret: with no `KM_SECRET`, servers that start together now agree on one (before, the last to start overwrote the others).
+- `docker-compose.yml`: `redis` (password, append-only file), `migrate` (one-off), `kisan-mitra`, `worker`, `scheduler`.
+  `deploy/entrypoint.sh` chooses the role with `KM_ROLE`. `render.yaml`, CI, `.env.example` and the docs follow.
+
+### API contract: what changed
+
+Nothing in the request/response shapes (contract snapshots unchanged). Additions: every SSE event has an `id:` line and
+`/api/stream` accepts `last`; `/readyz` also checks Redis. New required setting: `KM_REDIS_URL`.
+
+### Verified, and how (this machine; PostgreSQL 16 and Redis 7 in Docker)
+
+| Check | Result |
+|---|---|
+| Server tests | 377 OK, 6 skipped (was 328) |
+| New: `test_bus.py` (21) | limiter window/sharing/expiry, cache TTL, stream ids, hub routing by user and role, slow-client `resync`, replay limit, made-up resume id, sixth stream refused, online count, Redis unreachable, breaker |
+| New: `test_jobs.py` (19) | each job, retention, push retry/removal, scheduler once per slot with two schedulers, next slot, switched-off jobs, worker runs what was queued, two workers never repeat a job |
+| New: `test_two_instances.py` (9) | two servers, one database, one Redis: an event made through one reaches a stream on the other, only its user, replay after reconnect, login limit shared, stream limit shared, online count shared, a closed stream frees its slot, shared secret (fails on the old behaviour) |
+| Contract tests | 153 + 153 OK |
+| Front end | 286 OK (3 new for the resume parameter), typecheck clean |
+| Browser (Playwright) | 11 pass |
+| Real containers (`docker compose`) | migrate, server, worker (Linux fork worker) and scheduler ran; the four periodic jobs ran once each; a second server container: a bid through one server arrived as an event on a stream held by the other (with its id), online count seen from the other, 5 wrong logins split over both servers then the right password refused on both |
+| Redis stopped under running servers | both kept answering (`/api/health` 200), `/readyz` 503, first login 3.3 s then 50 ms, recovered by itself |
+| Load test (server in own process, with Redis) | 308.4 requests per second, bid p50 164.7 ms, p95 194.3 ms; bid to farmer's screen p50 170.1 ms; 300 of 300 notified, 0 errors, 0 broken rules |
+
+### Not verified, carried over
+
+- CI (nothing pushed), Render (the Key Value and worker fields in `render.yaml` are from the documentation, not tried), Python 3.10, a TLS proxy in front.
+- Windows runs jobs with RQ's simple worker (tests); the forking worker was only run in Linux containers.
+- Redis persistence after a crash and the append-only file were not tested beyond starting it.
+- The plan said "stream + pub/sub"; only the stream is used (it covers delivery and replay).
+- Pool closing and trip departure are not scheduled: those records are the built-in sample catalogue, which P5 deals with.
+- The clean-copy check (fresh worktree) is done once for P3 to P5 together at the end of P5, not after each commit.
 
 ## P3: FastAPI, same API contract (9 December 2026)
 

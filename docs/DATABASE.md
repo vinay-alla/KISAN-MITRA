@@ -14,8 +14,9 @@ PostgreSQL 16. Written in step P2 of [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md); w
 ## Running it
 
 ```bash
-docker compose up -d db                                   # PostgreSQL 16 (needs POSTGRES_PASSWORD in .env)
+docker compose up -d db redis                             # PostgreSQL 16 and Redis 7 (need POSTGRES_PASSWORD and REDIS_PASSWORD in .env)
 export KM_DATABASE_URL=postgresql+psycopg://km:<password>@127.0.0.1:5432/kisan_mitra
+export KM_REDIS_URL=redis://:<password>@127.0.0.1:6379/0   # see REDIS.md
 alembic upgrade head                                      # create / update the tables
 python devserver.py
 ```

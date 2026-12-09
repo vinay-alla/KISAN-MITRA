@@ -34,6 +34,9 @@ def main(argv):
             c.exec_driver_sql(f'SET search_path TO "{name}"')
             metadata.create_all(c)
     engine.dispose()
+    if action == 'drop':                       # the run's Redis keys, too
+        from server.tests.testdb import clear_redis, test_redis_url
+        clear_redis(os.environ.get('KM_E2E_REDIS_URL') or test_redis_url(), f'{name}:')
 
 
 if __name__ == '__main__':

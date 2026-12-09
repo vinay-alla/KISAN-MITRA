@@ -251,7 +251,11 @@ def build_asgi(km: 'App') -> FastAPI:
         # Route functions block on the database, so they run on worker threads. No more threads than database
         # connections the pool may open, so a busy server queues requests instead of queuing them on the pool.
         anyio.to_thread.current_default_thread_limiter().total_tokens = km.cfg.db_pool * 3
-        yield
+        await km.hub.start()           # reads the Redis event stream for the connections this instance holds
+        try:
+            yield
+        finally:
+            await km.hub.stop()
 
     api = FastAPI(title='Kisan Mitra', openapi_url=None, docs_url=None, redoc_url=None, redirect_slashes=False, lifespan=lifespan)
     api.state.km = km
@@ -269,6 +273,7 @@ def build_asgi(km: 'App') -> FastAPI:
     def readyz():
         try:
             km.db.check_ready()
+            km.hub.ping()
             ok, body = True, {'status': 'ready'}
         except BaseException as e:
             ok, body = False, {'status': 'not_ready', 'reason': str(e).splitlines()[0][:200] if str(e) else type(e).__name__}
@@ -281,32 +286,35 @@ def build_asgi(km: 'App') -> FastAPI:
     async def stream(request: Request):
         ticket = (urllib.parse.parse_qs(request.scope['query_string'].decode('latin-1')).get('ticket') or [''])[0]
         user, sid = await run_in_threadpool(_guarded, km, lambda: km.stream_user(ticket))
-        sub = km.hub.subscribe(user['id'], user['role'], asyncio.get_running_loop())
+        last = (urllib.parse.parse_qs(request.scope['query_string'].decode('latin-1')).get('last') or [''])[0]
+        sub = await km.hub.subscribe(user['id'], user['role'], last)
         if sub is None:
             raise ApiError(429, 'too_many_streams', 'Too many open live connections for this account.')
 
-        def emit(event_type, data):
-            return f'event: {event_type}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n'.encode()
+        def emit(event_type, data, event_id=None):
+            ident = f'id: {event_id}\n' if event_id else ''
+            return f'{ident}event: {event_type}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n'.encode()
 
         async def body():
             try:
                 yield b'retry: 3000\n\n'
-                yield emit('hello', {'online': sum(km.hub.online().values())})
+                yield emit('hello', {'online': sum((await run_in_threadpool(km.hub.online)).values())})
                 while True:
                     try:
-                        event_type, data, _ts = await asyncio.wait_for(sub.queue.get(), 15)
+                        event_type, data, _ts, event_id = await asyncio.wait_for(sub.queue.get(), 15)
                     except asyncio.TimeoutError:
                         yield b': ping\n\n'          # keeps proxies from idling the connection out
                         continue
                     if event_type == 'close':        # the account was suspended
                         return
-                    yield emit(event_type, data)
+                    yield emit(event_type, data, event_id)
                     # Re-check the session now and then so a logged-out tab stops receiving data.
                     if event_type == 'notification' or time.time() % 60 < 1:
                         if not await run_in_threadpool(_guarded, km, lambda: km.session_alive(sid)):
                             return
             finally:
-                km.hub.unsubscribe(user['id'], sub)
+                with anyio.CancelScope(shield=True):      # the client left, so this task is being cancelled: still free the slot
+                    await km.hub.unsubscribe(sub)
 
         return StreamingResponse(body(), media_type='text/event-stream; charset=utf-8',
                                  headers={'Cache-Control': 'no-store', 'Connection': 'close', 'X-Accel-Buffering': 'no'})

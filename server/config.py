@@ -26,6 +26,11 @@ class Config:
         self.database_url = database_url(overrides.get('database_url') or env('KM_DATABASE_URL') or '')
         self.db_schema = overrides.get('db_schema') or env('KM_DB_SCHEMA') or None     # tests give each class its own schema
         self.db_pool = int(overrides.get('db_pool') or env('KM_DB_POOL') or 10)         # connections kept open; up to 3x more under load
+        # Redis 7: live events, rate limits, caches and the job queue. Required, like the database. The password, if any, goes in the URL.
+        self.redis_url = (overrides.get('redis_url') or env('KM_REDIS_URL') or '').strip()
+        self.redis_prefix = overrides.get('redis_prefix') or env('KM_REDIS_PREFIX') or 'km:'    # tests give each class its own
+        self.jobs_inline = overrides.get('jobs_inline', _flag('KM_JOBS_INLINE', False))         # run queued jobs at once (tests, one-box setups)
+        self.notification_keep_days = int(overrides.get('notification_keep_days') or env('KM_NOTIFICATION_KEEP_DAYS') or 90)
         self.secret = overrides.get('secret') or env('KM_SECRET') or None   # else generated + persisted
         self.token_ttl_s = int(overrides.get('token_ttl_s') or env('KM_TOKEN_TTL') or 7 * 24 * 3600)
         self.cors_origin = overrides.get('cors_origin', env('KM_CORS_ORIGIN', '')) or ''

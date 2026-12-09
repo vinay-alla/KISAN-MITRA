@@ -123,10 +123,10 @@ The naive baseline is the price on the same weekday a week before the day being 
 
 | | p50 | p95 |
 |---|---:|---:|
-| Place a bid | 175.5 ms | 195.5 ms |
-| Bid sent → farmer notified | 173.4 ms | 195.6 ms |
+| Place a bid | 164.7 ms | 194.3 ms |
+| Bid sent → farmer notified | 170.1 ms | 201.5 ms |
 
-290.9 requests/second during the burst; 300 of 300 notifications delivered; 0 server errors.
+308.4 requests/second during the burst; 300 of 300 notifications delivered; 0 server errors.
 
 ### Tests and languages
 

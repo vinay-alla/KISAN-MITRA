@@ -209,7 +209,7 @@ def main():
     from .tests.testdb import TestSchema      # a private, empty set of tables in the PostgreSQL named by KM_TEST_DATABASE_URL
     schema = TestSchema()
     try:
-        httpd = create_server(Config(database_url=schema.url, db_schema=schema.name, quiet=True, register_limit=10_000, demo_mode=False), port=0)
+        httpd = create_server(Config(**schema.config(jobs_inline=True), quiet=True, register_limit=10_000, demo_mode=False), port=0)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         base = f'http://127.0.0.1:{httpd.server_address[1]}'
         report = run(base, httpd.app.db, args.farmers, args.buyers, args.steps, args.seed)

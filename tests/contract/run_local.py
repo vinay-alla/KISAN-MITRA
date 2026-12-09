@@ -68,7 +68,7 @@ def one_pass(name, with_stubs, record, pattern):
     private = TestSchema()          # empty tables of its own, so a pass never sees another pass's data
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         port, admin_key = free_port(), secrets.token_urlsafe(18)
-        env.update(KM_DATABASE_URL=private.url, KM_DB_SCHEMA=private.name, KM_DEMO_MODE='0', KM_REGISTER_LIMIT='100000', KM_ADMIN_KEY=admin_key,
+        env.update(**private.env(), KM_JOBS_INLINE='1', KM_DEMO_MODE='0', KM_REGISTER_LIMIT='100000', KM_ADMIN_KEY=admin_key,
                    KM_PRICE_CHECK_MINUTES='0', KM_CONTRACT_SWEEP_MINUTES='0', PYTHONIOENCODING='utf-8')
         extra = {}
         if with_stubs:

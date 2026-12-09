@@ -15,6 +15,7 @@ from server.config import database_url
 from server.schema import metadata
 
 DEFAULT_URL = 'postgresql+psycopg://km@127.0.0.1:5432/kisan_mitra'
+DEFAULT_REDIS_URL = 'redis://127.0.0.1:6379/0'
 _numbers = itertools.count(1)
 STALE_AFTER_S = 2 * 3600       # a test schema older than this was left behind by a run that was killed
 _NAME = re.compile(r'^t(\d+)_\d+_\d+$')
@@ -24,12 +25,30 @@ def test_database_url():
     return database_url(os.environ.get('KM_TEST_DATABASE_URL') or DEFAULT_URL)
 
 
+def test_redis_url():
+    return os.environ.get('KM_TEST_REDIS_URL') or DEFAULT_REDIS_URL
+
+
+def clear_redis(url, prefix):
+    """Deletes every key that starts with `prefix` (a test class's own keys)."""
+    import redis
+    client = redis.Redis.from_url(url, socket_connect_timeout=3)
+    try:
+        keys = list(client.scan_iter(prefix + '*'))
+        if keys:
+            client.delete(*keys)
+    finally:
+        client.close()
+
+
 class TestSchema:
     __test__ = False   # not a test class
 
     def __init__(self):
         self.url = test_database_url()
         self.name = f't{int(time.time())}_{os.getpid()}_{next(_numbers)}'
+        self.redis_url = test_redis_url()
+        self.redis_prefix = f'{self.name}:'          # every Redis key of this class starts with this, so classes do not meet
         engine = create_engine(self.url, isolation_level='AUTOCOMMIT')
         try:
             with engine.connect() as c:
@@ -46,7 +65,16 @@ class TestSchema:
         finally:
             engine.dispose()
 
+    def config(self, **overrides):
+        """Settings for a server or worker that uses this schema and these Redis keys."""
+        return {'database_url': self.url, 'db_schema': self.name, 'redis_url': self.redis_url, 'redis_prefix': self.redis_prefix, **overrides}
+
+    def env(self):
+        """The same as environment variables, for a server started as a separate process."""
+        return {'KM_DATABASE_URL': self.url, 'KM_DB_SCHEMA': self.name, 'KM_REDIS_URL': self.redis_url, 'KM_REDIS_PREFIX': self.redis_prefix}
+
     def drop(self):
+        clear_redis(self.redis_url, self.redis_prefix)
         engine = create_engine(self.url, isolation_level='AUTOCOMMIT')
         try:
             with engine.connect() as c:

@@ -13,7 +13,7 @@ from datetime import date, datetime, time, timedelta
 from . import messages, places
 from .alerts import IST, today_ist
 from .core import NOT_SUSPENDED, notify
-from .events import discard_events, queue_event, take_events
+from .events import queue_event
 from .util import ApiError, bad, check_total, conflict, display_date, new_id, now_ms, number, text
 
 GRADES = ('Premium Quality', 'Grade A', 'Grade B')
@@ -273,24 +273,6 @@ def sweep(db, today=None, now=None):
                 continue
             moved += 1
     return moved
-
-
-def sweep_forever(app, stop):
-    """Background loop (see app.py). Events queued here have no request to flush them, so publish them ourselves."""
-    wait = 5
-    while not stop.wait(wait):
-        wait = app.cfg.contract_sweep_minutes * 60
-        try:
-            sweep(app.db)
-            for event in take_events():
-                app.hub.publish(*event)
-        except Exception:                      # try again next time; never take the server down
-            discard_events()
-            if not app.cfg.quiet:
-                import traceback
-                traceback.print_exc()
-        finally:
-            app.db.release()
 
 
 def outcomes(db, user_ids):

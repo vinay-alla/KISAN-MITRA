@@ -266,6 +266,15 @@ class Database:
     def set_meta(self, key, value):
         self.conn().execute('INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', (key, value))
 
+    def get_or_create_meta(self, key, make_value):
+        """The stored value, or else `make_value()` stored and returned. Safe when several processes start at once:
+        they all end up with the value that was stored first."""
+        value = self.get_meta(key)
+        if value is None:
+            self.conn().execute('INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING', (key, make_value()))
+            value = self.get_meta(key)
+        return value
+
     def close(self):
         self.release()
         self.engine.dispose()

@@ -170,7 +170,7 @@ def run_separate(schema, args):
     with socket.socket() as probe:
         probe.bind(('127.0.0.1', 0))
         port = probe.getsockname()[1]
-    env = {**os.environ, 'KM_DATABASE_URL': schema.url, 'KM_DB_SCHEMA': schema.name, 'KM_DEMO_MODE': '0', 'KM_REGISTER_LIMIT': '10000',
+    env = {**os.environ, **schema.env(), 'KM_DEMO_MODE': '0', 'KM_REGISTER_LIMIT': '10000',
            'KM_PRICE_CHECK_MINUTES': '0', 'KM_CONTRACT_SWEEP_MINUTES': '0', 'PYTHONIOENCODING': 'utf-8'}
     root = Path(__file__).resolve().parent.parent
     server = subprocess.Popen([sys.executable, str(root / 'devserver.py'), str(port)], cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -210,7 +210,7 @@ def main(argv=None):
     schema = TestSchema()
     try:
         if args.in_process:
-            httpd = create_server(Config(database_url=schema.url, db_schema=schema.name, quiet=True, register_limit=10_000, demo_mode=False), port=0)
+            httpd = create_server(Config(**schema.config(jobs_inline=True), quiet=True, register_limit=10_000, demo_mode=False), port=0)
             threading.Thread(target=httpd.serve_forever, daemon=True).start()
             try:
                 result = run(f'http://127.0.0.1:{httpd.server_address[1]}', httpd.app.db, args.buyers, args.farmers, args.bids)

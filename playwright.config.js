@@ -8,7 +8,8 @@ const python = process.platform === 'win32' ? 'python' : 'python3';
 // scripts against the same database.
 process.env.KM_E2E_DATABASE_URL ||= process.env.KM_TEST_DATABASE_URL || 'postgresql+psycopg://km@127.0.0.1:5432/kisan_mitra';
 process.env.KM_E2E_SCHEMA ||= `e2e_${process.pid}`;
-const { KM_E2E_DATABASE_URL: dbUrl, KM_E2E_SCHEMA: schema } = process.env;
+process.env.KM_E2E_REDIS_URL ||= process.env.KM_TEST_REDIS_URL || 'redis://127.0.0.1:6379/0';
+const { KM_E2E_DATABASE_URL: dbUrl, KM_E2E_SCHEMA: schema, KM_E2E_REDIS_URL: redisUrl } = process.env;
 
 export default defineConfig({
   testDir: './e2e',
@@ -26,7 +27,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: [
-    { command: `${python} scripts/prepare_schema.py create ${schema} && ${python} devserver.py 8810`, url: 'http://127.0.0.1:8810/api/health', reuseExistingServer: false, env: { KM_DATABASE_URL: dbUrl, KM_DB_SCHEMA: schema, KM_DEMO_MODE: '1', KM_REGISTER_LIMIT: '200' }, stdout: 'ignore', stderr: 'ignore', timeout: 120_000 },
+    { command: `${python} scripts/prepare_schema.py create ${schema} && ${python} devserver.py 8810`, url: 'http://127.0.0.1:8810/api/health', reuseExistingServer: false, env: { KM_DATABASE_URL: dbUrl, KM_DB_SCHEMA: schema, KM_REDIS_URL: redisUrl, KM_REDIS_PREFIX: `${schema}:`, KM_JOBS_INLINE: '1', KM_DEMO_MODE: '1', KM_REGISTER_LIMIT: '200' }, stdout: 'ignore', stderr: 'ignore', timeout: 120_000 },
     { command: `${python} -m http.server 8811 --bind 127.0.0.1`, url: 'http://127.0.0.1:8811/index.html', reuseExistingServer: false, stdout: 'ignore', stderr: 'ignore' },
   ],
 });

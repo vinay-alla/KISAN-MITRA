@@ -157,7 +157,7 @@ A buyer agrees today to buy a harvest to be delivered later. Only the two partie
 - **Free cancellation** up to and including 7 days before the window starts. Later cancellation is a default.
 - A **default can be claimed** by either side if the goods are not delivered when the window has closed, and by the farmer if payment is not confirmed 7 days after delivery. Unless disputed within 7 days it is recorded; a disputed claim stays open as a grievance until an admin decides it.
 - A default shows on the profile (`reputation.contractsDefaulted`; completed ones as `contractsCompleted`). No money is held and no penalty is collected. An account with an accepted contract cannot be deleted (`409 open_contracts`).
-- **Live updates:** `contracts` events carrying `{id}`, plus notifications in the reader's language. Time-based steps run when someone looks, and every `KM_CONTRACT_SWEEP_MINUTES`.
+- **Live updates:** `contracts` events carrying `{id}`, plus notifications in the reader's language. Time-based steps run when someone looks, and every `KM_CONTRACT_SWEEP_MINUTES` (the contract sweep job).
 - Phone numbers typed into notes and reasons are masked. The printable agreement is a record of the terms, not legal advice.
 
 ### Earnings
@@ -189,7 +189,7 @@ A buyer agrees today to buy a harvest to be delivered later. Only the two partie
 - `price_reached`: a price dated within the last 3 days, in a matching market, is at or above the target. It fires once, then stays quiet until that market drops below the target again.
 - `forecast_target` / `forecast_rise`: a **current** forecast (not older than `KM_FORECAST_MAX_AGE_DAYS`) expects the target, or a rise of more than 8% over the last price, within 7 days. At most once per forecast. These are always worded as forecasts.
 
-Prices arrive from the data.gov.in poller (every `KM_PRICE_CHECK_MINUTES`, when `DATA_GOV_IN_API_KEY` is set) or the admin feed. Notifications go to the in-app list and the SSE stream, and by Web Push when set up. Distance alerts only consider the markets with coordinates in `server/places.py`.
+Prices arrive from the price-check job (every `KM_PRICE_CHECK_MINUTES`, when `DATA_GOV_IN_API_KEY` is set) or the admin feed. Notifications go to the in-app list and the SSE stream, and by Web Push when set up. Distance alerts only consider the markets with coordinates in `server/places.py`.
 
 **Web Push** needs `pip install -r requirements-push.txt` and three settings made with `python scripts/make_vapid_keys.py`. Messages are encrypted for the browser (RFC 8291) and signed with VAPID (RFC 8292). Tested against a stand-in push service that decrypts and verifies them; **not yet tried with a real browser vendor's push service**. On iPhones it works only after the app is added to the home screen.
 
@@ -260,7 +260,12 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 | `KM_DATABASE_URL` | **required** | PostgreSQL 16, e.g. `postgresql+psycopg://user:password@host:5432/dbname`. `postgres://` and `postgresql://` also work. Keep it out of the repository |
 | `KM_DB_POOL` | `10` | connections kept open per server (up to three times that under load) |
 | `KM_DB_SCHEMA` | unset | use this PostgreSQL schema instead of `public` (the tests give every test class its own) |
-| `KM_SECRET` | generated, stored in the DB | token-signing secret |
+| `KM_REDIS_URL` | required | Redis 7 for live events, rate limits, caches and the job queue, e.g. `redis://:password@host:6379/0` (a secret if it has a password) |
+| `KM_REDIS_PREFIX` | `km:` | every Redis key starts with this (the tests give every test class its own) |
+| `KM_JOBS_INLINE` | `0` | run a queued job right where it was asked for, instead of waiting for a worker (tests, one-box setups) |
+| `KM_ROLE` | `server` | in the Docker image: `server`, `worker`, `scheduler` or `migrate` |
+| `KM_NOTIFICATION_KEEP_DAYS` | `90` | the daily cleanup deletes notifications older than this |
+| `KM_SECRET` | generated, stored in the DB | token-signing secret (made once, safely, even if several servers start together) |
 | `KM_TOKEN_TTL` | `604800` | session lifetime, seconds |
 | `KM_DEMO_MODE` | `1` | seeds demo accounts (password `demo123`) and enables grievance advancing. **Set `0` for any real deployment** |
 | `KM_ADMIN_KEY` | unset | lets scripts call `/admin/*` with `X-Admin-Key` (people use the admin role instead) |
@@ -268,15 +273,15 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 | `ANTHROPIC_API_KEY` | unset | assistant and grading |
 | `KM_AI_MODEL` | `claude-haiku-5-5` | model name |
 | `KM_AI_PER_HOUR` / `KM_AI_MAX_STEPS` / `KM_AI_DEADLINE` | `30` / `5` / `60` | per-user quota, model calls per question, seconds |
-| `KM_DEMO_RESET_HOURS` | `24` | demo data reset interval (0 = never) |
+| `KM_DEMO_RESET_HOURS` | `24` | demo data reset interval, by the scheduler (0 = never; only in demo mode) |
 | `KM_TRUST_PROXY` | `0` | take the caller's address from the proxy in front (only behind a proxy) |
 | `KM_PROXY_HOPS` | `1` | proxies in front; the `X-Forwarded-For` entry this many places from the end is used |
 | `KM_CLIENT_IP_HEADER` | unset | use this header instead, if your proxy always overwrites it (Render: `CF-Connecting-IP`) |
 | `KM_REGISTER_LIMIT` | `10` | sign-ups per hour from one address (raise it where many people share one connection) |
 | `DATA_GOV_IN_API_KEY` | unset | live mandi prices (also used by `ml/fetch_data.py`) |
-| `KM_PRICE_CHECK_MINUTES` | `180` | how often alerts are checked in the background (0 = never) |
+| `KM_PRICE_CHECK_MINUTES` | `180` | how often the scheduler queues the price-and-alert check (0 = never) |
 | `KM_VAPID_PUBLIC_KEY` / `KM_VAPID_PRIVATE_KEY` / `KM_VAPID_SUBJECT` | unset | Web Push; the private key is a secret |
-| `KM_CONTRACT_SWEEP_MINUTES` | `60` | how often contracts are moved along in the background (0 = only when read) |
+| `KM_CONTRACT_SWEEP_MINUTES` | `60` | how often the scheduler queues the contract sweep (0 = only when read) |
 | `KM_PUSH_ALLOWED_HOSTS` | unset | extra push service host names, comma separated |
 | `KM_FORECAST_PATH` | `server/forecasts.json` | forecast file to serve |
 | `KM_FORECAST_MAX_AGE_DAYS` | `7` | older forecasts are reported as stale |
@@ -296,7 +301,7 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 
 ## Real-time, AI and operations (added)
 
-- `POST /stream/ticket` → `{ticket}` (60 s, single purpose); `GET /stream?ticket=…` is a Server-Sent-Events stream. Events: `hello`, `notification` (private to the recipient), `market` (buyers), `pools`, `trips`, `resync`. Events are published only after the request that caused them has committed. Max 5 streams per user.
+- `POST /stream/ticket` → `{ticket}` (60 s, single purpose); `GET /stream?ticket=…` is a Server-Sent-Events stream. Events: `hello`, `notification` (private to the recipient), `market` (buyers), `pools`, `trips`, `resync`. Events are published only after the request that caused them has committed. Max 5 streams per user, counted over all server instances. Every event carries an `id:` (its Redis stream id); a client that reconnects may add `&last=<that id>` to the stream address and is sent what it missed (or a `resync` event if that is too much, or if Redis was away). The recipients of an event are the same whichever server instance a request or a connection reaches.
 - AI endpoints: see [Assistant and grading](#assistant-and-grading).
 - `POST /feedback {rating 1-5, category, message, page?}`; admin: `GET /admin/feedback`.
 - Deploy: `Dockerfile`, `docker-compose.yml` (+ optional Caddy TLS profile), `render.yaml`, `.env.example`; `python scripts/backup.py` for consistent online backups; `python -m server.simulate --farmers 100 --buyers 80` for a concurrent-user consistency/load test.

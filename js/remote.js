@@ -218,7 +218,10 @@ let source = null;
 let retryTimer = null;
 let retryDelay = 2000;
 let live = false;
+let lastEventId = '';     // newest event this tab has seen; sent when reconnecting so the server can replay what was missed
 export const isLive = () => live;
+/** A different account (or none) must not ask for the previous one's missed events. */
+export function resetLive() { lastEventId = ''; }
 
 function setLive(on) {
   if (live === on) return;
@@ -233,11 +236,14 @@ export async function connectLive() {
     const { ticket } = await api.post('api/stream/ticket', {});
     // Relative URL, like every other API call (works at a domain root or behind a sub-path proxy).
     const base = (() => { try { return localStorage.getItem('kisanmitra:apiBase') || ''; } catch { return ''; } })().replace(/\/+$/, '');
-    source = new EventSource(`${base ? base + '/' : './'}api/stream?ticket=${encodeURIComponent(ticket)}`);
+    const resume = lastEventId ? `&last=${encodeURIComponent(lastEventId)}` : '';
+    source = new EventSource(`${base ? base + '/' : './'}api/stream?ticket=${encodeURIComponent(ticket)}${resume}`);
   } catch {
     scheduleReconnect();
     return;
   }
+  const remember = (e) => { if (e.lastEventId) lastEventId = e.lastEventId; };
+  for (const type of ['market', 'pools', 'trips', 'contracts', 'resync', 'notification', 'chat']) source.addEventListener(type, remember);
   source.addEventListener('hello', () => { setLive(true); retryDelay = 2000; schedulePullNotify(0); emit('km:chat', {}); });
   // Anything another person did that we might be showing: re-read, and re-render if it changed.
   for (const type of ['market', 'pools', 'trips', 'contracts', 'resync']) source.addEventListener(type, () => schedulePullNotify());
@@ -317,6 +323,7 @@ export async function remoteLogin({ phone, password, role }) {
   loadOutbox();
   await flushOutbox();
   await pull();
+  resetLive();
   connectLive();
   return user;
 }
@@ -329,6 +336,7 @@ export async function remoteRegister(fields) {
   loadOutbox();
   await flushOutbox();
   await pull();
+  resetLive();
   connectLive();
   return user;
 }
@@ -347,6 +355,7 @@ export function endSession(expired = false) {
 async function signOut(expired) {
   const hadToken = !!api.token;
   disconnectLive();
+  resetLive();
   // This phone must stop receiving the signed-out account's alerts. Never let that hold up signing out.
   if (hadToken) await Promise.race([disablePush().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
   if (hadToken && !expired) { try { await api.post('api/auth/logout'); } catch { /* already gone */ } }

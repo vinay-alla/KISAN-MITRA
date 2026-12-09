@@ -369,7 +369,7 @@ def send_feedback(ctx):
 # ------------------------------------------------------------------ live mandi prices (proxy, cached)
 
 MANDI_RESOURCE = '9ef84268-d588-465a-a308-a864a43d0070'
-_mandi_cache: dict[str, tuple[float, bytes]] = {}
+MANDI_CACHE_SECONDS = 300
 
 
 @route('GET', '/api/mandi', auth='none')
@@ -379,10 +379,10 @@ def mandi_proxy(ctx):
     commodity, state = ctx.q('commodity', ''), ctx.q('state', '')
     if len(commodity) > 40 or len(state) > 40:
         raise bad('commodity/state too long.')
-    key = f'{commodity}|{state}'
-    hit = _mandi_cache.get(key)
-    if hit and time.time() - hit[0] < 300:
-        return ('raw', hit[1])
+    key = f'mandi:{commodity}|{state}'
+    hit = ctx.app.cache.get(key)
+    if hit:
+        return ('raw', hit.encode())
     params = {'api-key': ctx.cfg.mandi_api_key, 'format': 'json', 'limit': '12', 'filters[commodity]': commodity}
     if state:
         params['filters[state]'] = state
@@ -392,7 +392,7 @@ def mandi_proxy(ctx):
             body = resp.read()
     except Exception as e:   # network error, bad key, rate limit: the UI falls back to sample data
         raise ApiError(502, 'upstream_error', f'Mandi feed unavailable: {e}')
-    _mandi_cache[key] = (time.time(), body)
+    ctx.app.cache.set(key, body.decode('utf-8', 'replace'), MANDI_CACHE_SECONDS)
     return ('raw', body)
 
 

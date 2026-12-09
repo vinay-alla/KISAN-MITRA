@@ -2,66 +2,75 @@
 
 The HTTP layer is FastAPI (server/web.py); uvicorn runs it.
 """
-import asyncio
 import secrets
 import socket
+import sys
 import threading
 
 import uvicorn
 
 from .protocol import Protocol
-from . import admin, alerts, contracts, webpush, routes_admin, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_earnings, routes_forecast, routes_mandi, routes_market  # noqa: F401  (importing registers the routes)
+from .queueing import job_queue
+from . import admin, alerts, bus, contracts, jobs, queueing, webpush, routes_admin, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_earnings, routes_forecast, routes_mandi, routes_market  # noqa: F401  (importing registers the routes)
 from .config import Config
 from .core import Ctx, admin_ok, is_admin, suspension
 from .db import Database
-from .events import EventHub, discard_events, take_events
-from .security import RateLimiter, TokenSigner, hash_password
-from .seed import reset_demo_data, seed_catalogue, seed_demo_users
+from .events import discard_events, take_events
+from .security import TokenSigner, hash_password
+from .seed import seed_catalogue, seed_demo_users
 from .util import ApiError, now_ms
 from .web import build_asgi
 
 
 class App:
-    def __init__(self, cfg: Config | None = None):
+    def __init__(self, cfg: Config | None = None, role='server'):
+        """`role` is 'server' (answers requests) or 'worker' (runs jobs). Neither runs background threads: the scheduler
+        and the workers (scheduler.py, worker.py) do the periodic work, so it happens once however many servers run."""
         self.cfg = cfg or Config()
+        self.role = role
+        self.queue = None            # made on first use
         if not self.cfg.database_url:
             raise SystemExit('KM_DATABASE_URL is not set. Example: postgresql+psycopg://user:password@localhost:5432/kisan_mitra')
+        if not self.cfg.redis_url:
+            raise SystemExit('KM_REDIS_URL is not set. Example: redis://localhost:6379/0')
         self.db = Database(self.cfg.database_url, schema=self.cfg.db_schema, pool_size=self.cfg.db_pool, max_overflow=self.cfg.db_pool * 2)
-        secret = self.cfg.secret or self.db.get_meta('signing_secret')
-        if not secret:
-            secret = secrets.token_hex(32)
-            self.db.set_meta('signing_secret', secret)
+        # Without KM_SECRET the secret is made once and kept in the database, so every instance signs and checks the same way.
+        # A worker never signs or checks a token, so it must not be the one to create it.
+        secret = self.cfg.secret or (self.db.get_or_create_meta('signing_secret', lambda: secrets.token_hex(32)) if role == 'server' else 'unused')
         self.signer = TokenSigner(secret)
-        self.limiter = RateLimiter()
-        self.hub = EventHub()
+        self.hub = bus.EventHub(self.cfg.redis_url, self.cfg.redis_prefix, quiet=self.cfg.quiet)
+        self.limiter = bus.RateLimiter(self.hub.redis, self.cfg.redis_prefix, quiet=self.cfg.quiet)
+        self.cache = bus.Cache(self.hub.redis, self.cfg.redis_prefix, quiet=self.cfg.quiet)
         self.activity = admin.ActivityLog(self.db)
         self.dummy_hash = hash_password('not-a-real-password')
-        seed_catalogue(self.db)
-        if self.cfg.demo_mode:
-            seed_demo_users(self.db)
+        if role == 'server':
+            seed_catalogue(self.db)
+            if self.cfg.demo_mode:
+                seed_demo_users(self.db)
         self.db.release()          # the starting thread does not keep a connection
-        self._stop = threading.Event()
-        if self.cfg.demo_mode and self.cfg.demo_reset_hours > 0:
-            threading.Thread(target=self._reset_demo_periodically, daemon=True).start()
-        if self.cfg.price_check_minutes > 0:
-            threading.Thread(target=alerts.poll_forever, args=(self, self._stop), daemon=True).start()
-        if self.cfg.contract_sweep_minutes > 0:
-            threading.Thread(target=contracts.sweep_forever, args=(self, self._stop), daemon=True).start()
-
-    def _reset_demo_periodically(self):
-        while not self._stop.wait(self.cfg.demo_reset_hours * 3600):
-            try:
-                reset_demo_data(self.db)
-            except Exception:                      # try again next time; never take the server down
-                if not self.cfg.quiet:
-                    import traceback
-                    traceback.print_exc()
-            finally:
-                self.db.release()
 
     def close(self):
-        self._stop.set()
         self.db.close()
+        self.hub.redis.close()
+
+    # -- background jobs -------------------------------------------------------
+    def enqueue(self, name, *args):
+        """Puts `jobs.<name>(*args)` on the queue for a worker. Inline mode (tests, one-box setups) runs it here instead,
+        and a failure is only reported: there is nobody to retry it."""
+        if self.cfg.jobs_inline:
+            try:
+                getattr(jobs, name)(*args, app=self)
+            except Exception as e:
+                if not self.cfg.quiet:
+                    print(f'job {name} failed: {e}', file=sys.stderr)
+            return
+        if self.queue is None:
+            self.queue = job_queue(self.cfg)
+        try:
+            self.queue.enqueue(queueing.JOB_PATH + name, *args, retry=queueing.RETRY, job_timeout=300, result_ttl=60, failure_ttl=7 * 86400)
+        except Exception as e:             # Redis away: the push is lost, the notification itself is in the database
+            if not self.cfg.quiet:
+                print(f'job {name} not queued: {e}', file=sys.stderr)
 
     # -- authentication ---------------------------------------------------
     def authenticate(self, ctx: Ctx):

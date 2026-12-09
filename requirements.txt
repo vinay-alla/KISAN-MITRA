@@ -6,3 +6,6 @@ uvicorn[standard]>=0.56,<0.57
 SQLAlchemy>=2.1,<2.2
 alembic>=1.20,<2
 psycopg[binary]>=3.3,<4
+# Redis 7 holds live events, rate limits and caches; RQ runs background jobs on it (server/bus.py, server/jobs.py, server/worker.py).
+redis>=8.2,<9
+rq>=3.0,<4

@@ -42,6 +42,15 @@ docker compose --profile tls up -d --build      # Caddy obtains HTTPS certificat
 Point your domain's DNS at the server first. Without a domain, `docker compose up -d --build` serves port 8800;
 leave `KM_TRUST_PROXY=0` and `KM_BIND` unset in that case.
 
+## What runs
+
+`docker compose up -d --build` starts six containers from one image: PostgreSQL 16 (`db`), Redis 7 (`redis`), a one-off
+`migrate` (applies the database migrations, then exits), the web server (`kisan-mitra`), a `worker` (runs background jobs)
+and a `scheduler` (queues the periodic jobs). More than one web server can run behind a proxy: they share state only
+through PostgreSQL and Redis. If Redis is down the web servers keep answering requests (live updates pause, rate limits
+fall back to each server's own counts) and `/readyz` reports `503` until it is back. Jobs queued meanwhile are not lost
+(Redis writes an append-only file). Without a worker, jobs wait in the queue.
+
 ## Environment variables
 
 See the table in [API.md](API.md#configuration). The ones that matter for a public deployment:
@@ -49,7 +58,8 @@ See the table in [API.md](API.md#configuration). The ones that matter for a publ
 | Variable | Suggested | Why |
 |---|---|---|
 | `KM_DEMO_MODE` | `1` for a portfolio demo, `0` for real users | seeds locked demo accounts, enables the grievance simulator |
-| `KM_DEMO_RESET_HOURS` | `24` | clears what visitors did to the demo accounts |
+| `KM_DEMO_RESET_HOURS` | `24` | clears what visitors did to the demo accounts (done by the scheduler) |
+| `REDIS_PASSWORD` / `KM_REDIS_URL` | long random, URL-safe | Redis 7 is required: live events, rate limits and the job queue. docker compose builds the URL; elsewhere set `KM_REDIS_URL` |
 | `KM_TRUST_PROXY` | `1` behind Render or Caddy, else `0` | rate limits see real client addresses |
 | `KM_CLIENT_IP_HEADER` | `CF-Connecting-IP` on Render, unset with Caddy | where the proxy puts the caller's address |
 | `KM_ADMIN_KEY` | long random value, or unset | lets scripts call `/api/admin/*`; leave unset if only people use the admin panel |
@@ -85,7 +95,7 @@ first. Keep the SQLite file until you are happy with the result.
 Alerts need prices: set `DATA_GOV_IN_API_KEY`, or load them through `POST /api/admin/mandi-prices`. For
 notifications while the app is closed, run `python scripts/make_vapid_keys.py` once and add the three
 `KM_VAPID_*` values to the service (the Docker image already includes the one package push needs). The
-background check only runs while the server is awake, so a free tier that sleeps will check late.
+check runs in the worker, queued by the scheduler (`docker compose up -d` starts both), so it keeps running whatever the web servers do; a host that puts the worker to sleep will check late.
 
 ## Keeping forecasts fresh
 
