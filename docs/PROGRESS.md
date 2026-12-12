@@ -43,7 +43,11 @@ The steps are described in [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md), section 8. 
 
 - All of it ran on one development machine against one server process. Nothing was measured on the hosting that will be used, or with several processes, a real proxy, or real traffic. The load numbers are not a capacity estimate.
 - Outages longer than a minute, full disks, and slow networks were not tried. The restore is tested separately (P9).
-- The clean-copy check for P7 to P10 and CI: see "Clean copy" below.
+- CI (never run: nothing was pushed).
+
+### Clean copy
+
+`bash scripts/clean_copy_check.sh 6ca9fc6` (fresh worktree of the commit, tracked files only, this machine's PostgreSQL, Redis, `.venv` and `node_modules`): server 631 OK (869 s), contract five passes OK (178, 178, 185, 185, 8), ML 36 OK, node 314 OK, typecheck clean, Playwright 28 passed. It covers P7 to P10.
 
 ### Next
 
