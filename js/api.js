@@ -20,7 +20,7 @@ export class ApiError extends Error {
   }
 }
 
-const mode = { online: false, demoMode: false, liveMandi: false, ai: false, forecast: false, otp: false, otpRequired: false, cookieSessions: false, payments: false, storage: false };
+const mode = { online: false, demoMode: false, liveMandi: false, ai: false, forecast: false, otp: false, otpRequired: false, cookieSessions: false, payments: false, storage: false, policyVersion: '', policyRequired: false };
 let onUnauthorized = null;
 
 function safeGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -60,6 +60,8 @@ export const api = {
   get otp() { return mode.otp; },                         // the server can send phone codes
   get otpRequired() { return mode.otpRequired; },         // and sign-up needs one
   get payments() { return mode.payments; },               // buyers can pay the advance on an order online (Razorpay)
+  get policyVersion() { return mode.policyVersion; },     // the privacy notice and terms in force
+  get policyRequired() { return mode.policyRequired; },   // sign-up and further use need them accepted
   get storage() { return mode.storage; },                 // pictures are kept in object storage and served by signed address
   // A browser on the server's own origin keeps its session in an HttpOnly cookie. A page on another origin
   // (GitHub Pages pointed at a backend) and scripts use the signed token instead.
@@ -90,6 +92,8 @@ export const api = {
       mode.cookieSessions = !!body?.features?.cookieSessions;
       mode.payments = !!body?.features?.payments;
       mode.storage = !!body?.features?.storage;
+      mode.policyVersion = typeof body?.policy?.version === 'string' ? body.policy.version : '';
+      mode.policyRequired = !!body?.policy?.required;
     } catch {
       mode.online = false;
     } finally {
@@ -120,6 +124,7 @@ export const api = {
       const signedOut = (res.status === 401 && ['invalid_token', 'unauthenticated'].includes(err.code))
         || (res.status === 403 && err.code === 'account_suspended');
       if (auth && token && signedOut && onUnauthorized) onUnauthorized(err);
+      if (res.status === 403 && err.code === 'policy_not_accepted' && typeof window !== 'undefined') window.dispatchEvent(new Event('km:policy'));      // the page asks the person to accept
       throw err;
     }
     return data;

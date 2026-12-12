@@ -50,7 +50,7 @@ def _day_prices(cfg, commodity, state, day, timeout):
     params = {'api-key': cfg.mandi_api_key, 'format': 'json', 'limit': str(PAGE), 'filters[State]': state,
               'filters[Commodity]': commodity, 'filters[Arrival_Date]': day.strftime('%d/%m/%Y')}
     url = f'{cfg.mandi_base_url}/resource/{HISTORY_RESOURCE}?' + urllib.parse.urlencode(params)
-    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'kisan-mitra/1.0'}), timeout=timeout) as resp:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'kisan-mitra/1.0'}), timeout=timeout) as resp:  # nosec B310
         records = json.loads(resp.read()).get('records') or []
     prices = []
     for rec in records:

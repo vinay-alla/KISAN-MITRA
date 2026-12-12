@@ -53,7 +53,7 @@ def _request(cfg, method, path, body=None, timeout=10):
     req = urllib.request.Request(cfg.razorpay_base_url + path, data=data, method=method,
                                  headers={'Authorization': f'Basic {token}', 'Content-Type': 'application/json'})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:  # nosec B310
             return json.loads(r.read() or b'{}')
     except urllib.error.HTTPError as e:
         detail = ''

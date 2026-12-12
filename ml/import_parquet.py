@@ -39,7 +39,7 @@ def download(sources, log=print):
             continue
         url = f"https://huggingface.co/datasets/{sources['dataset']}/resolve/{sources['revision']}/{sources['folder']}/{f['name']}"
         log(f"downloading {f['name']} ({f['bytes'] / 1e6:.0f} MB)")
-        urllib.request.urlretrieve(url, dest)
+        urllib.request.urlretrieve(url, dest)  # nosec B310
 
 
 def verified_files(sources):

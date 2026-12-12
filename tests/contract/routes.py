@@ -13,6 +13,7 @@ ROUTES = {
     'POST /api/auth/logout': 'user', 'POST /api/auth/logout-all': 'user', 'GET /api/auth/me': 'user', 'PATCH /api/me': 'user',
     'POST /api/me/password': 'user', 'DELETE /api/me': 'user', 'GET /api/sync': 'user',
     'POST /api/auth/otp/request': 'public', 'POST /api/auth/otp/verify': 'public', 'POST /api/auth/password/reset': 'public',
+    'GET /api/me/export': 'user', 'POST /api/me/policy': 'user',
     'POST /api/me/onboarding': 'user', 'POST /api/me/phone/request': 'user', 'POST /api/me/phone/verify': 'user',
     'POST /api/stream/ticket': 'user', 'GET /api/stream': 'ticket',
     # marketplace

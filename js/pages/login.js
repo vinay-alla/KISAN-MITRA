@@ -112,7 +112,11 @@ export function renderLogin() {
         ${companyField}
         ${locationField}
         ${passwordField('lf-password', 'Password')}
-        ${passwordField('lf-password2', 'Confirm Password')}`;
+        ${passwordField('lf-password2', 'Confirm Password')}
+        <label class="flex items-start gap-2 text-xs">
+          ${api.online && api.policyRequired ? '<input id="lf-policy" type="checkbox" class="mt-0.5 shrink-0" />' : ''}
+          <span>${t('I have read the')} <a href="#/privacy" target="_blank" rel="noopener" class="font-bold text-primary underline">${t('Privacy notice')}</a> ${t('and the')} <a href="#/terms" target="_blank" rel="noopener" class="font-bold text-primary underline">${t('Terms of use')}</a>.</span>
+        </label>`;
     }
 
     let liveWeather = null;
@@ -326,6 +330,7 @@ export function renderLogin() {
         if (password.length < 6) { showError('Password must be at least 6 characters.'); return; }
         if (password.length > 128) { showError('Password must be 128 characters or fewer.'); return; }
         if (password !== password2) { showError('Passwords do not match.'); return; }
+        if (api.online && api.policyRequired && !fieldsEl.querySelector('#lf-policy')?.checked) { showError('Tick the box to accept the privacy notice and terms.'); return; }
         if (!api.online && store.findAccount(phone)) { showError('An account with this phone number already exists. Log in instead.'); return; }
 
         const base = role === 'farmer' ? D.DEFAULT_FARMER : role === 'fpo_operator' ? D.DEFAULT_FPO_OPERATOR : D.DEFAULT_BUYER;
@@ -338,6 +343,7 @@ export function renderLogin() {
         if (api.online) {
           const body = {
             role, fullName, phone, password, location, language: store.get().language, ...weatherPatch,
+            ...(api.policyRequired ? { acceptPolicy: api.policyVersion } : {}),
             ...(role === 'buyer' ? { company: extra.company } : {}), ...(role === 'fpo_operator' ? { fpo: extra.fpo } : {}),
           };
           if (api.otpRequired) { await beginCodeStep('signup', phone, body); return; }      // the code comes first; the account is made after it

@@ -1811,6 +1811,7 @@
      "onboarded": "boolean",
      "phone": "string",
      "phoneVerified": "boolean",
+     "policyVersion": "null",
      "role": "string"
     }
    },
@@ -3623,6 +3624,10 @@
     "forecastDataThrough": "string",
     "liveMandi": "boolean",
     "online": "number",
+    "policy": {
+     "required": "boolean",
+     "version": "string"
+    },
     "realtime": "boolean",
     "status": "string",
     "time": "string"
@@ -4198,6 +4203,138 @@
      }
     ],
     "total": "number"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "GET /api/me/export [access]": {
+  "allowed": [
+   "buyer",
+   "farmer",
+   "fpo_operator"
+  ],
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ]
+  }
+ },
+ "GET /api/me/export [ok]": {
+  "request": {
+   "auth": "farmer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "about": "string",
+    "account": {
+     "company": "null",
+     "created_at": "number",
+     "deleted_at": "null",
+     "fpo": "null",
+     "full_name": "string",
+     "id": "number",
+     "is_demo": "number",
+     "language": "string",
+     "last_login_at": "number",
+     "location": "string",
+     "name": "string",
+     "onboarded_at": "null",
+     "phone": "string",
+     "phone_display": "string",
+     "phone_verified_at": "number",
+     "policy_accepted_at": "null",
+     "policy_version": "null",
+     "profile_json": "string",
+     "role": "string"
+    },
+    "actionLog": [
+     {
+      "action": "string",
+      "at": "number",
+      "entity": "string",
+      "entity_id": "string",
+      "id": "number",
+      "ip": "string",
+      "user_id": "number"
+     }
+    ],
+    "activityDays": [
+     {
+      "day": "string",
+      "user_id": "number"
+     }
+    ],
+    "adminRole": [],
+    "alertEvents": [],
+    "bookings": [],
+    "chatMessagesSent": [],
+    "chatReports": [],
+    "chats": [],
+    "chatsBlocked": [],
+    "contractEvents": [],
+    "contracts": [],
+    "cropChecks": [],
+    "demandResponses": [],
+    "demands": [],
+    "exportedAt": "string",
+    "feedback": [],
+    "fpoShares": [],
+    "fpoVerifications": [],
+    "grievanceEvents": [],
+    "grievances": [],
+    "lots": [
+     {
+      "accepted_at": "null",
+      "accepted_option": "null",
+      "asking_price": "null",
+      "created_at": "number",
+      "crop": "string",
+      "deleted_at": "null",
+      "grade": "string",
+      "harvest_date": "string",
+      "id": "string",
+      "location": "string",
+      "photo_file_id": "null",
+      "quantity": "number",
+      "status": "string",
+      "unit": "string",
+      "updated_at": "number",
+      "user_id": "number"
+     }
+    ],
+    "notifications": [],
+    "offers": [],
+    "orderEvents": [],
+    "orders": [],
+    "payments": [],
+    "poolContributions": [],
+    "priceAlerts": [],
+    "priceReports": [],
+    "pushSubscriptions": [],
+    "ratingsGiven": [],
+    "ratingsReceived": [],
+    "saleChoices": [],
+    "signIns": [
+     {
+      "created_at": "number",
+      "expires_at": "number",
+      "ip": "string",
+      "revoked": "number",
+      "user_agent": "string",
+      "user_id": "number"
+     }
+    ],
+    "storedFiles": [],
+    "suspensions": [],
+    "tripBookings": [],
+    "verification": [],
+    "verificationDocuments": []
    },
    "cacheControl": "no-store",
    "requestId": true,
@@ -5256,6 +5393,7 @@
      "onboarded": "boolean",
      "phone": "string",
      "phoneVerified": "boolean",
+     "policyVersion": "null",
      "role": "string"
     }
    },
@@ -5343,6 +5481,7 @@
      "onboarded": "boolean",
      "phone": "string",
      "phoneVerified": "boolean",
+     "policyVersion": "null",
      "role": "string"
     }
    },
@@ -5565,6 +5704,7 @@
      "onboarded": "boolean",
      "phone": "string",
      "phoneVerified": "boolean",
+     "policyVersion": "null",
      "role": "string"
     }
    },
@@ -5687,6 +5827,7 @@
      "onboarded": "boolean",
      "phone": "string",
      "phoneVerified": "boolean",
+     "policyVersion": "null",
      "role": "string"
     }
    },
@@ -5986,6 +6127,7 @@
      "onboarded": "boolean",
      "phone": "string",
      "phoneVerified": "boolean",
+     "policyVersion": "null",
      "role": "string",
      "weather": "number"
     }
@@ -6952,6 +7094,7 @@
      "onboarded": "boolean",
      "phone": "string",
      "phoneVerified": "boolean",
+     "policyVersion": "null",
      "role": "string"
     }
    },
@@ -7298,6 +7441,7 @@
      "onboarded": "boolean",
      "phone": "string",
      "phoneVerified": "boolean",
+     "policyVersion": "null",
      "role": "string"
     }
    },
@@ -7455,6 +7599,7 @@
      "onboarded": "boolean",
      "phone": "string",
      "phoneVerified": "boolean",
+     "policyVersion": "null",
      "role": "string"
     }
    },
@@ -7520,6 +7665,7 @@
      "onboarded": "boolean",
      "phone": "string",
      "phoneVerified": "boolean",
+     "policyVersion": "null",
      "role": "string"
     }
    },
@@ -9645,6 +9791,7 @@
      "onboarded": "boolean",
      "phone": "string",
      "phoneVerified": "boolean",
+     "policyVersion": "null",
      "role": "string"
     }
    },
@@ -9787,6 +9934,61 @@
    },
    "cacheControl": "no-store",
    "errorCode": "invalid_code",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
+ "POST /api/me/policy [access]": {
+  "allowed": [
+   "buyer",
+   "farmer",
+   "fpo_operator"
+  ],
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ]
+  }
+ },
+ "POST /api/me/policy [ok]": {
+  "request": {
+   "auth": "farmer",
+   "body": {
+    "version": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "ok": "boolean",
+    "policyVersion": "string"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/me/policy [old-version]": {
+  "request": {
+   "auth": "farmer",
+   "body": {
+    "version": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "policy_changed",
    "requestId": true,
    "retryAfter": false,
    "status": 400,

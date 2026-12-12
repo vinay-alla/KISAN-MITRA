@@ -22,7 +22,7 @@ python -m unittest discover -s server/tests -t .     # API tests
     in `km_session` (`HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS, path `/api`) and the page also gets `km_csrf`, which it must echo in the
     `X-CSRF-Token` header on every request that is not a `GET`. A cookie request is also refused (`403 csrf`) when its `Origin` or `Referer` is
     another site. A request with an `Authorization` header needs no CSRF token. Logout clears both cookies.
-- **Errors:** every non-2xx response is `{"error": {"code": "...", "message": "...", "details"?: {...}}}`.
+- **Errors:** every non-2xx response is `{"error": {"code": "...", "message": "...", "details"?: {...}}}`. Any route can answer `503` with `Retry-After` when a dependency is down or slow: `database_unavailable` (cannot reach PostgreSQL), `timeout` (no answer within `KM_REQUEST_TIMEOUT`), `busy` (deadlock or serialization failure; retry).
   `message` is safe to show to a user; branch on `code`.
 - **IDs:** clients may mint `LOT-1234`, `OFR-1234`, `ORD-1234`, `GR-ABC123` ids so an optimistic UI and the
   server agree; a clash returns `409 id_taken`. The server validates the shape.
@@ -50,7 +50,7 @@ python -m unittest discover -s server/tests -t .     # API tests
 ### Accounts
 | | | |
 |---|---|---|
-| POST | `/auth/register` | `{role, fullName, phone, password, location?, company?, fpo?, language?, weather?, proof?, session?}` → `201 {token?, user}`. With `KM_REQUIRE_OTP` on (the default with demo mode off) `proof` is required: `400 phone_not_verified` without a valid one, `503 otp_unavailable` if the server cannot send codes. A valid proof marks the number verified |
+| POST | `/auth/register` | `{role, fullName, phone, password, location?, company?, fpo?, language?, weather?, proof?, session?, acceptPolicy?}` → `201 {token?, user}`. `acceptPolicy` is the version from `GET /health` → `policy.version`; with `KM_REQUIRE_CONSENT` on, `400 policy_not_accepted` without it. With `KM_REQUIRE_OTP` on (the default with demo mode off) `proof` is required: `400 phone_not_verified` without a valid one, `503 otp_unavailable` if the server cannot send codes. A valid proof marks the number verified |
 | POST | `/auth/login` | `{phone, password, role?, session?}` → `{token?, user}`. `401 invalid_credentials` (identical for unknown number and wrong password), `403 role_mismatch` only after the password is correct |
 | POST | `/auth/otp/request` | `{phone, purpose: "signup" \| "login" \| "reset"}` → `{sent, expiresIn, resendIn}`. Sends a 6-digit code. For `login` and `reset` the answer is the same whether or not the number has an account (and nothing is sent if it has none); `signup` for a number with an account is `409 phone_taken`. `429 otp_wait` (one code per `KM_OTP_RESEND` seconds per number), `429 rate_limited` (`KM_OTP_PER_PHONE_HOUR` per number, `KM_OTP_PER_IP_HOUR` per address), `502 sms_failed`, `503 otp_unavailable` |
 | POST | `/auth/otp/verify` | `{phone, purpose, code, role?, session?}`. A code is valid for `KM_OTP_TTL` seconds (300), works once, and dies after 5 wrong guesses; every failure is the same `400 invalid_code`. `signup` / `reset` → `{proof, expiresIn: 600}` (a signed token that is good for that number and purpose only); `login` → a session, like `/auth/login` |
@@ -61,7 +61,9 @@ python -m unittest discover -s server/tests -t .     # API tests
 | POST | `/me/onboarding` | `{location, company (buyer, required), fpo (FPO operator, required), language?}`: the first-run screen. Saves them and sets `user.onboarded`. The shared demo accounts count as set up and cannot use it |
 | POST | `/me/phone/request`, `/me/phone/verify` | send a code to the number on this account, then `{code}`: marks it verified (`user.phoneVerified`). `409 already_verified` |
 | POST | `/me/password` | `{currentPassword, newPassword}`; revokes the other sessions |
-| DELETE | `/me` | `{password}` — deletes the account and everything it owns |
+| DELETE | `/me` | `{password}` — deletes what is only about the person and anonymises the account (name "Deleted user", number `deleted:<id>`, no password); orders, bids, contracts, ratings and payment records the other side relies on stay. `409 open_contracts` / `409 open_orders` while one is unfinished. What goes and what stays, with reasons: [PRIVACY.md](PRIVACY.md) |
+| GET | `/me/export` | everything the server holds about the person, as JSON (no password hash, session ids or picture bytes). At most `KM_EXPORT_PER_HOUR` (5) a hour → `429 rate_limited` |
+| POST | `/me/policy` | `{version}`: accepts the privacy notice and terms in force → `{ok, policyVersion}`; `400 policy_changed` for any other version. With `KM_REQUIRE_CONSENT` on, a person who has not accepted the current version can read but every other write is `403 policy_not_accepted`, except this call, sign-out, `DELETE /me` and `POST /stream/ticket` (demo accounts are never asked) |
 | GET | `/sync` | snapshot of everything the client mirrors for the signed-in user (lots, offers, orders, grievances, pool/trip totals, bookings, marketplace, `unreadNotifications`, `unreadChats`) |
 
 ### Marketplace (farmer ↔ buyer)
@@ -286,6 +288,15 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 | `KM_JOBS_INLINE` | `0` | run a queued job right where it was asked for, instead of waiting for a worker (tests, one-box setups) |
 | `KM_ROLE` | `server` | in the Docker image: `server`, `worker`, `scheduler` or `migrate` |
 | `KM_NOTIFICATION_KEEP_DAYS` | `90` | the daily cleanup deletes notifications older than this |
+| `KM_AUDIT_KEEP_DAYS` | `365` | the daily retention job deletes action-log lines older than this |
+| `KM_DELETED_CHAT_KEEP_DAYS` | `365` | chat text written by an account that was deleted this long ago is erased (unless an open report covers the chat) |
+| `KM_POLICY_VERSION` | `2026-12-draft` | the privacy notice and terms in force (the text is `js/pages/legal.js`); raise it when their meaning changes |
+| `KM_REQUIRE_CONSENT` | `0` | `1`: sign-up needs the box ticked and everyone must accept each new version (see `POST /me/policy`). **Switch it on before real users** (it is off so the existing tests and the Pages demo run unchanged) |
+| `KM_EXPORT_PER_HOUR` | `5` | downloads of a person's own data per person per hour |
+| `KM_REQUEST_TIMEOUT` | `30` | seconds before a request is answered `503 timeout` (`Retry-After: 5`); the assistant and crop-check routes get four times as long. The work already started may still finish |
+| `KM_LOG_FORMAT` | `text` | `json`: one JSON line per request and event on standard error ([RUNBOOK.md](RUNBOOK.md)) |
+| `KM_LOG_ERROR_DETAIL` | `0` | `1`: error log lines include the exception message (it may quote personal data; debugging only) |
+| `KM_METRICS_TOKEN` | unset | set it (long, random) to serve `GET /metrics` with `Authorization: Bearer <token>`; unset means the endpoint does not exist |
 | `KM_SECRET` | generated, stored in the DB | token-signing secret (made once, safely, even if several servers start together) |
 | `KM_TOKEN_TTL` | `604800` | session lifetime, seconds |
 | `KM_SMS_PROVIDER` | unset | how one-time codes are sent: `msg91`, or `memory` / `console` / `file` (development: the code is shown to the developer, so these are refused with demo mode off unless `KM_DEV_SMS=1`) |
@@ -335,7 +346,7 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
   verified against a dummy hash so timing doesn't reveal which numbers exist.
 - All SQL is parameterised. Only `index.html`, `manifest.json`, `sw.js`, `css/`, `js/`, `assets/`, `docs/` are
   web-visible — never `server/`, `data/`, tests or dotfiles (tested, including `..` and `%2e%2e`).
-- Responses carry `nosniff`, `X-Frame-Options: DENY` and a strict referrer policy; API responses are `no-store`.
+- Responses carry `nosniff`, `X-Frame-Options: DENY`, a strict referrer policy and a content-security policy (see [SECURITY.md](SECURITY.md)); API responses are `no-store`.
 - Admin routes are declared as such and checked centrally; the role cannot be granted over HTTP. There is no second factor for admins.
 - PAN, GSTIN and registration numbers are stored unencrypted and shown in full to admins and their owner only.
 - One-time codes: 6 digits, stored only as a keyed hash bound to the number and purpose, valid 5 minutes, usable once, 5 guesses, limited per number and
@@ -344,7 +355,7 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
   another origin (they are readable by that page's scripts, which is why the app on its own origin does not use them).
 - KYC documents are in PostgreSQL (JPEG, PNG or PDF by their first bytes, at most `KM_KYC_MAX_BYTES`, 6 per account), readable only by their owner and by admins, never listed to anyone else.
   With object storage on they are kept in the bucket instead (still only readable through those routes). They are not scanned for malware, and encryption at rest is whatever the bucket is set to do.
-- Not included (deliberately out of scope so far): TLS (put it behind a reverse proxy), a CSP (the app loads Tailwind from a CDN), a second factor for admins, and real payment rails.
+- Not included: TLS (put it behind a reverse proxy), a second factor for admins, real payment rails (Razorpay runs in test mode only). See [SECURITY.md](SECURITY.md) for what was scanned and what was not.
 
 ## Real-time, AI and operations (added)
 

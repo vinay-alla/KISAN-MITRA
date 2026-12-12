@@ -13,12 +13,11 @@ The route functions themselves (`fn(ctx)`) are unchanged: they validate their ow
 one the contract tests recorded.
 """
 import asyncio
+import hmac
 import json
 import mimetypes
 import secrets
-import sys
 import time
-import traceback
 import urllib.parse
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
@@ -29,6 +28,7 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
+from . import obs
 from .config import ROOT
 from .core import ROUTER, Ctx
 from .db import database_error
@@ -38,14 +38,32 @@ if TYPE_CHECKING:     # pragma: no cover
     from .app import App
 
 # Only these parts of the repository are web-visible; server code, the database and tests never are.
-STATIC_ROOTS = ('index.html', 'manifest.json', 'sw.js', 'css', 'js', 'assets', 'docs')
+STATIC_ROOTS = ('index.html', 'manifest.json', 'sw.js', 'css', 'js', 'assets')       # not docs/: it is for people reading the repository, not for the app
 SECURITY_HEADERS = {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'geolocation=(self), microphone=(self), camera=(self)',
+    'Permissions-Policy': 'geolocation=(self), microphone=(self), camera=(self), payment=(self "https://checkout.razorpay.com")',
+    'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',          # keeps other windows from reaching this one, while Razorpay's payment window may still open
 }
 JSON_TYPE = 'application/json; charset=utf-8'
+
+# What the page may load and talk to. No inline scripts and no eval; styles are built ahead of time (css/tailwind.css) but
+# the app writes `style="..."` attributes, hence 'unsafe-inline' for styles only. Each outside host is there for a reason:
+# fonts (Google Fonts), Razorpay Checkout (its script, its payment window and its calls), weather (Open-Meteo) and place names (OpenStreetMap).
+PAGE_CSP = '; '.join([
+    "default-src 'self'",
+    "script-src 'self' https://checkout.razorpay.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https://*.razorpay.com",
+    "connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org https://*.razorpay.com",
+    "frame-src https://api.razorpay.com https://checkout.razorpay.com",
+    "worker-src 'self'", "manifest-src 'self'", "media-src 'self' blob:",
+    "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+])
+API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+HSTS = 'max-age=31536000; includeSubDomains'
 
 
 # ------------------------------------------------------------------ helpers
@@ -69,13 +87,12 @@ def result_response(status, result) -> Response:
     return Response(json_bytes(result), status_code=status, media_type=JSON_TYPE)
 
 
-def internal_error(e: Exception, quiet: bool) -> ApiError:
+def internal_error(e: Exception, cfg) -> ApiError:
     """What a caller is told when something other than an ApiError escaped a route (never the details)."""
     known = database_error(e)
     if known:          # the database refused a value or a duplicate: the caller's problem, not a server fault
         return known
-    if not quiet:
-        traceback.print_exception(e)
+    obs.error(cfg, e)
     return ApiError(500, 'internal_error', 'Something went wrong on the server.')
 
 
@@ -128,6 +145,9 @@ class Edge:
         if scope['type'] != 'http':
             return await self.asgi(scope, receive, send)
         rid, started, method = secrets.token_hex(6), time.time(), scope['method']
+        obs.REQUEST_ID.set(rid)
+        holder = {}
+        scope = {**scope, 'km_holder': holder}          # the route's name is written here once routing has found it (raw_context)
         raw_path = (scope.get('raw_path') or scope['path'].encode()).decode('latin-1').split('?')[0]
         is_api = raw_path.startswith('/api/')
         headers = [(k.decode('latin-1').lower(), v.decode('latin-1')) for k, v in scope['headers']]
@@ -141,6 +161,10 @@ class Edge:
                 if b'cache-control' not in have:
                     extra.append((b'cache-control', b'no-store'))
                 extra += [(k.lower().encode(), v.encode()) for k, v in SECURITY_HEADERS.items() if k.lower().encode() not in have]
+                if b'content-security-policy' not in have:
+                    extra.append((b'content-security-policy', (API_CSP if is_api else PAGE_CSP).encode()))
+                if scope.get('scheme') == 'https' or (self.cfg.trust_proxy and dict(headers).get('x-forwarded-proto', '').lower() == 'https'):
+                    extra.append((b'strict-transport-security', HSTS.encode()))          # only over HTTPS: on plain HTTP it would be ignored, and a mistake could lock a test host out
                 extra += [(b'x-request-id', rid.encode()), (b'server', b'KisanMitra/2.0')] + self._cors()
                 if state['close'] and b'connection' not in have:
                     extra.append((b'connection', b'close'))
@@ -150,9 +174,11 @@ class Edge:
         try:
             await self._dispatch(scope, receive, wrapped, method, raw_path, is_api, headers, state)
         finally:
-            if not self.cfg.quiet:
-                peer = (scope.get('client') or ('-', 0))[0]
-                sys.stderr.write(f'{rid} {client_ip(self.cfg, headers, peer)} {method} {raw_path} -> {state["status"]} {(time.time() - started) * 1000:.0f}ms\n')
+            seconds = time.time() - started
+            route = holder.get('route') or (raw_path.strip('/') if raw_path in ('/healthz', '/readyz', '/metrics') else 'unmatched' if is_api else 'static')
+            obs.METRICS.request(method, route, state['status'], seconds)
+            peer = (scope.get('client') or ('-', 0))[0]
+            obs.access(self.cfg, rid, method, route, state['status'], seconds, raw_path, client_ip(self.cfg, headers, peer))
 
     async def _dispatch(self, scope, receive, send, method, raw_path, is_api, headers, state):
         def one(name):
@@ -188,7 +214,7 @@ class Edge:
         except ApiError as e:
             await refuse(e)
         except Exception as e:             # never leak internals to the client
-            await refuse(internal_error(e, self.cfg.quiet))
+            await refuse(internal_error(e, self.cfg))
 
 
 # ------------------------------------------------------------------ dependencies
@@ -197,6 +223,8 @@ async def raw_context(request: Request) -> Ctx:
     """The request as the route functions know it. Cheap, so it runs on the event loop."""
     km = request.app.state.km
     scope = request.scope
+    if 'km_holder' in scope:
+        scope['km_holder']['route'] = getattr(scope.get('endpoint'), '__name__', 'unknown')
     headers = [(k.decode('latin-1').lower(), v.decode('latin-1')) for k, v in scope['headers']]
     return Ctx(app=km, method=request.method, path=scope['path'],
                query=urllib.parse.parse_qs(scope['query_string'].decode('latin-1')),
@@ -212,9 +240,13 @@ def _guarded(km, work):
     except ApiError:
         raise
     except Exception as e:
-        raise internal_error(e, km.cfg.quiet)
+        raise internal_error(e, km.cfg)
     finally:
         km.db.release()
+
+
+# What a signed-in person who has not accepted the current privacy notice may still do: accept it, leave, delete the account.
+CONSENT_NOT_NEEDED = {('POST', '/api/me/policy'), ('POST', '/api/auth/logout'), ('DELETE', '/api/me'), ('POST', '/api/stream/ticket')}
 
 
 def check_access(ctx: Ctx, auth, roles):
@@ -225,16 +257,32 @@ def check_access(ctx: Ctx, auth, roles):
         km.authenticate(ctx)
         if roles and ctx.user['role'] not in roles:
             raise ApiError(403, 'forbidden', f"This action is only available to: {', '.join(roles)}.")
+        if km.cfg.require_consent and ctx.method != 'GET' and ctx.user['policy_version'] != km.cfg.policy_version \
+                and (ctx.method, ctx.path) not in CONSENT_NOT_NEEDED and not ctx.user['is_demo']:
+            raise ApiError(403, 'policy_not_accepted', 'Please read and accept the updated privacy notice and terms first.')
+
+
+SLOW_MODULES = {'routes_ai', 'routes_crop'}          # these call an outside AI service for up to a minute, so they get a longer deadline
 
 
 def make_endpoint(fn, auth, roles):
-    def endpoint(ctx: Ctx = Depends(raw_context)) -> Response:
+    slow = fn.__module__.rsplit('.', 1)[-1] in SLOW_MODULES
+
+    async def endpoint(ctx: Ctx = Depends(raw_context)) -> Response:
         km = ctx.app
 
         def work():
             check_access(ctx, auth, roles)       # the guard and the route share one worker thread and one connection
             return km.invoke(fn, ctx, auth)
-        status, result = _guarded(km, work)
+        # A deadline for the whole request. A database that stops answering without closing the connection (a network cut, a failover) would
+        # otherwise hold the caller for ever. The worker thread is left to finish by itself; the caller gets a 503 now.
+        # (A write that was already on its way may still happen: the app's writes carry ids a retry can reuse.)
+        try:
+            with anyio.fail_after(km.cfg.request_timeout_s * (4 if slow else 1)):
+                status, result = await anyio.to_thread.run_sync(_guarded, km, work, abandon_on_cancel=True)
+        except TimeoutError:
+            obs.event(km.cfg, 'error', 'request_timeout', route=fn.__name__, request_id=obs.REQUEST_ID.get())
+            raise ApiError(503, 'timeout', 'The server took too long to answer. Try again in a moment.', headers={'Retry-After': '5'})
         response = result_response(status, result)
         for line in ctx.cookies:
             response.headers.append('set-cookie', line)
@@ -272,20 +320,49 @@ def build_asgi(km: 'App') -> FastAPI:
 
     # --- health: /api/health is the public status (routes_auth); these two are for orchestrators
     @api.get('/healthz')
-    def healthz():
+    async def healthz():          # no thread, no I/O: it answers even when every worker thread is stuck
         return Response(json_bytes({'status': 'ok'}), media_type=JSON_TYPE)
 
-    @api.get('/readyz')
-    def readyz():
+    def _ready():
         try:
             km.db.check_ready()
             km.hub.ping()
-            ok, body = True, {'status': 'ready'}
+            return True, {'status': 'ready'}
         except BaseException as e:
-            ok, body = False, {'status': 'not_ready', 'reason': str(e).splitlines()[0][:200] if str(e) else type(e).__name__}
+            return False, {'status': 'not_ready', 'reason': str(e).splitlines()[0][:200] if str(e) else type(e).__name__}
         finally:
             km.db.release()
+
+    @api.get('/readyz')
+    async def readyz():
+        try:
+            with anyio.fail_after(5):          # a probe is answered within seconds even if the database never answers
+                ok, body = await anyio.to_thread.run_sync(_ready, abandon_on_cancel=True)
+        except TimeoutError:
+            ok, body = False, {'status': 'not_ready', 'reason': 'timeout'}
         return Response(json_bytes(body), status_code=200 if ok else 503, media_type=JSON_TYPE)
+
+    # --- metrics: off unless KM_METRICS_TOKEN is set, then Bearer-protected
+    @api.get('/metrics')
+    def metrics(request: Request):
+        token = km.cfg.metrics_token
+        given = request.headers.get('authorization', '')
+        if not token:
+            return error_response(ApiError(404, 'not_found', 'Not found.'))
+        if not given.startswith('Bearer ') or not hmac.compare_digest(given[7:].encode(), token.encode()):
+            return error_response(ApiError(401, 'unauthorized', 'A metrics token is required.'))
+        try:
+            gauges = {
+                'km_outbox_pending': km.db.one("SELECT count(*) AS n FROM outbox WHERE status = 'pending'")['n'],
+                'km_outbox_dead': km.db.one("SELECT count(*) AS n FROM outbox WHERE status = 'dead'")['n'],
+                'km_payments_unpaid_advances': km.db.one('SELECT count(*) AS n FROM orders WHERE advance_paise > 0 AND advance_paid_at IS NULL AND deleted_at IS NULL')['n'],
+                'km_users': km.db.one('SELECT count(*) AS n FROM users WHERE deleted_at IS NULL')['n'],
+            }
+        except Exception:                      # the numbers about the database are missing, the process's own numbers are not
+            gauges = {}
+        finally:
+            km.db.release()
+        return Response(obs.METRICS.render(gauges), media_type='text/plain; version=0.0.4; charset=utf-8')
 
     # --- live events
     @api.get('/api/stream')

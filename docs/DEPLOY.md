@@ -68,6 +68,14 @@ See the table in [API.md](API.md#configuration). The ones that matter for a publ
 | `KM_ADMIN_KEY` | long random value, or unset | lets scripts call `/api/admin/*`; leave unset if only people use the admin panel |
 | `ANTHROPIC_API_KEY`, `KM_AI_PER_HOUR` | your key, `30` | the AI costs money per request; the quota is per user, so watch your usage |
 
+## Start-up settings check
+
+With demo mode off the server, worker and scheduler look over their settings before they start and refuse unsafe ones, listing every error (a `*` CORS origin, an admin key under 24 characters, a secret under 32, a half-set-up S3, Razorpay, push or SMS, live payments without a webhook secret, a service address that is not http or https).
+Softer problems (proxy settings, a missing data.gov.in key, plain-http service addresses) are printed as warnings. Run `python -m server.settings_check` with your environment loaded to see the same list without starting anything. Details in [SECURITY.md](SECURITY.md).
+
+The page is served under a strict content-security policy: scripts only from the app itself and `checkout.razorpay.com`. If you add a new outside service the browser must reach (analytics, maps), add its address to `PAGE_CSP` in `server/web.py`, or the browser will block it.
+Styles are built ahead of time: after adding or changing Tailwind classes run `npm run build:css` and commit `css/tailwind.css` (a test fails if it is out of date).
+
 ## Making someone an admin
 
 Have them register in the app, then run this where the database is (a shell on the server):
@@ -147,5 +155,6 @@ workflow. Pages has no backend, so the app runs in its browser-only mode.
 ## After deploying
 
 - Put the live URL at the top of the README (`<!-- TODO(owner): live link -->`).
-- Back up the database: `python scripts/backup.py --out /backups` (needs `pg_dump` / `pg_restore`, or `--container <db container>`). A restore that has been tried end to end is step P9.
+- Back up the database: `python scripts/backup.py --out /backups` (needs `pg_dump` / `pg_restore`, or `--container <db container>`), at least daily. Prove a backup restores: `python scripts/restore_check.py /backups/<file>.dump` (loads it into a scratch database, compares it with the live one, removes the scratch copy). Backups hold everyone's data: keep them encrypted and delete old ones. The full procedure, with what to watch and what to do when it breaks, is in [RUNBOOK.md](RUNBOOK.md).
+- Privacy: the image starts with `KM_REQUIRE_CONSENT=1` and `KM_LOG_FORMAT=json`. The privacy notice and terms (`js/pages/legal.js`) are **drafts that no lawyer has read**: have them reviewed, then raise `KM_POLICY_VERSION` so that everybody is asked to accept them. What the server keeps, exports and erases is in [PRIVACY.md](PRIVACY.md).
 - Read pilot feedback: `curl -H "X-Admin-Key: $KM_ADMIN_KEY" https://<host>/api/admin/feedback`.

@@ -31,6 +31,18 @@ class Config:
         self.redis_prefix = overrides.get('redis_prefix') or env('KM_REDIS_PREFIX') or 'km:'    # tests give each class its own
         self.jobs_inline = overrides.get('jobs_inline', _flag('KM_JOBS_INLINE', False))         # run queued jobs at once (tests, one-box setups)
         self.notification_keep_days = int(overrides.get('notification_keep_days') or env('KM_NOTIFICATION_KEEP_DAYS') or 90)
+        self.audit_keep_days = int(overrides.get('audit_keep_days') or env('KM_AUDIT_KEEP_DAYS') or 365)                  # the action log
+        self.deleted_chat_keep_days = int(overrides.get('deleted_chat_keep_days') or env('KM_DELETED_CHAT_KEEP_DAYS') or 365)      # chat text of an account that was deleted
+        # The privacy notice and terms in force (js/pages/legal.js). Raise it when their meaning changes: everybody is asked again.
+        # With KM_REQUIRE_CONSENT=1 sign-up needs the box ticked and a signed-in person who has not accepted this version can only read, accept, sign out or delete the account.
+        self.policy_version = overrides.get('policy_version') or env('KM_POLICY_VERSION') or '2026-12-draft'
+        self.require_consent = overrides.get('require_consent', _flag('KM_REQUIRE_CONSENT', False))
+        # 'json': one JSON object per line on standard error (see server/obs.py). /metrics needs this token; without one it does not exist.
+        self.export_per_hour = int(overrides.get('export_per_hour') or env('KM_EXPORT_PER_HOUR') or 5)
+        self.request_timeout_s = int(overrides.get('request_timeout_s') or env('KM_REQUEST_TIMEOUT') or 30)       # seconds before a request is answered with 503 (the AI routes get four times as long)
+        self.log_error_detail = overrides.get('log_error_detail', _flag('KM_LOG_ERROR_DETAIL', False))
+        self.log_format = (overrides.get('log_format') or env('KM_LOG_FORMAT') or 'text').strip().lower()
+        self.metrics_token = (overrides.get('metrics_token', env('KM_METRICS_TOKEN', '')) or '').strip()
         self.secret = overrides.get('secret') or env('KM_SECRET') or None   # else generated + persisted
         self.token_ttl_s = int(overrides.get('token_ttl_s') or env('KM_TOKEN_TTL') or 7 * 24 * 3600)
         self.cors_origin = overrides.get('cors_origin', env('KM_CORS_ORIGIN', '')) or ''

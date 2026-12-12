@@ -60,7 +60,7 @@ def _get(url, timeout, counters):
         counters.requests += 1
         try:
             request = urllib.request.Request(url, headers={'User-Agent': 'kisan-mitra-ingest/1.0'})
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
                 return json.loads(response.read())
         except Exception as e:                 # network error, bad key, rate limit, malformed JSON
             counters.failed += 1

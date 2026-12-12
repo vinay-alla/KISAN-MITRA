@@ -395,7 +395,7 @@ def mandi_proxy(ctx):
         params['filters[state]'] = state
     url = f'{ctx.cfg.mandi_base_url}/resource/{MANDI_RESOURCE}?' + urllib.parse.urlencode(params)
     try:
-        with urllib.request.urlopen(url, timeout=5) as resp:
+        with urllib.request.urlopen(url, timeout=5) as resp:  # nosec B310
             body = resp.read()
     except Exception as e:   # network error, bad key, rate limit: the UI falls back to sample data
         raise ApiError(502, 'upstream_error', f'Mandi feed unavailable: {e}')

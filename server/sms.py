@@ -54,7 +54,7 @@ def _msg91(cfg, phone, code):
     req = urllib.request.Request(f'{cfg.sms_base_url}/api/v5/otp?{query}', data=b'{}', method='POST',
                                  headers={'authkey': cfg.msg91_auth_key, 'Content-Type': 'application/json', 'Accept': 'application/json'})
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310
             body = json.loads(resp.read() or b'{}')
     except urllib.error.HTTPError as e:
         raise SmsError(f'the SMS service answered {e.code}') from None

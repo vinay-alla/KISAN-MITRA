@@ -699,6 +699,7 @@ export function renderFpoOperatorProfile() {
     <div class="px-4 md:px-6 mt-6">
       <button id="logout-btn" class="w-full inline-flex items-center justify-center gap-2 border border-destructive/40 text-destructive font-bold py-3 rounded-xl hover:bg-destructive/10 transition">${icon('logout', 'w-4 h-4')}${t('Log Out')}</button>
     </div>
+    <div class="px-4 md:px-6 mt-5" id="privacy-slot"></div>
     ${prototypeDisclaimerHtml()}
   `);
 
@@ -814,6 +815,7 @@ export function renderBuyerProfile() {
     <div class="px-4 md:px-6 mt-6">
       <button id="logout-btn" class="w-full inline-flex items-center justify-center gap-2 border border-destructive/40 text-destructive font-bold py-3 rounded-xl hover:bg-destructive/10 transition">${icon('logout', 'w-4 h-4')}${t('Log Out')}</button>
     </div>
+    <div class="px-4 md:px-6 mt-5" id="privacy-slot"></div>
     ${prototypeDisclaimerHtml()}
   `);
 

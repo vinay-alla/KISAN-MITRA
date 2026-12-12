@@ -3,12 +3,13 @@ import json
 import secrets
 from datetime import date
 
-from . import forecasts, messages, otp, sessions
+from . import forecasts, messages, otp, privacy, sessions
 from .admin import suspended_error
 from .core import (NOT_SUSPENDED, account, audit, grievance_dict, lot_dict, offer_dict, order_dict, refuse_for_demo, reputations, require_role,
                    route, suspension, user_public)
 from .db import loads
 from .routes_chat import unread_total
+from .schema import LAST_ORDER_STAGE
 from .security import hash_password, verify_password
 from .seed import catalogue_for
 from .util import ApiError, bad, conflict, iso, now_ms, phone_key, text, valid_mobile
@@ -30,7 +31,7 @@ def _issue_token(ctx, user_id):
 
 def session_payload(ctx, user, token, exp, b, *, own=True):
     """The answer to a sign-in. A browser that asks for `session: "cookie"` is not given the token at all: it stays out of the page's reach."""
-    out = {'expiresAt': iso(exp), 'user': account(ctx.db, user) if own else user_public(user)}
+    out = {'expiresAt': iso(exp), 'user': account(ctx.db, user) if own else {**user_public(user), 'policyVersion': user['policy_version']}}
     return out if b.get('session') == 'cookie' else {'token': token, **out}
 
 
@@ -45,7 +46,8 @@ def health(ctx):
                 'cookieSessions': True}
     return {'status': 'ok', 'time': iso(now_ms()), 'demoMode': ctx.cfg.demo_mode, 'liveMandi': features['livePrices'],
             'ai': features['ai'], 'forecast': features['forecast'], 'realtime': True, 'online': sum(ctx.app.hub.online().values()),
-            'features': features, 'forecastDataThrough': forecasts.data_through(ctx.db.conn())}
+            'features': features, 'forecastDataThrough': forecasts.data_through(ctx.db.conn()),
+            'policy': {'version': ctx.cfg.policy_version, 'required': bool(ctx.cfg.require_consent)}}
 
 
 @route('POST', '/api/stream/ticket')
@@ -78,6 +80,9 @@ def register(ctx):
     if not isinstance(password, str) or not 6 <= len(password) <= 128:
         raise bad('Password must be 6-128 characters.', 'invalid_password')
     language = b.get('language') if b.get('language') in LANGUAGES else 'English'
+    accepted = b.get('acceptPolicy') == ctx.cfg.policy_version
+    if ctx.cfg.require_consent and not accepted:
+        raise bad('Accept the privacy notice and terms to create an account.', 'policy_not_accepted')
     verified = False
     if ctx.cfg.require_otp or b.get('proof'):
         if ctx.cfg.require_otp:
@@ -98,10 +103,11 @@ def register(ctx):
         if c.execute('SELECT 1 FROM users WHERE phone = ?', (key,)).fetchone():
             raise conflict('An account with this phone number already exists.', 'phone_taken')
         cur = c.execute(
-            'INSERT INTO users(phone, phone_display, role, full_name, name, password_hash, location, company, fpo, language, profile_json, created_at, last_login_at, phone_verified_at)'
-            ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
+            'INSERT INTO users(phone, phone_display, role, full_name, name, password_hash, location, company, fpo, language, profile_json, created_at, last_login_at, phone_verified_at, policy_version, policy_accepted_at)'
+            ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
             (key, str(b['phone']).strip()[:20], role, full_name, full_name.split(' ')[0], pw_hash, location, company, fpo, language,
-             json.dumps({**profile, 'memberSince': date.today().strftime('%b %Y')}), now, now, now if verified else None))
+             json.dumps({**profile, 'memberSince': date.today().strftime('%b %Y')}), now, now, now if verified else None,
+             ctx.cfg.policy_version if accepted else None, now if accepted else None))
         uid = cur.fetchone()['id']
     ctx.user = _user_by_id(ctx, uid)
     audit(ctx, 'register', 'user', str(uid), uid)
@@ -258,39 +264,33 @@ def delete_account(ctx):
         raise ApiError(403, 'invalid_credentials', 'Password is incorrect.')
     if ctx.db.one("SELECT 1 FROM contracts WHERE (farmer_id = ? OR buyer_id = ?) AND status IN ('accepted','active')", (ctx.user['id'], ctx.user['id'])):
         raise conflict('Finish or cancel your forward contracts before deleting your account.', 'open_contracts')
+    if ctx.db.one('SELECT 1 FROM orders WHERE (farmer_id = ? OR buyer_id = ?) AND deleted_at IS NULL AND stage < ?', (ctx.user['id'], ctx.user['id'], LAST_ORDER_STAGE)):
+        raise conflict('Finish your open orders before deleting your account: the other side is waiting on them.', 'open_orders')
     audit(ctx, 'account_delete', 'user', str(ctx.user['id']))
-    documents = [r['storage_key'] for r in ctx.db.all("SELECT storage_key FROM files WHERE owner_id = ? AND kind = 'kyc_document'", (ctx.user['id'],))]
     with ctx.db.transaction() as c:
-        remove_account(c, ctx.user['id'], now_ms())
-    if documents and ctx.app.files:          # the identity documents leave the bucket now, not at the next cleanup
-        ctx.app.files.remove_objects(documents)
+        keys = remove_account(c, ctx.user['id'], now_ms())
+    if keys and ctx.app.files:          # pictures and identity documents leave the bucket now, not at the next cleanup
+        ctx.app.files.remove_objects(keys)
     return {'ok': True}
 
 
-# What goes when an account is deleted: everything that is only about the person (sign-ins, alerts, bookings, notices,
-# demands, KYC, who they have blocked). What stays: the records the other party also owns (orders, bids, contracts,
-# ratings, chats, grievances, lots those orders came from); the account row stays too, with no name, number or
-# password left, so that they still point at someone.
-_PERSONAL = (('sessions', 'user_id'), ('push_subscriptions', 'user_id'), ('notifications', 'user_id'), ('price_alerts', 'user_id'),
-             ('alert_events', 'user_id'), ('bookings', 'user_id'), ('pool_contributions', 'user_id'), ('trip_bookings', 'user_id'),
-             ('crop_checks', 'user_id'), ('price_reports', 'user_id'), ('kyc_applications', 'user_id'), ('kyc_documents', 'user_id'), ('fpo_shares', 'farmer_id'),
-             ('fpo_verifications', 'user_id'), ('admins', 'user_id'), ('user_activity', 'user_id'), ('demands', 'buyer_id'),
-             ('demand_responses', 'farmer_id'), ('chat_blocks', 'blocker_id'), ('chat_blocks', 'blocked_id'))
-
-
-def remove_account(conn, uid, now):
+def remove_account(conn, uid, now) -> list:
+    """Deletes what is only about the person and anonymises the account row; what the other party also owns stays (the lists are in
+    server/privacy.py, which a test checks against the schema). Returns the storage keys of files to delete from the bucket after the commit."""
     conn.execute('SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE', (uid,))
     conn.execute("UPDATE offers SET status = 'Withdrawn', updated_at = ? WHERE buyer_id = ? AND status = 'Pending'", (now, uid))
     conn.execute("UPDATE offers SET status = 'Declined', updated_at = ? WHERE status = 'Pending'"
                  ' AND lot_id IN (SELECT id FROM lots WHERE user_id = ?)', (now, uid))
     conn.execute('UPDATE lots SET deleted_at = ?, updated_at = ? WHERE user_id = ? AND deleted_at IS NULL', (now, now, uid))
-    for table, column in _PERSONAL:
-        conn.execute(f'DELETE FROM {table} WHERE {column} = ?', (uid,))
-    conn.execute("DELETE FROM files WHERE owner_id = ? AND kind = 'kyc_document'", (uid,))        # (an object left behind is removed by files.clean)
+    keys = privacy.erase_media(conn, uid)                      # lot and chat pictures first: they point at files that are about to go
+    for table, column in privacy.ERASED:
+        conn.execute(f'DELETE FROM {table} WHERE {column} = ?', (uid,))      # names from the constant list, never a request
     conn.execute('DELETE FROM otp_codes WHERE phone = (SELECT phone FROM users WHERE id = ?)', (uid,))      # codes are kept by number
+    conn.execute('UPDATE audit_log SET ip = NULL WHERE user_id = ?', (uid,))
     conn.execute("UPDATE users SET deleted_at = ?, phone = ?, phone_display = '', full_name = 'Deleted user', name = 'Deleted user',"
-                 " password_hash = '', location = '', company = NULL, fpo = NULL, profile_json = '{}' WHERE id = ?",
+                 " password_hash = '', location = '', company = NULL, fpo = NULL, profile_json = '{}', policy_version = NULL, policy_accepted_at = NULL WHERE id = ?",
                  (now, f'deleted:{uid}', uid))
+    return keys
 
 
 def _marketplace_rows(ctx):

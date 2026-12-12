@@ -170,7 +170,7 @@ def run_separate(schema, args):
     with socket.socket() as probe:
         probe.bind(('127.0.0.1', 0))
         port = probe.getsockname()[1]
-    env = {**os.environ, **schema.env(), 'KM_DEMO_MODE': '0', 'KM_REGISTER_LIMIT': '10000',
+    env = {**os.environ, **schema.env(), 'KM_DEMO_MODE': '0', 'KM_REQUIRE_OTP': '0', 'KM_REGISTER_LIMIT': '10000',
            'KM_PRICE_CHECK_MINUTES': '0', 'KM_CONTRACT_SWEEP_MINUTES': '0', 'PYTHONIOENCODING': 'utf-8'}
     root = Path(__file__).resolve().parent.parent
     server = subprocess.Popen([sys.executable, str(root / 'devserver.py'), str(port)], cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

@@ -32,7 +32,7 @@ def request_claude(cfg, body: dict, timeout=None) -> dict:
     req = urllib.request.Request(f'{cfg.ai_base_url}/v1/messages', data=data, method='POST', headers={
         'content-type': 'application/json', 'x-api-key': cfg.ai_key, 'anthropic-version': ANTHROPIC_VERSION})
     try:
-        with urllib.request.urlopen(req, timeout=timeout or cfg.ai_timeout_s) as resp:
+        with urllib.request.urlopen(req, timeout=timeout or cfg.ai_timeout_s) as resp:  # nosec B310
             out = json.loads(resp.read())
     except urllib.error.HTTPError as e:
         # Never echo upstream bodies: they can contain request details.

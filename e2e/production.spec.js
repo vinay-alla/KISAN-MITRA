@@ -30,6 +30,14 @@ async function codeFor(number) {
   throw new Error(`no new code was sent to ${number}`);
 }
 
+// Forgets everything the browser holds for the app. The page is let to finish its own follow-up requests first: it saves what they bring
+// back, which would otherwise put the session back after it was cleared.
+async function signedOut(page) {
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => { localStorage.clear(); });
+  await page.context().clearCookies();
+}
+
 // Fills the sign-up form and answers the code screen. Stops at the first-run screen; `finish` fills that too.
 async function startSignUp(page, role, number = phone(ROLES[role].first)) {
   const spec = ROLES[role];
@@ -182,8 +190,7 @@ test('until the first-run screen is done no other page opens; after it the accou
 
 test('logging in with a code, and a forgotten password reset with a code', async ({ page }) => {
   const number = await signUp(page, 'farmer');
-  await page.evaluate(() => { localStorage.clear(); });
-  await page.context().clearCookies();
+  await signedOut(page);
   await page.goto('about:blank');                                      // a fresh load: nothing of the old session stays in memory
   await page.goto(`${APP}#/login`);
   await page.locator('[data-role="farmer"]').click();
@@ -195,8 +202,7 @@ test('logging in with a code, and a forgotten password reset with a code', async
   await page.locator('#login-submit').click();
   await expect(page.locator('h1').first()).toContainText('Pia');
 
-  await page.evaluate(() => { localStorage.clear(); });
-  await page.context().clearCookies();
+  await signedOut(page);
   await page.goto('about:blank');                                      // a fresh load: nothing of the old session stays in memory
   await page.goto(`${APP}#/login`);
   await page.locator('[data-mode="login"]').click();

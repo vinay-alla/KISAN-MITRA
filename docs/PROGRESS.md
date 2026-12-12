@@ -12,7 +12,89 @@ The steps are described in [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md), section 8. 
 | P5 Real data only | **Done on this machine** (commit "Real data only: price ingestion, forecasts in the database, no sample data in production (P5)"). Ingestion **not run against the live data.gov.in API** (no key) |
 | P6 Phone codes, cookie sessions, KYC documents | **Done on this machine** (commit "Phone codes, cookie sessions, first-run screen, KYC documents (P6)"). **MSG91 never called for real**, see below |
 | P7 Object storage, delivery queue, advance payments | **Done on this machine** (commit "Object storage, delivery queue, Razorpay test-mode advance (P7)"). **Razorpay never called for real; S3 only against a local stand-in** |
-| P8 to P10 | Not started |
+| P8 Security hardening | **Done on this machine** (commit "Security, privacy, operations and launch readiness (P8 to P10)", one commit for the three). No outside review, CI not run |
+| P9 Privacy, logs, metrics, backups, runbook | **Done on this machine** (commit "Security, privacy, operations and launch readiness (P8 to P10)", one commit for the three). Notice and terms **not reviewed by a lawyer** |
+| P10 Whole-life test, load, chaos, launch checklist | **Done on this machine** (commit "Security, privacy, operations and launch readiness (P8 to P10)", one commit for the three). Nothing measured on a real host; see [LAUNCH.md](LAUNCH.md) |
+
+## P10: whole-life test, load, chaos, launch checklist (12 December 2026)
+
+### What was done
+
+- **Whole life of a sale as one test** (`server/tests/test_lifecycle.py`): sign-up refused without consent, two accounts, lot, bid, accepted bid asking an advance, pickup refused until the advance is paid (against the Razorpay stand-in), delivery, chat, ratings, a grievance, deletion refused while the order is open, the data download, the farmer's deletion (no phone or name left in any text column; the buyer keeps the finished order), the buyer's deletion, the number reused by someone new.
+- **Chaos check** (`scripts/chaos_check.py`, results in [CHAOS.md](CHAOS.md)): disposable PostgreSQL and Redis containers and a server process; Redis stopped, PostgreSQL stopped, the server killed, PostgreSQL frozen (`docker pause`). The first run **found three real problems**, now fixed:
+  1. With PostgreSQL down, the API answered `500`. It now answers `503 database_unavailable` with `Retry-After` (`server/db.py`, `database_error`).
+  2. With PostgreSQL frozen (connection open, nothing answering) a request waited for ever (the check gave up at 90 s). Requests now have a deadline, `KM_REQUEST_TIMEOUT` (30 s; four times that for the AI routes), and answer `503 timeout`; database connections use a 10 s connect timeout and TCP keepalives. The worker thread may still finish the work after the answer is sent (writes carry client ids a retry can reuse).
+  3. `/readyz` could hang with the database frozen; it now answers within 5 s. `/healthz` no longer uses a worker thread.
+  (The two other failures in the first run were wrong expectations in the script, which counted lots wrongly.)
+- **Load test** run again (`python -m server.loadtest`); it had been broken since P6 (sign-up now needs a phone code), fixed by switching codes off for that run only. [PERFORMANCE.md](PERFORMANCE.md) is regenerated.
+- **Launch checklist** [LAUNCH.md](LAUNCH.md): what only a person can do (operator, legal review, payment position, keys and accounts, host), the settings, operations, and the checks to run on the final commit.
+- A browser test raced the page's own follow-up requests (it cleared the session while the page was still saving it back); it now waits for the page to settle (`signedOut` in `e2e/production.spec.js`). This was a test problem, not an app problem.
+
+### Verified, and how (this machine)
+
+| Check | Result |
+|---|---|
+| Server (`unittest`, full) | 631 tests OK in 855 s |
+| Chaos (`scripts/chaos_check.py`) | all expectations met, see CHAOS.md (numbers there) |
+| Load (`server.loadtest`) | 300 of 300 bids and notifications, 0 server errors, 0 broken invariants; **263 requests/s, bid p50 185 ms, p95 224 ms**; on 9 December it was 308 requests/s, p50 165 ms, p95 194 ms. **It is about 15 % slower**; not investigated (the changes since are phone-code sessions, the consent gate, request logging and metrics, the request deadline). |
+| Consistency (`server.simulate --farmers 100 --buyers 80`) | PASS: 7,159 requests, 0 server errors apart from the assistant's expected `503` (no AI key), 0 invariant violations |
+
+### Not verified
+
+- All of it ran on one development machine against one server process. Nothing was measured on the hosting that will be used, or with several processes, a real proxy, or real traffic. The load numbers are not a capacity estimate.
+- Outages longer than a minute, full disks, and slow networks were not tried. The restore is tested separately (P9).
+- The clean-copy check for P7 to P10 and CI: see "Clean copy" below.
+
+### Next
+
+[LAUNCH.md](LAUNCH.md): the items that need a person.
+
+## P9: privacy, logs, metrics, backups, runbook (12 December 2026)
+
+### What was done
+
+- **Consent and policy version**: `users.policy_version` and `policy_accepted_at` (migration `0005`); `KM_POLICY_VERSION`; `POST /api/me/policy`; with `KM_REQUIRE_CONSENT=1` sign-up needs `acceptPolicy` equal to the current version and everyone who has not accepted it gets `403 policy_not_accepted` on writes until they do (the page shows a gate). Off by default in code, **on in the Docker image**.
+- **Data download** `GET /api/me/export` (rate-limited, audited); **account deletion** rewritten around one list (`server/privacy.py`: what is exported, what is erased, what is kept and why) with tests that fail if a new column is added without being listed; deletion refused with `409 open_orders` while an order is unfinished; pictures and documents removed from the bucket too.
+- **Retention job** (`apply_retention`, daily): audit log older than `KM_AUDIT_KEEP_DAYS` (365), chat of deleted accounts after `KM_DELETED_CHAT_KEEP_DAYS` (365, except chats with an open report).
+- **Logs and metrics** (`server/obs.py`): `KM_LOG_FORMAT=json`, a request id per request, no address, path or query in the access line, error lines without the exception text unless `KM_LOG_ERROR_DETAIL=1`; `GET /metrics` (Prometheus text, off unless `KM_METRICS_TOKEN` is set); every job counted and logged.
+- **Backups**: `scripts/restore_check.py` restores a dump into a scratch database and compares it with the source (tables, migration version, constraints, indexes, row counts); tested with a real `pg_dump`.
+- **Pages**: privacy notice and terms (`/privacy`, `/terms`, readable signed out), a privacy panel on the profile (download, delete), a consent box on sign-up. [PRIVACY.md](PRIVACY.md), [RUNBOOK.md](RUNBOOK.md).
+
+### API contract: what changed
+
+Additive: `GET /api/health` has `policy: {version, required}`; every user object has `policyVersion` (`null` until accepted); register accepts `acceptPolicy`; new `POST /api/me/policy`, `GET /api/me/export`; new error codes `policy_not_accepted`, `policy_changed`, `open_orders`. The snapshot diff is 202 added lines and none removed.
+
+### Verified, and how
+
+| Check | Result |
+|---|---|
+| New server tests | `test_privacy` 25, `test_observability` 13 (+3 added in P10 for outages and the deadline), `test_backup_restore` 5, `test_lifecycle` 1 |
+| Front end | 314 OK (5 new in `tests/legal.test.js`), typecheck clean |
+| Contract | five passes OK after re-recording (additions only) |
+| Browser | `e2e/privacy.spec.js` on its own server (port 8815): consent box, gate, download, deletion |
+
+### Not verified
+
+- **No lawyer has read the notice or terms.** They are drafts; Hindi and Marathi are machine-assisted; Bengali, Telugu and Tamil show English.
+- No error tracker (Sentry or similar) is connected: logs and metrics only. Job metrics exist only inside the process that runs the job (the worker logs a line per job).
+- There is no table of idempotency keys, so nothing to clean. The restore was tested on this machine, not on the host.
+
+## P8: security hardening (12 December 2026)
+
+### What was done
+
+- **Content-Security-Policy** with no inline scripts and no CDN: Tailwind is built (`npm run build:css`, `css/tailwind.css`), the service-worker registration moved to `js/register-sw.js`; HSTS, COOP, Permissions-Policy, a stricter policy on API answers; the static server no longer serves `docs/`.
+- **Start-up settings check** (`server/settings_check.py`, also `python -m server.settings_check`): the server, worker and scheduler refuse unsafe settings (short secret, demo mode with real keys, and so on) and print warnings for the rest.
+- **Scans** (`scripts/security_scan.sh`): `pip-audit`, `npm audit`, `bandit`, and a search for secrets; a `security` job in CI. [SECURITY.md](SECURITY.md) says what is covered and what is not.
+
+### Verified, and how
+
+Server suite 584 tests OK at the end of P8 (631 now); front end 309 then; `e2e/csp.spec.js` and the payments browser spec passed; scans: no known vulnerable Python or npm package, no bandit finding of high severity (one medium class reviewed and annotated).
+
+### Not verified
+
+- **No penetration test and no outside review.** CI has never run. The scanners know only published problems.
+- The CSP was checked in one browser (Edge) on the pages the tests visit.
 
 ## P7: object storage, a delivery queue, advance payments in Razorpay test mode (12 December 2026)
 

@@ -19,7 +19,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      # Zero dependencies: the suite uses Node's built-in test runner.
+      # The suite uses Node's built-in test runner; npm ci brings Tailwind, whose build is checked against the committed stylesheet.
+      - run: npm ci
       - run: node --test
 
   backend:
@@ -57,7 +58,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       # SQLAlchemy, Alembic and the PostgreSQL driver, then Web Push encryption.
-      - run: pip install -r requirements.txt -r requirements-push.txt
+      - run: pip install -r requirements.txt -r requirements-push.txt -r requirements-dev.txt
       # The server tests, including the 20-at-once tests and the two-server-instance tests, run against the PostgreSQL 16 and Redis 7 services above.
       - run: python -m unittest discover -s server/tests -t .
       # The same tables, built by the migration, must match the models (also tested above); try upgrade and downgrade once more from the CLI.
@@ -120,7 +121,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements.txt -r requirements-push.txt
+      - run: pip install -r requirements.txt -r requirements-push.txt -r requirements-dev.txt
       # Starts the real server on a private schema and compares every response shape with tests/contract/snapshots.json.
       - run: python tests/contract/run_local.py
 
@@ -159,7 +160,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements.txt -r requirements-push.txt
+      - run: pip install -r requirements.txt -r requirements-push.txt -r requirements-dev.txt
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
@@ -197,3 +198,18 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8800/server/app.py)" = 404
       - if: always()
         run: docker logs km; docker logs km-worker; docker logs km-scheduler
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -r requirements.txt -r requirements-push.txt -r requirements-dev.txt pip-audit bandit
+      - run: npm ci
+      # Known-vulnerable dependencies, bandit HIGH findings, committed secrets (see docs/SECURITY.md).
+      - run: bash scripts/security_scan.sh

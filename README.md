@@ -123,20 +123,20 @@ The naive baseline is the price on the same weekday a week before the day being 
 
 | | p50 | p95 |
 |---|---:|---:|
-| Place a bid | 164.7 ms | 194.3 ms |
-| Bid sent → farmer notified | 170.1 ms | 201.5 ms |
+| Place a bid | 185.0 ms | 224.0 ms |
+| Bid sent → farmer notified | 195.0 ms | 303.8 ms |
 
-308.4 requests/second during the burst; 300 of 300 notifications delivered; 0 server errors.
+263.1 requests/second during the burst; 300 of 300 notifications delivered; 0 server errors.
 
 ### Tests and languages
 
 | Suite | Tests |
 |---|---:|
-| Front end (`node --test`) | 308 |
-| API (`unittest`) | 567 |
+| Front end (`node --test`) | 314 |
+| API (`unittest`) | 631 |
 | ML pipeline (`unittest`) | 36 |
-| Browser end-to-end (Playwright) | 23 |
-| **Total** | **934** |
+| Browser end-to-end (Playwright) | 28 |
+| **Total** | **1009** |
 
 Interface languages: 6 (English, हिंदी, বাংলা, मराठी, తెలుగు, தமிழ்).
 
@@ -195,7 +195,7 @@ js/            app: router, store, sync, pure logic, pages/ (one module per page
 server/        API, SSE, agent, tools, knowledge notes, forecasts.json, loadtest.py, simulate.py
 ml/            fetch · features · backtest · train · evaluate, with its own tests and requirements
 tests/  server/tests/  ml/tests/  e2e/
-docs/          API.md · DEPLOY.md · PERFORMANCE.md
+docs/          API.md · DEPLOY.md · RUNBOOK.md · SECURITY.md · PRIVACY.md · CHAOS.md · LAUNCH.md · PERFORMANCE.md
 scripts/       backup · seed export · screenshots · README results
 ```
 

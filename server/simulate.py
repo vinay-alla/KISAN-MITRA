@@ -33,7 +33,7 @@ class Client:
             req.add_header('Authorization', f'Bearer {self.token}')
         t0 = time.time()
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with urllib.request.urlopen(req, timeout=30) as r:  # nosec B310
                 status, payload = r.status, r.read()
         except urllib.error.HTTPError as e:
             status, payload = e.code, e.read()

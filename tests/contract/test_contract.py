@@ -244,6 +244,17 @@ class Accounts(Base):
     def test_delete_account(self):
         self.check('DELETE /api/me', self.farmer(), body={'password': PASSWORD})
 
+    def test_export_my_data(self):
+        f = self.farmer()
+        self.need('POST', '/api/lots', {'crop': 'Onion', 'quantity': 4, 'grade': 'Grade A'}, f, status=201)
+        self.check('GET /api/me/export', f)
+
+    def test_accept_the_privacy_notice(self):
+        f = self.farmer()
+        version = self.need('GET', '/api/health', None, None)['policy']['version']
+        self.check('POST /api/me/policy', f, case='old-version', body={'version': 'an-older-version'}, status=400)
+        self.check('POST /api/me/policy', f, body={'version': version})
+
     @demo_only
     def test_sync_farmer(self):
         farmer, buyer = self.farmer(), self.buyer()

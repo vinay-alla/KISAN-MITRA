@@ -143,6 +143,8 @@ class User(Base):
     deleted_at = stamp(nullable=True)
     phone_verified_at = stamp(nullable=True)       # a code sent to this number was entered
     onboarded_at = stamp(nullable=True)            # the first-run screens were completed
+    policy_version = optional(Text)                # the privacy notice and terms this person accepted ...
+    policy_accepted_at = stamp(nullable=True)      # ... and when
     __table_args__ = (one_of('role', USER_ROLES), one_of('language', LANGUAGES), zero_or_one('is_demo'))
 
 

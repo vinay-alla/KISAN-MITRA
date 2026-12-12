@@ -13,6 +13,7 @@ import { esc } from './util.js';
 import { api } from './api.js';
 import { canAccess } from './logic.js';
 import { menuHtml } from './menu.js';
+import { openPolicyGate } from './pages/privacy-panel.js';
 import { loadForecasts } from './forecast.js';
 import { initRemote, isRemote, isLive, outboxSize, fetchNotifications, markNotificationsRead } from './remote.js';
 
@@ -262,12 +263,15 @@ document.addEventListener('click', (e) => {
   }
 });
 
+// The privacy notice and terms can be read before signing in (the sign-up form links to them).
+const LEGAL_PATHS = ['/privacy', '/terms'];
+
 function render() {
   const path = currentPath();
   const user = store.get().user;
 
   // Auth guard: no session -> force login (except the login page itself).
-  if (!user && path !== '/login') { location.hash = '#/login'; return; }
+  if (!user && path !== '/login' && !LEGAL_PATHS.includes(path)) { location.hash = '#/login'; return; }
   // Already logged in -> skip the login page.
   if (user && path === '/login') { location.hash = needsWelcome() ? '#/welcome' : '#/'; return; }
   // A new real account says where it is before anything else (see pages/welcome.js).
@@ -299,7 +303,7 @@ function render() {
   const heading = mainEl.querySelector('h1');
   document.title = heading ? `${heading.textContent.trim()} · Kisan Mitra` : 'Kisan Mitra';
 
-  const showChrome = path !== '/login' && path !== '/welcome';
+  const showChrome = path !== '/login' && path !== '/welcome' && !(LEGAL_PATHS.includes(path) && !user);
   headerEl.classList.toggle('hidden', !showChrome);
   bottomNavEl.classList.toggle('hidden', !showChrome);
   if (showChrome) {
@@ -308,8 +312,17 @@ function render() {
     renderOverlay(path);
   }
   closeModal();
+  askForPolicy();
   window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
 }
+
+// A server that requires the privacy notice and terms to be accepted: someone who has not accepted the current version is asked, until they do (or sign out).
+function askForPolicy() {
+  const user = store.get().user;
+  if (!user || user.isDemo || !api.online || !api.policyRequired || user.policyVersion === api.policyVersion || LEGAL_PATHS.includes(currentPath())) return;
+  openPolicyGate(() => { store.updateUser({ policyVersion: api.policyVersion }); });
+}
+window.addEventListener('km:policy', askForPolicy);
 
 // The skip link must not touch location.hash — that is the router's state.
 document.querySelector('.skip-link')?.addEventListener('click', (e) => {

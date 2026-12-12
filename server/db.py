@@ -18,7 +18,7 @@ from decimal import Decimal
 import psycopg
 from psycopg import pq
 from psycopg import errors as pg_errors
-from sqlalchemy import create_engine, pool as sa_pool
+from sqlalchemy import create_engine, exc as sa_exc, pool as sa_pool
 
 from .util import ApiError
 
@@ -204,6 +204,8 @@ class Database:
         self.url = url
         self.schema = schema
         connect_args = {'options': f'-c search_path={schema} -c timezone=UTC'} if schema else {'options': '-c timezone=UTC'}
+        # A database that is gone is noticed in about 25 seconds instead of never (a cut network gives no error by itself), and a connection attempt gives up after 10.
+        connect_args.update(connect_timeout=10, keepalives=1, keepalives_idle=15, keepalives_interval=5, keepalives_count=2)
         self.engine = create_engine(url, poolclass=sa_pool.QueuePool, pool_size=pool_size, max_overflow=max_overflow,
                                     pool_timeout=30, pool_pre_ping=True, pool_recycle=1800,
                                     isolation_level='AUTOCOMMIT', connect_args=connect_args)
@@ -292,6 +294,9 @@ def database_error(exc):
         return ApiError(400, 'invalid_input', 'A value was not acceptable.')
     if isinstance(orig, (pg_errors.DeadlockDetected, pg_errors.SerializationFailure)):
         return ApiError(503, 'busy', 'The server was busy. Try again.', headers={'Retry-After': '1'})
+    if isinstance(orig, (psycopg.OperationalError, pg_errors.AdminShutdown, pg_errors.CannotConnectNow)) or isinstance(exc, sa_exc.TimeoutError):
+        # the database cannot be reached (down, restarting, frozen) or every connection is in use: say so, and when to try again
+        return ApiError(503, 'database_unavailable', 'The service is temporarily unavailable. Try again in a moment.', headers={'Retry-After': '5'})
     return None
 
 

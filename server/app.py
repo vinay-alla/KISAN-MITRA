@@ -11,7 +11,7 @@ import uvicorn
 
 from .protocol import Protocol
 from .queueing import job_queue
-from . import admin, alerts, bus, contracts, forecasts, jobs, queueing, webpush, routes_admin, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_earnings, routes_forecast, routes_mandi, routes_market, routes_files, routes_kyc_docs, routes_otp, routes_payments, routes_prices, sessions  # noqa: F401  (importing registers the routes)
+from . import admin, alerts, bus, contracts, forecasts, jobs, queueing, webpush, settings_check, routes_admin, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_earnings, routes_forecast, routes_mandi, routes_market, routes_files, routes_kyc_docs, routes_otp, routes_payments, routes_prices, routes_privacy, sessions  # noqa: F401  (importing registers the routes)
 from .config import Config
 from .core import Ctx, admin_ok, is_admin, suspension
 from .db import Database
@@ -228,7 +228,9 @@ def create_server(cfg: Config | None = None, host='127.0.0.1', port=8800) -> Htt
 
 
 def serve(host='127.0.0.1', port=8800):
-    httpd = create_server(host=host, port=port)
+    cfg = Config()
+    settings_check.enforce(cfg)          # before anything is opened: an unsafe combination stops the process with a list of what to change
+    httpd = Httpd(App(cfg), host, port)
     app = httpd.app
     print(f'Kisan Mitra on http://{host}:{httpd.server_address[1]}  (db: {app.db.engine.url.render_as_string(hide_password=True)})')
     print('  demo mode: ' + ('ON — demo accounts seeded (password demo123)' if app.cfg.demo_mode else 'off'))

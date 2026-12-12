@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from legacy_sqlite_schema import SQLITE_SCHEMA  # noqa: E402
 SOFT_DELETED = {'users', 'lots', 'orders'}
 ADDED_LATER = {'ingestion_runs', 'forecast_runs', 'forecast_series', 'otp_codes', 'kyc_documents', 'files', 'outbox', 'payments', 'payment_events'}      # not in the SQLite schema: added by migrations 0002 to 0004
-ADDED_COLUMNS = {'users': {'phone_verified_at', 'onboarded_at'},                                           # migration 0003
+ADDED_COLUMNS = {'users': {'phone_verified_at', 'onboarded_at', 'policy_version', 'policy_accepted_at'},                # migrations 0003 and 0005
                  'lots': {'photo_file_id'}, 'chat_messages': {'image_file_id'}, 'crop_checks': {'thumbnail_file_id'},          # migration 0004
                  'orders': {'advance_paise', 'advance_paid_at'}}
 MONEY = {

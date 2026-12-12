@@ -12,7 +12,7 @@ import threading
 import time
 import uuid
 
-from . import jobs
+from . import jobs, settings_check
 from .bus import connect
 from .config import Config
 from .queueing import RETRY, job_queue
@@ -55,6 +55,7 @@ def main():
     cfg = Config()
     if not cfg.redis_url:
         raise SystemExit('KM_REDIS_URL is not set. Example: redis://localhost:6379/0')
+    settings_check.enforce(cfg, 'scheduler')
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())

@@ -37,7 +37,7 @@ def _quantity(args):
 
 
 def _get_json(url, timeout):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'kisan-mitra/1.0'}), timeout=timeout) as resp:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'kisan-mitra/1.0'}), timeout=timeout) as resp:  # nosec B310
         return json.loads(resp.read())
 
 

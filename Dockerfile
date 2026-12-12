@@ -2,7 +2,7 @@
 # (docker-compose.yml starts one; on Render it is a managed database, see render.yaml).
 FROM python:3.12-slim
 
-ENV PYTHONUNBUFFERED=1     KM_DEMO_MODE=0     KM_TRUST_PROXY=0
+ENV PYTHONUNBUFFERED=1     KM_DEMO_MODE=0     KM_TRUST_PROXY=0     KM_REQUIRE_CONSENT=1     KM_LOG_FORMAT=json
 
 RUN useradd --system --uid 10001 --home /app kisan
 WORKDIR /app

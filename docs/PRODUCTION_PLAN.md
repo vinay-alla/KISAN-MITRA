@@ -22,7 +22,7 @@ Each of 1–5 was reproduced on a throwaway local server. **1, 4 and 5 were fixe
 |---|---|---|---|
 | 1 | ~~A negative `Content-Length` skips the 2 MB body limit~~ **Fixed.** Anything but a plain number is refused, as are chunked bodies, and an unread body closes the connection | `server/app.py`, `_body_length` | FastAPI/uvicorn must behave the same in P3 |
 | 2 | With demo mode **off**, a real buyer can bid on a built-in sample listing (a bid on `LOT-2242` returned `201`) | `create_offer` | Accept only real lots outside demo (P5). **Fixed in P5**: `404 sample_listing` |
-| 3 | A farmer deleting their account erases the buyer's order history (buyer's orders went 1 → 0) | `orders.farmer_id`, `orders.lot_id` cascade | Anonymise users, soft delete (P2 schema, P9 flow) |
+| 3 | ~~A farmer deleting their account erases the buyer's order history (buyer's orders went 1 → 0)~~ **Fixed.** Accounts are anonymised, not removed (P2); the P9 flow also refuses the deletion while an order or contract is unfinished and erases what is only about the person ([PRIVACY.md](PRIVACY.md)) | `orders.farmer_id`, `orders.lot_id` cascade | Keep the tests in `server/tests/test_privacy.py` |
 | 4 | ~~A suspended farmer's lot is still readable by id~~ **Fixed.** Only the owner could read it, and a suspended owner cannot sign in | `get_lot` | Keep the filter in P3 |
 | 5 | ~~Changing `X-Forwarded-For` avoids the login limit~~ **Fixed.** The entry the proxy added is used (`KM_PROXY_HOPS`), or a header it overwrites (`KM_CLIENT_IP_HEADER`, set for Render) | `_client_ip` | **Check on the live host** which address is recorded; keep the rule in P3 |
 

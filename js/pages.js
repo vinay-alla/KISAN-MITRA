@@ -21,6 +21,7 @@ import { renderGrievances } from './pages/grievances.js';
 import { renderHistory } from './pages/history.js';
 import { renderHome } from './pages/home.js';
 import { renderLogin } from './pages/login.js';
+import { renderPrivacy, renderTerms } from './pages/legal.js';
 import { renderWelcome } from './pages/welcome.js';
 import { renderLogistics } from './pages/logistics.js';
 import { renderLotDetail } from './pages/lot-detail.js';
@@ -43,6 +44,8 @@ export { setNavigator } from './pages/shared.js';
 export const ROUTES = {
   '/login': renderLogin,
   '/welcome': renderWelcome,
+  '/privacy': renderPrivacy,
+  '/terms': renderTerms,
   '/': () => {
     const role = store.get().user?.role;
     if (role === 'buyer') return renderBuyerHome();

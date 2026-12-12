@@ -99,7 +99,7 @@ class Scheduling(JobCase):
         queued = first.tick() + second.tick()
         self.assertEqual(sorted(queued), self.names())
         self.assertEqual(self.names(), sorted(set(self.names())), 'no job twice')
-        self.assertEqual(self.names(), ['clean_notifications', 'clean_sessions', 'contract_sweep', 'deliver_outbox', 'load_forecasts', 'price_check'])
+        self.assertEqual(self.names(), ['apply_retention', 'clean_notifications', 'clean_sessions', 'contract_sweep', 'deliver_outbox', 'load_forecasts', 'price_check'])
         self.assertEqual(first.tick(), [], 'a second look at the same slot queues nothing')
 
     def test_the_next_slot_queues_them_again(self):
@@ -115,7 +115,7 @@ class Scheduling(JobCase):
     def test_a_job_switched_off_is_not_queued(self):
         cfg = Config(**self.schema.config(), quiet=True, price_check_minutes=0, contract_sweep_minutes=0, demo_mode=False)
         sched = Scheduler(cfg, queue=self.queue)
-        self.assertEqual(sorted(sched.tick()), ['clean_notifications', 'clean_sessions', 'deliver_outbox', 'load_forecasts'])
+        self.assertEqual(sorted(sched.tick()), ['apply_retention', 'clean_notifications', 'clean_sessions', 'deliver_outbox', 'load_forecasts'])
 
     def test_the_demo_reset_is_scheduled_only_in_demo_mode(self):
         plain = [name for name, _p, every in jobs.schedule(Config(**self.schema.config(), demo_mode=False)) if every]
