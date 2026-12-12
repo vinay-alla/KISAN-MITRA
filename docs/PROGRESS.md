@@ -49,6 +49,11 @@ request fields `proof` and `session`. With demo mode off: register without a pro
 | Front end | 301 OK (11 new in `tests/otp-ui.test.js`), typecheck clean, six-language coverage passes. The new test caught an unescaped phone number in the code screen; fixed |
 | Browser (Playwright) | 22 pass. New: wrong then right code, the cookie is `HttpOnly` and the page holds no token, first-run screen blocks other pages, login with a code and password reset, document attach/remove. The demo-off server uses the file sender |
 
+### Clean-copy check for P6 (12 December 2026)
+
+A fresh `git worktree` of commit `6c19db3` (tracked files only; this machine's `.venv`, `node_modules` and the Docker PostgreSQL/Redis reused): server tests 485 OK (6 skipped),
+contract suite four passes OK (167, 167, 174, 174), front end 301 OK, typecheck clean, 22 browser tests pass. Not a different machine, a different Python version or CI.
+
 ### Not verified
 
 - **MSG91 has never been called.** The request (`POST {base}/api/v5/otp` with `authkey` header, `template_id`, `mobile` as `91`+10 digits, our own `otp`, `otp_expiry`) was written from third-party SDK descriptions because MSG91's own pages were not reachable; only a stand-in was tested. You need an account, a DLT sender and an approved template, then send yourself a code and check the response (we require `"type": "success"`).
