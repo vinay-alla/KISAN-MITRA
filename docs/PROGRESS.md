@@ -43,7 +43,7 @@ The steps are described in [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md), section 8. 
 
 - All of it ran on one development machine against one server process. Nothing was measured on the hosting that will be used, or with several processes, a real proxy, or real traffic. The load numbers are not a capacity estimate.
 - Outages longer than a minute, full disks, and slow networks were not tried. The restore is tested separately (P9).
-- CI (never run: nothing was pushed).
+- CI: first run on 12 December 2026 (pull request 1) showed the server cannot run on Python 3.10 (FastAPI, uvicorn, SQLAlchemy need 3.11), so CI now tests 3.11 and 3.12 and the README says 3.11+. Python 3.11 has not been run locally (3.14 here); CI will be the first run of it.
 
 ### Clean copy
 

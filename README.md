@@ -201,13 +201,17 @@ scripts/       backup · seed export · screenshots · README results
 
 ## 🚀 Run it
 
-Python 3.10+, nothing to install:
+The server needs Python 3.11+, PostgreSQL 16 and Redis 7. The quickest way to have all three is Docker ([details and settings](docs/DEPLOY.md)):
 
 ```bash
 git clone https://github.com/vinay-alla/KISAN-MITRA.git
 cd KISAN-MITRA
-python devserver.py
+cp .env.example .env        # then edit it: see docs/DEPLOY.md for the values that must be set
+docker compose up -d --build
 ```
+
+Without Docker: start PostgreSQL and Redis yourself, `pip install -r requirements.txt`, set `KM_DATABASE_URL` and `KM_REDIS_URL`, run `alembic upgrade head`, then `python devserver.py`.
+The static pages alone (no server, sample data, labelled as a demo) also work from any file server, which is what the GitHub Pages demo is.
 
 Open **http://127.0.0.1:8800** and press a **Try Demo … Account** button. For the live flow, sign a farmer up in one window and a buyer in a private window.
 
