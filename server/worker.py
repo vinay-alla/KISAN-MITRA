@@ -10,7 +10,7 @@ import sys
 
 from rq import SimpleWorker, Worker
 
-from . import settings_check
+from . import envfile, settings_check
 from .config import Config
 from .queueing import job_queue
 
@@ -21,6 +21,7 @@ def make_worker(cfg: Config, queue=None):
 
 
 def main():
+    envfile.load()
     cfg = Config()
     if not cfg.redis_url:
         raise SystemExit('KM_REDIS_URL is not set. Example: redis://localhost:6379/0')

@@ -12,7 +12,7 @@ import threading
 import time
 import uuid
 
-from . import jobs, settings_check
+from . import envfile, jobs, settings_check
 from .bus import connect
 from .config import Config
 from .queueing import RETRY, job_queue
@@ -52,6 +52,7 @@ class Scheduler:
 
 
 def main():
+    envfile.load()
     cfg = Config()
     if not cfg.redis_url:
         raise SystemExit('KM_REDIS_URL is not set. Example: redis://localhost:6379/0')
