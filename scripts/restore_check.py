@@ -56,7 +56,10 @@ def _restore(dump: Path, url, container=None):
         done = subprocess.run(command, input=data, env=env, capture_output=True)
     except FileNotFoundError as e:
         return False, f'Cannot run {e.filename}. Install the PostgreSQL 16 client tools, or use --container.'
-    return done.returncode == 0, done.stderr.decode('utf8', 'replace').strip()
+    message = done.stderr.decode('utf8', 'replace').strip()
+    if done.returncode and 'unrecognized configuration parameter' in message:
+        message += '\n(The dump was made by newer PostgreSQL tools than the server restoring it. Use pg_dump and pg_restore of the same major version as the server.)'
+    return done.returncode == 0, message
 
 
 def check(dump: Path, source_url: str, container=None, strict=False):

@@ -199,6 +199,7 @@ class Httpd:
         self._sock = socket.socket(family, socket.SOCK_STREAM)
         self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._sock.bind((host, port))
+        self._sock.listen(2048)          # from now on a connection waits in the queue, instead of being refused, until the server has finished starting
         self.server_address = self._sock.getsockname()
         config = uvicorn.Config(build_asgi(app), log_level='warning', access_log=False, proxy_headers=False, server_header=False,
                                 http=Protocol, timeout_keep_alive=30, timeout_graceful_shutdown=2, ws='none', lifespan='on')

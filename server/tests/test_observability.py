@@ -166,6 +166,23 @@ class DatabaseOutage(unittest.TestCase):
         self.assertIsNone(database_error(ValueError('x')))
 
 
+class Startup(ApiTestCase):
+    def test_a_connection_made_before_the_server_has_finished_starting_waits_instead_of_being_refused(self):
+        import socket
+        from server.app import create_server
+        from server.config import Config
+        from server.tests.helpers import TestSchema
+        schema = TestSchema()
+        httpd = create_server(Config(**schema.config(jobs_inline=True), quiet=True, secret='test-secret'), port=0)
+        try:                                   # serve_forever() has not been called: this is the moment a slow machine is in while its first request arrives
+            with socket.create_connection(httpd.server_address, timeout=3):
+                pass
+        finally:
+            httpd.server_close()
+            httpd.app.close()
+            schema.drop()
+
+
 class Deadline(ApiTestCase):
     cfg_overrides = {'request_timeout_s': 1}
 
