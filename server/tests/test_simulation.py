@@ -5,7 +5,7 @@ from server.tests.helpers import ApiTestCase
 
 
 class ManyUsersAtOnce(ApiTestCase):
-    cfg_overrides = {'demo_mode': False}
+    cfg_overrides = {'demo_mode': False, 'require_otp': False}      # these tests are not about the phone code
 
     def test_concurrent_farmers_and_buyers_keep_every_invariant(self):
         report = simulate.run(self.base, self.httpd.app.db, farmers=14, buyers=10, steps=22, seed=11)

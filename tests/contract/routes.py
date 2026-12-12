@@ -12,6 +12,8 @@ ROUTES = {
     'GET /api/health': 'public', 'GET /api/catalog': 'public', 'POST /api/auth/register': 'public', 'POST /api/auth/login': 'public',
     'POST /api/auth/logout': 'user', 'POST /api/auth/logout-all': 'user', 'GET /api/auth/me': 'user', 'PATCH /api/me': 'user',
     'POST /api/me/password': 'user', 'DELETE /api/me': 'user', 'GET /api/sync': 'user',
+    'POST /api/auth/otp/request': 'public', 'POST /api/auth/otp/verify': 'public', 'POST /api/auth/password/reset': 'public',
+    'POST /api/me/onboarding': 'user', 'POST /api/me/phone/request': 'user', 'POST /api/me/phone/verify': 'user',
     'POST /api/stream/ticket': 'user', 'GET /api/stream': 'ticket',
     # marketplace
     'GET /api/lots': (F,), 'POST /api/lots': (F,), 'GET /api/lots/{id}': 'user', 'PATCH /api/lots/{id}': (F,), 'DELETE /api/lots/{id}': (F,),
@@ -31,6 +33,8 @@ ROUTES = {
     'GET /api/mandi': 'public', 'GET /api/mandi/trend': 'public', 'GET /api/forecast': 'public', 'GET /api/prices': 'public',
     # KYC and admin
     'GET /api/kyc': (B, O), 'PUT /api/kyc': (B, O),
+    'GET /api/kyc/documents': (B, O), 'POST /api/kyc/documents': (B, O), 'GET /api/kyc/documents/{id}': (B, O), 'DELETE /api/kyc/documents/{id}': (B, O),
+    'GET /api/admin/kyc/{id}/documents': 'admin', 'GET /api/admin/kyc/documents/{id}': 'admin',
     'GET /api/admin/stats': 'admin', 'GET /api/admin/ingestion': 'admin', 'GET /api/admin/feedback': 'admin', 'GET /api/admin/kyc': 'admin',
     'POST /api/admin/kyc/{id}/decision': 'admin', 'GET /api/admin/grievances': 'admin',
     'POST /api/admin/grievances/{id}/assign': 'admin', 'POST /api/admin/grievances/{id}/escalate': 'admin',

@@ -48,6 +48,10 @@ class TokenSigner:
         sig = hmac.new(self._key, body.encode(), hashlib.sha256).digest()
         return f'{body}.{_b64(sig)}'
 
+    def derive(self, label: str) -> str:
+        """A value only this server can compute from `label` (a CSRF token for a session, a code hash for a phone). Not a signature of a payload."""
+        return _b64(hmac.new(self._key, b'derive|' + label.encode(), hashlib.sha256).digest())
+
     def verify(self, token: str):
         try:
             body, sig = token.split('.')

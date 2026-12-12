@@ -2,6 +2,7 @@
 // built-in sample people, prices, providers or listings is on screen. Empty states say so instead.
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 
 const APP = 'http://127.0.0.1:8812/';
 const phone = (first) => `${first}${String(Date.now()).slice(-6)}${String(Math.floor(Math.random() * 900) + 100)}`;
@@ -16,19 +17,48 @@ const ROLES = {
   fpo_operator: { name: 'Fenil Operator', first: '7', extra: { fpo: 'Prod FPO' }, paths: ['/', '/market', '/fpo-members', '/buyers', '/logistics', '/weather', '/history', '/assistant', '/grievances', '/demands', '/earnings'] },
 };
 
-async function signUp(page, role) {
+// The server under test writes each code it "sends" to a file (development sender); this is the phone's inbox.
+const taken = new Map();         // how many of a number's codes the tests have already used: each call waits for the next one
+async function codeFor(number) {
+  const used = taken.get(number) || 0;
+  for (let i = 0; i < 50; i += 1) {
+    const lines = fs.existsSync(process.env.KM_E2E_SMS_FILE) ? fs.readFileSync(process.env.KM_E2E_SMS_FILE, 'utf8').split(String.fromCharCode(10)).filter((l) => l.trim()) : [];
+    const mine = lines.map((l) => JSON.parse(l)).filter((m) => m.phone === number);
+    if (mine.length > used) { taken.set(number, mine.length); return mine[mine.length - 1].code; }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`no new code was sent to ${number}`);
+}
+
+// Fills the sign-up form and answers the code screen. Stops at the first-run screen; `finish` fills that too.
+async function startSignUp(page, role, number = phone(ROLES[role].first)) {
   const spec = ROLES[role];
   await page.goto(`${APP}#/login`);
   await page.locator(`[data-role="${role}"]`).click();
   await page.locator('[data-mode="signup"]').click();
   await page.locator('#lf-name').fill(spec.name);
-  await page.locator('#lf-phone').fill(phone(spec.first));
+  await page.locator('#lf-phone').fill(number);
   if (spec.extra?.company) await page.locator('#lf-company').fill(spec.extra.company);
   if (spec.extra?.fpo) await page.locator('#lf-fpo').fill(spec.extra.fpo);
   await page.locator('#lf-password').fill('e2e-secret1');
   await page.locator('#lf-password2').fill('e2e-secret1');
   await page.locator('#login-submit').click();
+  await expect(page.locator('#lf-code')).toBeVisible();
+  return number;
+}
+
+async function signUp(page, role) {
+  const spec = ROLES[role];
+  const number = await startSignUp(page, role);
+  await page.locator('#lf-code').fill(await codeFor(number));
+  await page.locator('#login-submit').click();
+  await expect(page.locator('#welcome-form')).toBeVisible();          // a new account says where it is first
+  await page.locator('#wf-location').fill('Sinnar, Nashik, Maharashtra');
+  if (spec.extra?.company && !(await page.locator('#wf-company').inputValue())) await page.locator('#wf-company').fill(spec.extra.company);
+  if (spec.extra?.fpo && !(await page.locator('#wf-fpo').inputValue())) await page.locator('#wf-fpo').fill(spec.extra.fpo);
+  await page.locator('#welcome-form button[type="submit"]').click();
   await expect(page.locator('h1').first()).toContainText(spec.name.split(' ')[0]);
+  return number;
 }
 
 test('the server says it is not a demo and offers no demo sign-in', async ({ page }) => {
@@ -106,4 +136,96 @@ test('a farmer lists a lot and its page opens: no estimated options, no sample b
   for (const marker of SAMPLE_MARKERS) expect(text).not.toContain(marker);
   expect(text).not.toMatch(/Nashik APMC|Lasalgaon|Pune APMC/);       // sample mandis that estimated "ways to sell" would have named
   expect(errors).toEqual([]);
+});
+
+test('a wrong code is refused, the right one makes the account, and the session is a cookie the page cannot read', async ({ page }) => {
+  const number = await startSignUp(page, 'farmer');
+  const right = await codeFor(number);
+  await page.locator('#lf-code').fill(right === '000000' ? '111111' : '000000');
+  await page.locator('#login-submit').click();
+  await expect(page.locator('#form-error')).toContainText('not right');
+  await page.locator('#lf-code').fill(right);
+  await page.locator('#login-submit').click();
+  await expect(page.locator('#welcome-form')).toBeVisible();
+  // the page holds a marker, never the session token; the cookie that carries it is HttpOnly
+  expect(await page.evaluate(() => localStorage.getItem('kisanmitra:token'))).toBe('cookie-session');
+  expect(await page.evaluate(() => document.cookie)).not.toContain('km_session');
+  const cookies = await page.context().cookies();
+  const session = cookies.find((c) => c.name === 'km_session');
+  expect(session?.httpOnly).toBe(true);
+  expect(session?.sameSite).toBe('Lax');
+  expect(cookies.find((c) => c.name === 'km_csrf')?.httpOnly).toBe(false);
+});
+
+test('until the first-run screen is done no other page opens; after it the account is marked set up', async ({ page }) => {
+  await startSignUp(page, 'buyer').then(async (number) => {
+    await page.locator('#lf-code').fill(await codeFor(number));
+    await page.locator('#login-submit').click();
+  });
+  await expect(page.locator('#welcome-form')).toBeVisible();
+  await page.goto(`${APP}#/market`);
+  await expect(page.locator('#welcome-form')).toBeVisible();
+  await page.locator('#welcome-form button[type="submit"]').click();
+  await expect(page.locator('#welcome-error')).toContainText('where you are');
+  await page.locator('#wf-location').fill('Pune');
+  await page.locator('#wf-company').fill('');
+  await page.locator('#welcome-form button[type="submit"]').click();
+  await expect(page.locator('#welcome-error')).toContainText('company');
+  await page.locator('#wf-company').fill('Prod Traders');
+  await page.locator('#welcome-form button[type="submit"]').click();
+  await expect(page.locator('#welcome-form')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('#welcome-form')).toBeHidden();             // shown once
+  const me = await page.evaluate(async () => (await (await fetch('./api/auth/me')).json()).user);
+  expect(me).toMatchObject({ onboarded: true, phoneVerified: true, location: 'Pune' });
+});
+
+test('logging in with a code, and a forgotten password reset with a code', async ({ page }) => {
+  const number = await signUp(page, 'farmer');
+  await page.evaluate(() => { localStorage.clear(); });
+  await page.context().clearCookies();
+  await page.goto('about:blank');                                      // a fresh load: nothing of the old session stays in memory
+  await page.goto(`${APP}#/login`);
+  await page.locator('[data-role="farmer"]').click();
+  await page.locator('[data-mode="login"]').click();
+  await page.locator('#lf-phone').fill(number);
+  await page.locator('#use-code').click();
+  await expect(page.locator('#lf-code')).toBeVisible();
+  await page.locator('#lf-code').fill(await codeFor(number));
+  await page.locator('#login-submit').click();
+  await expect(page.locator('h1').first()).toContainText('Pia');
+
+  await page.evaluate(() => { localStorage.clear(); });
+  await page.context().clearCookies();
+  await page.goto('about:blank');                                      // a fresh load: nothing of the old session stays in memory
+  await page.goto(`${APP}#/login`);
+  await page.locator('[data-mode="login"]').click();
+  await page.locator('#lf-phone').fill(number);
+  await page.locator('#forgot-password').click();
+  await page.locator('#lf-code').fill(await codeFor(number));
+  await page.locator('#login-submit').click();
+  await page.locator('#lf-new-password').fill('brand-new-1');
+  await page.locator('#lf-new-password2').fill('brand-new-1');
+  await page.locator('#login-submit').click();
+  await expect(page.locator('#lf-password')).toBeVisible();           // back on the log-in tab
+  await page.locator('#lf-phone').fill(number);
+  await page.locator('#lf-password').fill('brand-new-1');
+  await page.locator('#login-submit').click();
+  await expect(page.locator('h1').first()).toContainText('Pia');
+});
+
+test('a buyer attaches a document to the business verification, sees it listed and can remove it', async ({ page }) => {
+  await signUp(page, 'buyer');
+  await page.goto(`${APP}#/profile`);
+  await expect(page.locator('#kyc-doc-file')).toBeAttached();
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 7)]);
+  await page.locator('#kyc-doc-file').setInputFiles({ name: 'pan card.png', mimeType: 'image/png', buffer: png });
+  await expect(page.locator('#kyc-docs-box')).toContainText('pan card.png');
+  await page.locator('#kyc-form #kyc-pan').fill('ABCDE1234F');
+  await page.locator('#kyc-form #kyc-gstin').fill('27ABCDE1234F1Z5');
+  await page.locator('#kyc-form button[type="submit"]').click();
+  await expect(page.locator('#kyc-form')).toBeHidden();                 // sent: the form closes, the document stays
+  await expect(page.locator('#kyc-docs-box')).toContainText('pan card.png');
+  await page.locator('[data-doc-remove]').click();
+  await expect(page.locator('#kyc-docs-box')).toContainText('No documents attached yet');
 });

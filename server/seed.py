@@ -47,6 +47,20 @@ def remove_sample_catalogue(db):
     return pools, trips
 
 
+def remove_demo_users(db):
+    """The shared demo accounts have a well-known password. A database that ran in demo mode and is switched to production must not
+    keep them: each is closed like a deleted account (no name, number or password left, its own data removed). Returns how many."""
+    from .routes_auth import remove_account          # routes_auth imports this module
+    now = now_ms()
+    with db.transaction() as c:
+        rows = c.execute('SELECT id FROM users WHERE is_demo = 1 AND deleted_at IS NULL').fetchall()
+        for row in rows:
+            remove_account(c, row['id'], now)
+        if rows:
+            c.execute('UPDATE sessions SET revoked = 1 WHERE user_id IN (SELECT id FROM users WHERE is_demo = 1)')
+    return len(rows)
+
+
 def seed_catalogue(db):
     """Pools and shared trips are definitions the server owns; contributions/bookings reference them. Demo mode only."""
     cat = catalogue()

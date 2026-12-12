@@ -164,6 +164,38 @@
    "type": "application/json"
   }
  },
+ "DELETE /api/kyc/documents/{id} [access]": {
+  "allowed": [
+   "buyer",
+   "fpo_operator"
+  ],
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "DELETE /api/kyc/documents/{id} [ok]": {
+  "request": {
+   "auth": "buyer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "ok": "boolean"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
  "DELETE /api/lots/{id} [access]": {
   "allowed": [
    "farmer"
@@ -904,6 +936,7 @@
     "applications": [
      {
       "company": "string",
+      "documents": "number",
       "gstin": "string",
       "kind": "string",
       "location": "string",
@@ -911,6 +944,7 @@
       "note": "string",
       "pan": "string",
       "phone": "string",
+      "phoneVerified": "boolean",
       "reviewedAt": "string",
       "role": "string",
       "status": "string",
@@ -939,6 +973,7 @@
     "applications": [
      {
       "company": "string",
+      "documents": "number",
       "fssai": "string",
       "gstin": "string",
       "kind": "string",
@@ -947,12 +982,125 @@
       "note": "string",
       "pan": "string",
       "phone": "string",
+      "phoneVerified": "boolean",
       "reviewedAt": "null",
       "role": "string",
       "status": "string",
       "submittedAt": "string",
       "userId": "number",
       "version": "number"
+     }
+    ]
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "GET /api/admin/kyc/documents/{id} [access]": {
+  "allowed": "admin",
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "buyer": [
+    403,
+    "forbidden"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ],
+   "fpo_operator": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "GET /api/admin/kyc/documents/{id} [missing]": {
+  "request": {
+   "auth": "admin",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "not_found",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 404,
+   "type": "application/json"
+  }
+ },
+ "GET /api/admin/kyc/documents/{id} [ok]": {
+  "request": {
+   "auth": "admin",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "data": "string",
+    "document": {
+     "contentType": "string",
+     "filename": "string",
+     "id": "number",
+     "kind": "string",
+     "size": "number",
+     "uploadedAt": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "GET /api/admin/kyc/{id}/documents [access]": {
+  "allowed": "admin",
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "buyer": [
+    403,
+    "forbidden"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ],
+   "fpo_operator": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "GET /api/admin/kyc/{id}/documents [ok]": {
+  "request": {
+   "auth": "admin",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "documents": [
+     {
+      "contentType": "string",
+      "filename": "string",
+      "id": "number",
+      "kind": "string",
+      "size": "number",
+      "uploadedAt": "string"
      }
     ]
    },
@@ -1558,6 +1706,27 @@
    "type": "application/json"
   }
  },
+ "GET /api/auth/me [after-reset]": {
+  "request": {
+   "auth": "farmer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_token",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 401,
+   "type": "application/json"
+  }
+ },
  "GET /api/auth/me [bad-token]": {
   "request": {
    "auth": "none",
@@ -1595,7 +1764,9 @@
      "location": "string",
      "memberSince": "string",
      "name": "string",
+     "onboarded": "boolean",
      "phone": "string",
+     "phoneVerified": "boolean",
      "role": "string"
     }
    },
@@ -3329,9 +3500,12 @@
     "demoMode": "boolean",
     "features": {
      "ai": "boolean",
+     "cookieSessions": "boolean",
      "demoAccounts": "boolean",
      "forecast": "boolean",
      "livePrices": "boolean",
+     "otp": "boolean",
+     "otpRequired": "boolean",
      "realtime": "boolean"
     },
     "forecast": "boolean",
@@ -3428,6 +3602,131 @@
    "cacheControl": "no-store",
    "requestId": true,
    "status": 200,
+   "type": "application/json"
+  }
+ },
+ "GET /api/kyc/documents [access]": {
+  "allowed": [
+   "buyer",
+   "fpo_operator"
+  ],
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "GET /api/kyc/documents [ok]": {
+  "request": {
+   "auth": "buyer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "documents": [
+     {
+      "contentType": "string",
+      "filename": "string",
+      "id": "number",
+      "kind": "string",
+      "size": "number",
+      "uploadedAt": "string"
+     }
+    ],
+    "maxBytes": "number",
+    "maxDocuments": "number"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "GET /api/kyc/documents/{id} [access]": {
+  "allowed": [
+   "buyer",
+   "fpo_operator"
+  ],
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "GET /api/kyc/documents/{id} [not-yours]": {
+  "request": {
+   "auth": "buyer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "not_found",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 404,
+   "type": "application/json"
+  }
+ },
+ "GET /api/kyc/documents/{id} [ok]": {
+  "request": {
+   "auth": "buyer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "data": "string",
+    "document": {
+     "contentType": "string",
+     "filename": "string",
+     "id": "number",
+     "kind": "string",
+     "size": "number",
+     "uploadedAt": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "GET /api/kyc/documents/{id} [removed]": {
+  "request": {
+   "auth": "buyer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "not_found",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 404,
    "type": "application/json"
   }
  },
@@ -4688,7 +4987,9 @@
      "location": "string",
      "memberSince": "string",
      "name": "string",
+     "onboarded": "boolean",
      "phone": "string",
+     "phoneVerified": "boolean",
      "role": "string"
     }
    },
@@ -4773,7 +5074,9 @@
      "location": "string",
      "memberSince": "string",
      "name": "string",
+     "onboarded": "boolean",
      "phone": "string",
+     "phoneVerified": "boolean",
      "role": "string"
     }
    },
@@ -4992,7 +5295,9 @@
      "location": "string",
      "memberSince": "string",
      "name": "string",
+     "onboarded": "boolean",
      "phone": "string",
+     "phoneVerified": "boolean",
      "role": "string"
     }
    },
@@ -5111,7 +5416,9 @@
      "location": "string",
      "memberSince": "string",
      "name": "string",
+     "onboarded": "boolean",
      "phone": "string",
+     "phoneVerified": "boolean",
      "role": "string"
     }
    },
@@ -5408,7 +5715,9 @@
      "location": "string",
      "memberSince": "string",
      "name": "string",
+     "onboarded": "boolean",
      "phone": "string",
+     "phoneVerified": "boolean",
      "role": "string",
      "weather": "number"
     }
@@ -6330,7 +6639,9 @@
      "location": "string",
      "memberSince": "string",
      "name": "string",
+     "onboarded": "boolean",
      "phone": "string",
+     "phoneVerified": "boolean",
      "role": "string"
     }
    },
@@ -6491,6 +6802,319 @@
    "type": "application/json"
   }
  },
+ "POST /api/auth/otp/request [bad-phone]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "phone": "string",
+    "purpose": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_phone",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
+ "POST /api/auth/otp/request [bad-purpose]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "phone": "string",
+    "purpose": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_input",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
+ "POST /api/auth/otp/request [login]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "phone": "string",
+    "purpose": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "expiresIn": "number",
+    "resendIn": "number",
+    "sent": "boolean"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/auth/otp/request [ok]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "phone": "string",
+    "purpose": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "expiresIn": "number",
+    "resendIn": "number",
+    "sent": "boolean"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/auth/otp/request [phone-taken]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "phone": "string",
+    "purpose": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "phone_taken",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 409,
+   "type": "application/json"
+  }
+ },
+ "POST /api/auth/otp/request [reset]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "phone": "string",
+    "purpose": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "expiresIn": "number",
+    "resendIn": "number",
+    "sent": "boolean"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/auth/otp/verify [login-no-account]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "code": "string",
+    "phone": "string",
+    "purpose": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_code",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
+ "POST /api/auth/otp/verify [login]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "code": "string",
+    "phone": "string",
+    "purpose": "string",
+    "role": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "expiresAt": "string",
+    "token": "string",
+    "user": {
+     "fullName": "string",
+     "id": "number",
+     "isAdmin": "boolean",
+     "language": "string",
+     "location": "string",
+     "memberSince": "string",
+     "name": "string",
+     "onboarded": "boolean",
+     "phone": "string",
+     "phoneVerified": "boolean",
+     "role": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/auth/otp/verify [ok]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "code": "string",
+    "phone": "string",
+    "purpose": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "expiresIn": "number",
+    "proof": "string"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/auth/otp/verify [wrong-code]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "code": "string",
+    "phone": "string",
+    "purpose": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_code",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
+ "POST /api/auth/password/reset [ok]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "password": "string",
+    "phone": "string",
+    "proof": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "ok": "boolean"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/auth/password/reset [used-proof-wrong-password]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "password": "string",
+    "phone": "string",
+    "proof": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_password",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
+ "POST /api/auth/register [no-proof]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "fullName": "string",
+    "password": "string",
+    "phone": "string",
+    "proof": "string",
+    "role": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "phone_not_verified",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
  "POST /api/auth/register [ok]": {
   "request": {
    "auth": "none",
@@ -6501,6 +7125,7 @@
     "location": "string",
     "password": "string",
     "phone": "string",
+    "proof": "string",
     "role": "string"
    },
    "query": []
@@ -6517,7 +7142,9 @@
      "location": "string",
      "memberSince": "string",
      "name": "string",
+     "onboarded": "boolean",
      "phone": "string",
+     "phoneVerified": "boolean",
      "role": "string"
     }
    },
@@ -6537,6 +7164,7 @@
     "location": "string",
     "password": "string",
     "phone": "string",
+    "proof": "string",
     "role": "string"
    },
    "query": []
@@ -6553,6 +7181,41 @@
    "requestId": true,
    "retryAfter": false,
    "status": 409,
+   "type": "application/json"
+  }
+ },
+ "POST /api/auth/register [with-proof]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "fullName": "string",
+    "password": "string",
+    "phone": "string",
+    "proof": "string",
+    "role": "string",
+    "session": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "expiresAt": "string",
+    "user": {
+     "fullName": "string",
+     "id": "number",
+     "language": "string",
+     "location": "string",
+     "memberSince": "string",
+     "name": "string",
+     "onboarded": "boolean",
+     "phone": "string",
+     "phoneVerified": "boolean",
+     "role": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 201,
    "type": "application/json"
   }
  },
@@ -8194,6 +8857,145 @@
    "type": "application/json"
   }
  },
+ "POST /api/kyc/documents [access]": {
+  "allowed": [
+   "buyer",
+   "fpo_operator"
+  ],
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "POST /api/kyc/documents [bad-kind]": {
+  "request": {
+   "auth": "buyer",
+   "body": {
+    "data": "string",
+    "kind": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_input",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
+ "POST /api/kyc/documents [not-base64]": {
+  "request": {
+   "auth": "buyer",
+   "body": {
+    "data": "string",
+    "kind": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_document",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
+ "POST /api/kyc/documents [ok]": {
+  "request": {
+   "auth": "buyer",
+   "body": {
+    "data": "string",
+    "filename": "string",
+    "kind": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "document": {
+     "contentType": "string",
+     "filename": "string",
+     "id": "number",
+     "kind": "string",
+     "size": "number",
+     "uploadedAt": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 201,
+   "type": "application/json"
+  }
+ },
+ "POST /api/kyc/documents [too-large]": {
+  "request": {
+   "auth": "buyer",
+   "body": {
+    "data": "string",
+    "kind": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "document_too_large",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 413,
+   "type": "application/json"
+  }
+ },
+ "POST /api/kyc/documents [wrong-type]": {
+  "request": {
+   "auth": "buyer",
+   "body": {
+    "data": "string",
+    "kind": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "unsupported_document",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 415,
+   "type": "application/json"
+  }
+ },
  "POST /api/lots [access]": {
   "allowed": [
    "farmer"
@@ -8451,6 +9253,95 @@
    "type": "application/json"
   }
  },
+ "POST /api/me/onboarding [access]": {
+  "allowed": [
+   "buyer",
+   "farmer",
+   "fpo_operator"
+  ],
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ]
+  }
+ },
+ "POST /api/me/onboarding [buyer-needs-company]": {
+  "request": {
+   "auth": "buyer",
+   "body": {
+    "location": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "company_required",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
+ "POST /api/me/onboarding [no-location]": {
+  "request": {
+   "auth": "farmer",
+   "body": {},
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "location_required",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
+ "POST /api/me/onboarding [ok]": {
+  "request": {
+   "auth": "farmer",
+   "body": {
+    "fpo": "string",
+    "location": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "user": {
+     "fpo": "string",
+     "fullName": "string",
+     "id": "number",
+     "isAdmin": "boolean",
+     "language": "string",
+     "location": "string",
+     "memberSince": "string",
+     "name": "string",
+     "onboarded": "boolean",
+     "phone": "string",
+     "phoneVerified": "boolean",
+     "role": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
  "POST /api/me/password [access]": {
   "allowed": [
    "buyer",
@@ -8480,6 +9371,113 @@
    "cacheControl": "no-store",
    "requestId": true,
    "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/me/phone/request [access]": {
+  "allowed": [
+   "buyer",
+   "farmer",
+   "fpo_operator"
+  ],
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ]
+  }
+ },
+ "POST /api/me/phone/request [already-verified]": {
+  "request": {
+   "auth": "farmer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "already_verified",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 409,
+   "type": "application/json"
+  }
+ },
+ "POST /api/me/phone/request [ok]": {
+  "request": {
+   "auth": "farmer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "expiresIn": "number",
+    "resendIn": "number",
+    "sent": "boolean"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/me/phone/verify [access]": {
+  "allowed": [
+   "buyer",
+   "farmer",
+   "fpo_operator"
+  ],
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ]
+  }
+ },
+ "POST /api/me/phone/verify [ok]": {
+  "request": {
+   "auth": "farmer",
+   "body": {
+    "code": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "at": "string",
+    "verified": "boolean"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/me/phone/verify [wrong-code]": {
+  "request": {
+   "auth": "farmer",
+   "body": {
+    "code": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_code",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
    "type": "application/json"
   }
  },

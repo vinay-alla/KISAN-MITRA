@@ -6,6 +6,9 @@
 
 const TOKEN_KEY = 'kisanmitra:token';
 const BASE_KEY = 'kisanmitra:apiBase';   // optional: backend on another origin (needs KM_CORS_ORIGIN there)
+// What is kept in place of a token when the browser holds the session in a cookie the page cannot read (server/sessions.py).
+export const COOKIE_SESSION = 'cookie-session';
+const CSRF_COOKIE = 'km_csrf';
 
 export class ApiError extends Error {
   constructor(status, code, message, details) {
@@ -17,10 +20,16 @@ export class ApiError extends Error {
   }
 }
 
-const mode = { online: false, demoMode: false, liveMandi: false, ai: false, forecast: false };
+const mode = { online: false, demoMode: false, liveMandi: false, ai: false, forecast: false, otp: false, otpRequired: false, cookieSessions: false };
 let onUnauthorized = null;
 
 function safeGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
+function readCookie(name) {
+  try {
+    const hit = document.cookie.split('; ').find((c) => c.startsWith(`${name}=`));
+    return hit ? decodeURIComponent(hit.slice(name.length + 1)) : '';
+  } catch { return ''; }
+}
 function safeSet(key, value) { try { if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* storage blocked */ } }
 
 const base = () => (safeGet(BASE_KEY) || '').replace(/\/+$/, '');
@@ -33,6 +42,15 @@ export const api = {
   get liveMandi() { return mode.liveMandi; },
   get ai() { return mode.ai; },
   get forecast() { return mode.forecast; },
+  get otp() { return mode.otp; },                         // the server can send phone codes
+  get otpRequired() { return mode.otpRequired; },         // and sign-up needs one
+  // A browser on the server's own origin keeps its session in an HttpOnly cookie. A page on another origin
+  // (GitHub Pages pointed at a backend) and scripts use the signed token instead.
+  get cookieSessions() { return mode.cookieSessions && !base(); },
+  /** Added to a sign-in or sign-up request: asks the server to keep the session in a cookie and not hand the page a token. */
+  sessionRequest() { return this.cookieSessions ? { session: 'cookie' } : {}; },
+  /** Remembers a sign-in's answer: the token it carried, or the cookie marker when it carried none. */
+  keepSession(answer) { this.setToken(answer?.token || (this.cookieSessions ? COOKIE_SESSION : null)); },
   get token() { return safeGet(TOKEN_KEY); },
   setToken(token) { safeSet(TOKEN_KEY, token || null); },
   onUnauthorized(fn) { onUnauthorized = fn; },
@@ -50,6 +68,9 @@ export const api = {
       mode.liveMandi = !!body?.liveMandi;
       mode.ai = !!body?.ai;
       mode.forecast = !!body?.forecast;
+      mode.otp = !!body?.features?.otp;
+      mode.otpRequired = !!body?.features?.otpRequired;
+      mode.cookieSessions = !!body?.features?.cookieSessions;
     } catch {
       mode.online = false;
     } finally {
@@ -62,7 +83,10 @@ export const api = {
     const headers = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const token = this.token;
-    if (auth && token) headers.Authorization = `Bearer ${token}`;
+    if (auth && token === COOKIE_SESSION) {
+      const csrf = readCookie(CSRF_COOKIE);          // every change must carry the token the server put in the cookie it let us read
+      if (csrf && method !== 'GET') headers['X-CSRF-Token'] = csrf;
+    } else if (auth && token) headers.Authorization = `Bearer ${token}`;
     let res;
     try {
       res = await fetch(url(path), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });

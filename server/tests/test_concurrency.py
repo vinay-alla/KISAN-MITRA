@@ -14,7 +14,7 @@ N = 20
 
 
 class SimultaneousRequests(ApiTestCase):
-    cfg_overrides = {'demo_mode': False}
+    cfg_overrides = {'demo_mode': False, 'require_otp': False}      # these tests are not about the phone code
 
     def together(self, jobs):
         """Run every job at the same moment; return their (status, body) answers in order."""

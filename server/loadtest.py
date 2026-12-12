@@ -210,7 +210,7 @@ def main(argv=None):
     schema = TestSchema()
     try:
         if args.in_process:
-            httpd = create_server(Config(**schema.config(jobs_inline=True), quiet=True, register_limit=10_000, demo_mode=False), port=0)
+            httpd = create_server(Config(**schema.config(jobs_inline=True), quiet=True, register_limit=10_000, demo_mode=False, require_otp=False), port=0)
             threading.Thread(target=httpd.serve_forever, daemon=True).start()
             try:
                 result = run(f'http://127.0.0.1:{httpd.server_address[1]}', httpd.app.db, args.buyers, args.farmers, args.bids)

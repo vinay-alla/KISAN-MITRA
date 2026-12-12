@@ -6,6 +6,7 @@ import { icon } from '../icons.js';
 import { isRemote } from '../remote.js';
 import { closeModal, openModal, toast } from '../ui.js';
 import { esc, inr } from '../util.js';
+import { adminDocumentsHtml } from './kyc-documents.js';
 import { card, pageWrap, sectionHead } from './shared.js';
 
 export const SECTIONS = [
@@ -98,6 +99,11 @@ export function kycHtml(a, status) {
       ${detail('Note', a.note)}
     </div>
     <div class="text-[10px] text-muted-foreground mt-1">${esc(tf('Sent {date}', { date: when(a.submittedAt) }))}</div>
+    <div class="flex flex-wrap items-center gap-2 mt-2">
+      ${chip(tf('{n} documents', { n: Number(a.documents) || 0 }), a.documents ? GOOD : WARN)}
+      ${chip(t(a.phoneVerified ? 'Phone verified' : 'Phone not verified'), a.phoneVerified ? GOOD : WAIT)}
+      ${a.documents ? button('View documents', `data-docs="${Number(a.userId)}"`) : ''}
+    </div>
     ${status === 'pending' ? `<div class="flex gap-2 mt-3">${button('Approve', `data-kyc="approve" data-id="${Number(a.userId)}"`, primary)}${button('Reject', `data-kyc="reject" data-id="${Number(a.userId)}"`, danger)}</div>` : ''}`, 'mb-3');
 }
 
@@ -235,6 +241,13 @@ const VIEWS = {
     box.innerHTML = `${filter('kyc', status, [['pending', 'Waiting for review'], ['approved', 'Approved'], ['rejected', 'Not approved']])}
       <p class="text-xs text-muted-foreground mb-3">${t('Only the format of these numbers has been checked. Verify them with the issuing authority before you approve.')}</p>
       ${applications.length ? applications.map((a) => kycHtml(a, status)).join('') : empty('Nothing here.')}`;
+    box.querySelectorAll('[data-docs]').forEach((b) => b.addEventListener('click', async () => {
+      try {
+        const body = await adminDocumentsHtml(b.dataset.docs);
+        openModal(`<div class="p-5"><h3 class="font-extrabold text-lg mb-3">${t('Documents')}</h3>${body}
+          <button type="button" data-close class="w-full border border-border rounded-xl py-2.5 font-semibold mt-4">${t('Close')}</button></div>`);
+      } catch (err) { failed(err); }
+    }));
     box.querySelectorAll('[data-kyc]').forEach((b) => b.addEventListener('click', () => {
       const approve = b.dataset.kyc === 'approve';
       const application = applications.find((a) => String(a.userId) === b.dataset.id);

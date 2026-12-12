@@ -167,9 +167,55 @@ class Accounts(Base):
     def test_register(self):
         phone = '8' + str(random.randrange(10 ** 9)).zfill(9)
         body = {'role': 'buyer', 'fullName': 'Contract Register', 'phone': phone, 'password': PASSWORD,
-                'location': 'Pune', 'company': 'Example Traders', 'language': 'English'}
+                'location': 'Pune', 'company': 'Example Traders', 'language': 'English', 'proof': harness.get_proof(phone)}
         self.check('POST /api/auth/register', body=body, status=201)
         self.check('POST /api/auth/register', case='phone-taken', body=body, status=409)
+
+    def test_otp_signup(self):
+        phone = '7' + str(random.randrange(10 ** 9)).zfill(9)
+        self.check('POST /api/auth/otp/request', body={'phone': phone, 'purpose': 'signup'})
+        code = harness.inbox(phone)[-1]
+        wrong = '000000' if code != '000000' else '111111'
+        self.check('POST /api/auth/otp/verify', case='wrong-code', body={'phone': phone, 'purpose': 'signup', 'code': wrong}, status=400)
+        proof = self.check('POST /api/auth/otp/verify', body={'phone': phone, 'purpose': 'signup', 'code': code})['proof']
+        self.check('POST /api/auth/register', case='with-proof', status=201, body={
+            'role': 'farmer', 'fullName': 'Code Person', 'phone': phone, 'password': PASSWORD, 'proof': proof, 'session': 'cookie'})
+        self.check('POST /api/auth/otp/request', case='phone-taken', body={'phone': phone, 'purpose': 'signup'}, status=409)
+
+    def test_otp_bad_requests(self):
+        self.check('POST /api/auth/otp/request', case='bad-phone', body={'phone': '123', 'purpose': 'signup'}, status=400)
+        self.check('POST /api/auth/otp/request', case='bad-purpose', body={'phone': '9876500000', 'purpose': 'verify'}, status=400)
+        self.check('POST /api/auth/register', case='no-proof', status=400, body={
+            'role': 'farmer', 'fullName': 'No Proof', 'phone': '9876500001', 'password': PASSWORD, 'proof': 'nonsense'})
+
+    def test_otp_login(self):
+        u = self.farmer()
+        self.check('POST /api/auth/otp/request', case='login', body={'phone': u.phone, 'purpose': 'login'})
+        code = harness.inbox(u.phone)[-1]
+        self.check('POST /api/auth/otp/verify', case='login', body={'phone': u.phone, 'purpose': 'login', 'code': code, 'role': 'farmer'})
+        self.check('POST /api/auth/otp/verify', case='login-no-account', body={'phone': '9876500002', 'purpose': 'login', 'code': '123456'}, status=400)
+
+    def test_password_reset(self):
+        u = self.farmer()
+        self.check('POST /api/auth/otp/request', case='reset', body={'phone': u.phone, 'purpose': 'reset'})
+        proof = self.need('POST', '/api/auth/otp/verify', {'phone': u.phone, 'purpose': 'reset', 'code': harness.inbox(u.phone)[-1]})['proof']
+        self.check('POST /api/auth/password/reset', body={'phone': u.phone, 'proof': proof, 'password': 'reset-pass-3'})
+        self.check('POST /api/auth/password/reset', case='used-proof-wrong-password', body={'phone': u.phone, 'proof': proof, 'password': 'x'}, status=400)
+        self.check('GET /api/auth/me', u, case='after-reset', status=401)
+
+    def test_verify_the_number_on_an_account(self):
+        u = self.farmer()
+        self.check('POST /api/me/phone/request', u, case='already-verified', status=409)
+        self.database('UPDATE users SET phone_verified_at = NULL WHERE id = %s', u.id)
+        self.check('POST /api/me/phone/request', u)
+        self.check('POST /api/me/phone/verify', u, case='wrong-code', body={'code': '000000' if harness.inbox(u.phone)[-1] != '000000' else '111111'}, status=400)
+        self.check('POST /api/me/phone/verify', u, body={'code': harness.inbox(u.phone)[-1]})
+
+    def test_onboarding(self):
+        f = self.farmer()
+        self.check('POST /api/me/onboarding', f, case='no-location', body={}, status=400)
+        self.check('POST /api/me/onboarding', f, body={'location': 'Sinnar, Nashik, Maharashtra', 'fpo': 'Sinnar Growers'})
+        self.check('POST /api/me/onboarding', self.buyer(), case='buyer-needs-company', body={'location': 'Pune'}, status=400)
 
     def test_login(self):
         u = self.farmer()
@@ -536,25 +582,64 @@ class Kyc(Base):
     BUYER = {'pan': 'ABCDE1234F', 'gstin': '27ABCDE1234F1Z5', 'fssai': '12345678901234'}
 
     def test_submit(self):
-        self.check('PUT /api/kyc', self.buyer(), body=self.BUYER)
-        self.check('PUT /api/kyc', self.operator(), case='fpo', body={'registration': 'REG-12345'})
+        b, o = self.buyer(), self.operator()
+        self.attach(b), self.attach(o, 'registration')
+        self.check('PUT /api/kyc', b, body=self.BUYER)
+        self.check('PUT /api/kyc', o, case='fpo', body={'registration': 'REG-12345'})
 
     def test_read(self):
         b = self.buyer()
         self.check('GET /api/kyc', b, case='none')
-        self.need('PUT', '/api/kyc', self.BUYER, b)
+        self.submit_kyc(b, self.BUYER)
         self.check('GET /api/kyc', b)
 
     def test_admin_queue(self):
         b = self.buyer()
-        self.need('PUT', '/api/kyc', self.BUYER, b)
+        self.submit_kyc(b, self.BUYER)
         # the queue is oldest-first and capped at 200, which a throwaway database never reaches
         self.check('GET /api/admin/kyc', self.admin(), query={'status': 'pending'}, focus=only('applications', 'userId', b.id))
 
     def test_admin_decision(self):
         b = self.buyer()
-        version = self.need('PUT', '/api/kyc', self.BUYER, b)['application']['version']
+        version = self.submit_kyc(b, self.BUYER)['application']['version']
         self.check('POST /api/admin/kyc/{id}/decision', self.admin(), params={'id': b.id}, body={'decision': 'approve', 'version': version, 'note': ''})
+
+
+class KycDocuments(Base):
+    def test_attach_list_read_remove(self):
+        import base64
+        b = self.buyer()
+        png = bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) + b'contract-test-image'
+        sent = base64.b64encode(png).decode()
+        doc = self.check('POST /api/kyc/documents', b, status=201, body={'kind': 'pan', 'filename': 'pan card.png', 'data': sent})['document']
+        self.check('GET /api/kyc/documents', b)
+        got = self.check('GET /api/kyc/documents/{id}', b, params={'id': doc['id']})
+        self.assertEqual(got['data'], sent)
+        self.check('DELETE /api/kyc/documents/{id}', b, params={'id': doc['id']})
+        self.check('GET /api/kyc/documents/{id}', b, case='removed', params={'id': doc['id']}, status=404)
+
+    def test_refusals(self):
+        import base64
+        b = self.buyer()
+        png = base64.b64encode(bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) + b'x').decode()
+        self.check('POST /api/kyc/documents', b, case='bad-kind', status=400, body={'kind': 'passport', 'data': png})
+        self.check('POST /api/kyc/documents', b, case='not-base64', status=400, body={'kind': 'pan', 'data': '!!not base64!!'})
+        self.check('POST /api/kyc/documents', b, case='wrong-type', status=415, body={'kind': 'pan', 'data': base64.b64encode(b'<html></html>').decode()})
+        big = base64.b64encode(bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) + b'0' * 1_100_000).decode()
+        self.check('POST /api/kyc/documents', b, case='too-large', status=413, body={'kind': 'pan', 'data': big})
+
+    def test_a_document_belongs_to_its_owner(self):
+        a, b = self.buyer(), self.buyer()
+        doc = self.attach(a)
+        self.check('GET /api/kyc/documents/{id}', b, case='not-yours', params={'id': doc['id']}, status=404)
+
+    def test_admin_reads_documents(self):
+        b = self.buyer()
+        doc = self.attach(b)
+        admin = self.admin()
+        self.check('GET /api/admin/kyc/{id}/documents', admin, params={'id': b.id}, focus=only('documents', 'id', doc['id']))
+        self.check('GET /api/admin/kyc/documents/{id}', admin, params={'id': doc['id']})
+        self.check('GET /api/admin/kyc/documents/{id}', admin, case='missing', params={'id': 999999999}, status=404)
 
 
 class Admin(Base):
@@ -930,7 +1015,7 @@ class Earnings(Base):
         farmer = self.farmer(fpo=operator.profile['fpo'])
         self.need('PUT', '/api/earnings/fpo-share', {'share': True}, farmer)
         self.order(farmer, stage=4)
-        version = self.need('PUT', '/api/kyc', {'registration': 'REG-12345'}, operator)['application']['version']
+        version = self.submit_kyc(operator, {'registration': 'REG-12345'})['application']['version']
         self.need('POST', f'/api/admin/kyc/{operator.id}/decision', {'decision': 'approve', 'version': version}, self.admin())
         self.check('GET /api/earnings', operator, case='fpo-verified', focus=lambda b: {**b, 'pools': b['pools'][:1]})
 

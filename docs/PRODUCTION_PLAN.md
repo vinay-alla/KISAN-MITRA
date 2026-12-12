@@ -242,7 +242,7 @@ done **by mode**, not by deleting `js/data.js`.
 **Status after P5 (9 December 2026):** the rows marked "Yes" in the two tables above are gone from the production path
 (demo mode off), by mode: `seed.catalogue_for(cfg)`, `js/production.js`, and the gates listed in [DATA.md](DATA.md). Still there: the
 MSP table (hand-kept, with sources), `D.SEED_BIDS` (offline demo only), `store.js`'s default location "Rangareddy District,
-Telangana" and `fpoJoined: true` (a stand-in profile value; P6 replaces it with the user's own), and the forecast file's age (data to 20 April 2026
+Telangana" and `fpoJoined: true` (a stand-in profile value; P6 replaces it with the user's own; **done in P6**: the default location is empty and the first-run screen sets `fpoJoined` from the FPO the user names), and the forecast file's age (data to 20 April 2026
 until the weekly retrain runs with a key).
 
 ---

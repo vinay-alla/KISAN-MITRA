@@ -97,6 +97,8 @@ def submit_kyc(ctx):
             raise conflict('Add your FPO name to your profile first.', 'no_fpo')
         fields['fpo'] = ctx.user['fpo']
         fields['registration'] = text(b.get('registration'), 'Registration number', min_len=5, max_len=40)
+    if not ctx.cfg.demo_mode and not ctx.db.one('SELECT 1 FROM kyc_documents WHERE user_id = ?', (ctx.user['id'],)):
+        raise conflict('Attach a photo or scan of your registration document first.', 'documents_required')
     with ctx.db.transaction() as c:
         c.execute('SELECT pg_advisory_xact_lock(?)', (ctx.user['id'],))      # two submissions at once must not both read the same version
         old = c.execute('SELECT version FROM kyc_applications WHERE user_id = ?', (ctx.user['id'],)).fetchone()
@@ -120,10 +122,12 @@ def kyc_queue(ctx):
     if status not in ('pending', 'approved', 'rejected'):
         raise bad('status must be pending, approved or rejected.')
     rows = ctx.db.all(
-        'SELECT k.*, u.full_name, u.company, u.phone_display, u.location, u.role FROM kyc_applications k JOIN users u ON u.id = k.user_id'
+        'SELECT k.*, u.full_name, u.company, u.phone_display, u.location, u.role, u.phone_verified_at,'
+        ' (SELECT COUNT(*) FROM kyc_documents d WHERE d.user_id = k.user_id) AS documents FROM kyc_applications k JOIN users u ON u.id = k.user_id'
         ' WHERE k.status = ? ORDER BY k.submitted_at LIMIT 200', (status,))
     return {'applications': [{**_kyc_dict(r), 'userId': r['user_id'], 'name': r['full_name'], 'company': r['company'],
-                              'phone': r['phone_display'], 'location': r['location'], 'role': r['role']} for r in rows]}
+                              'phone': r['phone_display'], 'location': r['location'], 'role': r['role'], 'documents': r['documents'],
+                              'phoneVerified': r['phone_verified_at'] is not None} for r in rows]}
 
 
 @route('POST', '/api/admin/kyc/<uid>/decision', auth='admin')

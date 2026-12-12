@@ -15,7 +15,7 @@ SAMPLE_LISTING = 'LOT-2242'          # a built-in sample listing (js/data.js, se
 
 
 class Production(ApiTestCase):
-    cfg_overrides = {'demo_mode': False}
+    cfg_overrides = {'demo_mode': False, 'require_otp': False}      # these tests are not about the phone code
 
     @classmethod
     def setUpClass(cls):
@@ -149,7 +149,8 @@ class StartingOnADatabaseThatHadTheSamples(unittest.TestCase):
         try:
             db, now = demo.db, int(time.time() * 1000)
             self.assertEqual(db.one('SELECT COUNT(*) AS n FROM pools')['n'], len(cat['pools']))
-            farmer = db.one("SELECT id FROM users WHERE role = 'farmer' AND is_demo = 1")['id']
+            db.write("INSERT INTO users(phone, phone_display, role, full_name, name, password_hash, created_at) VALUES ('9111111111','9111111111','farmer','Real Farmer','Real','x',?)", (now,))
+            farmer = db.one("SELECT id FROM users WHERE phone = '9111111111'")['id']
             db.write('INSERT INTO pool_contributions(pool_id, user_id, qty, updated_at) VALUES (?,?,?,?)', (kept_pool, farmer, 5, now))
             db.write('INSERT INTO trip_bookings(trip_id, user_id, qty, per_qtl, my_cost, created_at) VALUES (?,?,?,?,?,?)', (kept_trip, farmer, 5, 10, 50, now))
         finally:
@@ -158,6 +159,32 @@ class StartingOnADatabaseThatHadTheSamples(unittest.TestCase):
         try:
             self.assertEqual([r['id'] for r in production.db.all('SELECT id FROM pools')], [kept_pool], 'only the pool someone contributed to remains')
             self.assertEqual([r['id'] for r in production.db.all('SELECT id FROM shared_trips')], [kept_trip], 'only the trip someone booked remains')
+        finally:
+            production.close()
+
+
+class DemoAccountsAreClosedInProduction(unittest.TestCase):
+    """The demo accounts have a published password. A database that ran in demo mode must not keep them when switched to production."""
+
+    def test_switching_to_production_closes_them_and_leaves_real_users(self):
+        from server.app import App
+        from server.config import Config
+        from server.tests.testdb import TestSchema
+        schema = TestSchema()
+        self.addCleanup(schema.drop)
+        demo = App(Config(**schema.config(), quiet=True, secret='s', demo_mode=True))
+        try:
+            demo.db.write("INSERT INTO users(phone, phone_display, role, full_name, name, password_hash, created_at) VALUES ('9222222222','9222222222','buyer','Real Buyer','Real','x',?)", (int(time.time() * 1000),))
+            self.assertEqual(demo.db.one('SELECT COUNT(*) AS n FROM users WHERE is_demo = 1 AND deleted_at IS NULL')['n'], 3)
+        finally:
+            demo.close()
+        production = App(Config(**schema.config(), quiet=True, secret='s', demo_mode=False))
+        try:
+            self.assertEqual(production.db.one('SELECT COUNT(*) AS n FROM users WHERE is_demo = 1 AND deleted_at IS NULL')['n'], 0)
+            closed = production.db.all('SELECT phone, password_hash, full_name FROM users WHERE is_demo = 1')
+            self.assertEqual({r['password_hash'] for r in closed}, {''}, 'no password is left to guess')
+            self.assertTrue(all(r['phone'].startswith('deleted:') for r in closed))
+            self.assertEqual(production.db.one("SELECT full_name FROM users WHERE phone = '9222222222'")['full_name'], 'Real Buyer')
         finally:
             production.close()
 

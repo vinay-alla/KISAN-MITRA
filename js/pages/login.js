@@ -5,10 +5,11 @@ import { hashPassword, verifyPassword } from '../crypto.js';
 import * as D from '../data.js';
 import { t, tf } from '../i18n.js';
 import { icon, kisanMitraMark } from '../icons.js';
-import { remoteLogin, remoteRegister } from '../remote.js';
+import { remoteLogin, remoteLoginWithCode, remoteRegister } from '../remote.js';
 import { store } from '../store.js';
 import { toast } from '../ui.js';
 import { esc, isValidIndianMobile } from '../util.js';
+import { askForCode, codeStepHtml, countdown, loginLinksHtml, newPasswordHtml, readCode } from './otp-flow.js';
 import { navigateTo, wireLocateButton } from './shared.js';
 
 /* ---------------- LOGIN ---------------- */
@@ -94,7 +95,8 @@ export function renderLogin() {
       if (mode === 'login') {
         return `
           <div><label class="text-xs font-bold text-muted-foreground">${t('Phone Number')}</label><input id="lf-phone" placeholder="+91 98765 43210" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" /></div>
-          ${passwordField('lf-password', 'Password')}`;
+          ${passwordField('lf-password', 'Password')}
+          ${loginLinksHtml()}`;
       }
 
       const namePlaceholder = role === 'farmer' ? 'e.g. Ramesh Patil' : role === 'fpo_operator' ? 'e.g. Vikram Kulkarni' : 'e.g. Anjali Shah';
@@ -128,6 +130,89 @@ export function renderLogin() {
         const input = fieldsEl.querySelector(`#${btn.dataset.togglePw}`);
         input.type = input.type === 'password' ? 'text' : 'password';
       }));
+      fieldsEl.querySelector('#use-code')?.addEventListener('click', () => startFlow('login'));
+      fieldsEl.querySelector('#forgot-password')?.addEventListener('click', () => startFlow('reset'));
+    }
+
+    /* ---- one-time codes: sign up (when the server requires one), log in with a code, forgot password ---- */
+    /** @type {null | {kind: 'signup' | 'login' | 'reset', phone: string, stage: 'code' | 'password', body?: object, proof?: string}} */
+    let flow = null;
+    let stopCountdown = () => {};
+
+    function leaveFlow() {
+      stopCountdown();
+      flow = null;
+      fieldsEl.innerHTML = fieldsHtml(); styleButtons(); wireExtras(); clearError();
+    }
+
+    function showCodeStep() {
+      if (!flow) return;
+      fieldsEl.innerHTML = codeStepHtml(flow.phone);
+      fieldsEl.querySelector('#change-number').addEventListener('click', leaveFlow);
+      fieldsEl.querySelector('#resend-code').addEventListener('click', async () => {
+        if (!flow || busy) return;
+        clearError();
+        try { stopCountdown(); stopCountdown = countdown(fieldsEl.querySelector('#resend-code'), await askForCode(flow.phone, flow.kind)); } catch (e) { showError(e.message); }
+      });
+      stopCountdown = countdown(fieldsEl.querySelector('#resend-code'), startingWait);
+      styleButtons();
+      fieldsEl.querySelector('#lf-code').focus();
+    }
+
+    let startingWait = 30;
+    // Asks for a code for `phone` and moves to the code screen.
+    async function beginCodeStep(kind, phone, body) {
+      setBusy(true);
+      try {
+        startingWait = await askForCode(phone, kind);
+        flow = { kind, phone, stage: 'code', body };
+        setBusy(false);
+        showCodeStep();
+      } catch (e) {
+        setBusy(false);
+        showError(apiErrorText(e));
+      }
+    }
+
+    function startFlow(kind) {
+      clearError();
+      const phone = fieldsEl.querySelector('#lf-phone')?.value.trim() || '';
+      if (!isValidIndianMobile(phone)) { showError('Enter a valid 10-digit mobile number (starting 6–9).'); return; }
+      beginCodeStep(kind, phone);
+    }
+
+    async function submitFlow() {
+      if (!flow || busy) return;
+      clearError();
+      if (flow.stage === 'password') {
+        const pw = fieldsEl.querySelector('#lf-new-password').value;
+        if (pw.length < 6 || pw.length > 128) { showError('Password must be 6–128 characters.'); return; }
+        if (pw !== fieldsEl.querySelector('#lf-new-password2').value) { showError('Passwords do not match.'); return; }
+        setBusy(true);
+        try {
+          await api.post('api/auth/password/reset', { phone: flow.phone, proof: flow.proof, password: pw }, { auth: false });
+          setBusy(false);
+          mode = 'login';
+          leaveFlow();
+          toast('Password changed. Log in with your new password.', { tone: 'success', icon: 'checkCircle' });
+        } catch (e) { setBusy(false); showError(apiErrorText(e)); }
+        return;
+      }
+      const code = readCode(fieldsEl.querySelector('#lf-code').value);
+      if (!code) { showError('Enter the 6-digit code.'); return; }
+      const { kind, phone } = flow;
+      if (kind === 'login') { await viaApi(() => remoteLoginWithCode({ phone, code, role })); return; }
+      setBusy(true);
+      try {
+        const { proof } = await api.post('api/auth/otp/verify', { phone, purpose: kind, code }, { auth: false });
+        setBusy(false);
+        if (kind === 'signup') { await viaApi(() => remoteRegister({ ...flow.body, proof })); return; }
+        flow.proof = proof;
+        flow.stage = 'password';
+        stopCountdown();
+        fieldsEl.innerHTML = newPasswordHtml();
+        styleButtons();
+      } catch (e) { setBusy(false); showError(apiErrorText(e)); }
     }
 
     function showError(msg) {
@@ -139,11 +224,11 @@ export function renderLogin() {
     function styleButtons() {
       roleBtns.forEach((b) => { b.dataset.active = String(b.dataset.role === role); });
       modeBtns.forEach((b) => { b.className = `mode-btn rounded-lg py-2 text-sm font-bold transition ${b.dataset.mode === mode ? 'bg-card shadow text-primary' : 'text-muted-foreground'}`; });
-      submitBtn.textContent = mode === 'signup' ? t('Create my account') : t('Log In');
+      submitBtn.textContent = flow ? t(flow.stage === 'password' ? 'Set a new password' : 'Verify and continue') : mode === 'signup' ? t('Create my account') : t('Log In');
       demoBtn.textContent = role === 'farmer' ? 'Try Demo Farmer Account (Ramesh Patil)'
         : role === 'fpo_operator' ? 'Try Demo FPO Operator Account (Vikram Kulkarni)'
         : 'Try Demo Buyer Account (AgroFresh Exports)';
-      demoBtn.classList.toggle('hidden', api.online && !api.demoMode);   // the server has switched demo accounts off
+      demoBtn.classList.toggle('hidden', (api.online && !api.demoMode) || !!flow);   // the server has switched demo accounts off
     }
 
     // Sign-in against the backend: its messages are already user-ready, except the role mismatch.
@@ -197,17 +282,18 @@ export function renderLogin() {
     }
 
     roleBtns.forEach((b) => b.addEventListener('click', () => {
-      role = b.dataset.role; liveWeather = null;
+      role = b.dataset.role; liveWeather = null; stopCountdown(); flow = null;
       fieldsEl.innerHTML = fieldsHtml(); styleButtons(); wireExtras(); clearError();
     }));
 
     modeBtns.forEach((b) => b.addEventListener('click', () => {
-      mode = b.dataset.mode; liveWeather = null;
+      mode = b.dataset.mode; liveWeather = null; stopCountdown(); flow = null;
       fieldsEl.innerHTML = fieldsHtml(); styleButtons(); wireExtras(); clearError();
     }));
 
     submitBtn.addEventListener('click', async () => {
       if (busy) return;
+      if (flow) { await submitFlow(); return; }
       clearError();
       const phone = fieldsEl.querySelector('#lf-phone').value.trim();
       const password = fieldsEl.querySelector('#lf-password').value;
@@ -250,10 +336,12 @@ export function renderLogin() {
           : {};
         const weatherPatch = liveWeather != null ? { weather: liveWeather } : {};
         if (api.online) {
-          await viaApi(() => remoteRegister({
+          const body = {
             role, fullName, phone, password, location, language: store.get().language, ...weatherPatch,
             ...(role === 'buyer' ? { company: extra.company } : {}), ...(role === 'fpo_operator' ? { fpo: extra.fpo } : {}),
-          }));
+          };
+          if (api.otpRequired) { await beginCodeStep('signup', phone, body); return; }      // the code comes first; the account is made after it
+          await viaApi(() => remoteRegister(body));
           return;
         }
         setBusy(true);

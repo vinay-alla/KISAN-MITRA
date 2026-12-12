@@ -5,6 +5,7 @@ import {
   FPO_OPERATOR_BOTTOM_NAV, FPO_OPERATOR_MORE_NAV, ALERTS,
 } from './data.js';
 import { ROUTES, renderDynamic, setNavigator } from './pages.js';
+import { needsWelcome } from './pages/welcome.js';
 import { closeModal, openModal, toast } from './ui.js';
 import { store } from './store.js';
 import { t, tf, currentLangCode } from './i18n.js';
@@ -268,7 +269,10 @@ function render() {
   // Auth guard: no session -> force login (except the login page itself).
   if (!user && path !== '/login') { location.hash = '#/login'; return; }
   // Already logged in -> skip the login page.
-  if (user && path === '/login') { location.hash = '#/'; return; }
+  if (user && path === '/login') { location.hash = needsWelcome() ? '#/welcome' : '#/'; return; }
+  // A new real account says where it is before anything else (see pages/welcome.js).
+  if (needsWelcome() && path !== '/welcome') { location.hash = '#/welcome'; return; }
+  if (path === '/welcome' && !needsWelcome()) { location.hash = '#/'; return; }
   // Role-scoped routes (see ROLE_RESTRICTED_PATHS); unlisted paths are shared by every role.
   if (user && !canAccess(user.role, path, user.isAdmin)) { location.hash = '#/'; return; }
 
@@ -295,7 +299,7 @@ function render() {
   const heading = mainEl.querySelector('h1');
   document.title = heading ? `${heading.textContent.trim()} · Kisan Mitra` : 'Kisan Mitra';
 
-  const showChrome = path !== '/login';
+  const showChrome = path !== '/login' && path !== '/welcome';
   headerEl.classList.toggle('hidden', !showChrome);
   bottomNavEl.classList.toggle('hidden', !showChrome);
   if (showChrome) {
@@ -333,7 +337,7 @@ window.addEventListener('km:live', (e) => {
   const badge = document.getElementById('live-badge');
   if (badge) badge.classList.toggle('hidden', !e.detail);
 });
-window.addEventListener('km:unread', () => { if (currentPath() !== '/login') renderHeader(currentPath()); });
+window.addEventListener('km:unread', () => { if (currentPath() !== '/login' && currentPath() !== '/welcome') renderHeader(currentPath()); });
 
 // Pilot feedback: one modal for every page (the button lives on the profile screens).
 document.addEventListener('click', (e) => {
@@ -390,7 +394,7 @@ document.addEventListener('click', (e) => {
 window.addEventListener('km:synced', () => {
   const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if (typing || document.querySelector('#modal-root [role="dialog"], [role="dialog"][aria-modal="true"]')) return;
-  if (currentPath() === '/login') return;
+  if (currentPath() === '/login' || currentPath() === '/welcome') return;
   if (currentPath().startsWith('/chats')) return;     // the chat pages refresh themselves, without jumping to the top
   render();
 });

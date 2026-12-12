@@ -675,12 +675,12 @@ class SharedDemoAccounts(ApiTestCase):
 
     def test_health_lists_live_features(self):
         f = self.ok('GET', '/api/health')['features']
-        self.assertEqual(set(f), {'ai', 'livePrices', 'forecast', 'realtime', 'demoAccounts'})
+        self.assertEqual(set(f), {'ai', 'livePrices', 'forecast', 'realtime', 'demoAccounts', 'otp', 'otpRequired', 'cookieSessions'})
         self.assertTrue(f['demoAccounts'] and f['realtime'])
 
 
 class ProductionMode(ApiTestCase):
-    cfg_overrides = {'demo_mode': False}
+    cfg_overrides = {'demo_mode': False, 'require_otp': False}      # these tests are not about the phone code
 
     def test_demo_accounts_and_grievance_shortcut_disabled(self):
         self.err('POST', '/api/auth/login', {'phone': '9876543210', 'password': 'demo123'}, status=401)

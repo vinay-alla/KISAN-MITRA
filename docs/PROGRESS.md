@@ -10,7 +10,57 @@ The steps are described in [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md), section 8. 
 | P3 FastAPI | **Done on this machine** (commit "FastAPI on uvicorn with the same API contract (P3)") |
 | P4 Redis, worker, scheduler | **Done on this machine** (commit "Redis for events, limits and jobs; worker and scheduler (P4)"). CI and Render not yet run |
 | P5 Real data only | **Done on this machine** (commit "Real data only: price ingestion, forecasts in the database, no sample data in production (P5)"). Ingestion **not run against the live data.gov.in API** (no key) |
-| P6 to P10 | Not started |
+| P6 Phone codes, cookie sessions, KYC documents | **Done on this machine** (commit "Phone codes, cookie sessions, first-run screen, KYC documents (P6)"). **MSG91 never called for real**, see below |
+| P7 to P10 | Not started |
+
+## P6: phone codes, cookie sessions, first-run screen, KYC documents (12 December 2026)
+
+Decisions you made: MSG91 for SMS; password sign-in kept and codes added; KYC files in PostgreSQL until P7; cookie + CSRF on the app's own origin, Bearer tokens kept for scripts and other origins.
+
+### What was done
+
+- **Phone codes** (`server/otp.py`, `sms.py`, `routes_otp.py`; table `otp_codes`): 6 digits, stored only as a keyed hash bound to number and purpose, 5 minutes, one use,
+  5 guesses (counted atomically, so parallel guesses cannot exceed it), one code per 30 s per number, 5 per number and 20 per address per hour, 30 wrong codes per address per 15 min.
+  Used for sign-up (a signed 10-minute `proof` goes into `register`), login with a code, forgot password (`/auth/password/reset`, signs out everywhere) and verifying the number of an
+  existing account. Sign-up requires a proof when `KM_REQUIRE_OTP` is on (default with demo mode off). Login and reset answer the same for numbers with and without an account.
+  Development senders (`memory`, `console`, `file`) are refused with demo mode off unless `KM_DEV_SMS=1`.
+- **Cookie sessions + CSRF** (`server/sessions.py`): `km_session` (`HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS) and a readable `km_csrf`; writes need `X-CSRF-Token` and a same-site `Origin`/`Referer`.
+  A browser on the server's origin asks for `session: "cookie"` and never receives the token; the page keeps a marker. Bearer still works and needs no CSRF token.
+- **First-run screen** (`#/welcome`, `POST /api/me/onboarding`): location, company or FPO. Shown only on a real server (demo mode off). Existing users were marked set up by the migration.
+  The stand-ins `Rangareddy District, Telangana` and `fpoJoined: true` are gone from a real user's path.
+- **KYC documents** (`kyc_documents`, `server/routes_kyc_docs.py`): JPEG/PNG/PDF by magic bytes, 1 MB each (`KM_KYC_MAX_BYTES`), 6 per account, owner and admins only, admin reads audited, kept when approved,
+  deleted with the account. A real server needs one before `PUT /api/kyc`. The page shrinks photos to fit. Admin panel shows the count, whether the phone is verified, and a viewer.
+- **Demo accounts out of production:** starting a demo-off server on a database that had them closes them like deleted accounts (no name, number or password left).
+- Migration `0003`; six languages for every new string; new settings in [API.md](API.md#configuration) and [DEPLOY.md](DEPLOY.md).
+
+### API contract: what changed
+
+Additive only (see `tests/contract/README.md`): 12 new routes, `user.phoneVerified` and `user.onboarded`, `features.otp|otpRequired|cookieSessions` on `/api/health`, `documents` and `phoneVerified` on the admin KYC queue,
+request fields `proof` and `session`. With demo mode off: register without a proof is `400 phone_not_verified` / `503 otp_unavailable`, and `PUT /api/kyc` without a document is `409 documents_required`.
+
+### Verified, and how (this machine; PostgreSQL 16 and Redis 7 in Docker)
+
+| Check | Result |
+|---|---|
+| Server (`unittest`, PostgreSQL 16 + Redis 7) | 485 tests OK, 6 skipped (the skips are the same optional-service cases as before) |
+| New: `server/tests/test_otp.py` | codes (expiry, replay, wrong and parallel guesses, purposes, limits), sign in and reset by code, cookies and CSRF (flags, other-site origin, proxy host), first-run screen, KYC documents (type by bytes, size, count, ownership, admin audit), MSG91 call against a stand-in, development senders refused |
+| API contract (`tests/contract/run_local.py`, four passes: stand-ins / no keys x demo on / off) | 167 + 167 + 174 + 174 tests OK; snapshots re-recorded, changes are additive only |
+| ML pipeline (`unittest`) | 36 OK, 2 skipped |
+| Front end | 301 OK (11 new in `tests/otp-ui.test.js`), typecheck clean, six-language coverage passes. The new test caught an unescaped phone number in the code screen; fixed |
+| Browser (Playwright) | 22 pass. New: wrong then right code, the cookie is `HttpOnly` and the page holds no token, first-run screen blocks other pages, login with a code and password reset, document attach/remove. The demo-off server uses the file sender |
+
+### Not verified
+
+- **MSG91 has never been called.** The request (`POST {base}/api/v5/otp` with `authkey` header, `template_id`, `mobile` as `91`+10 digits, our own `otp`, `otp_expiry`) was written from third-party SDK descriptions because MSG91's own pages were not reachable; only a stand-in was tested. You need an account, a DLT sender and an approved template, then send yourself a code and check the response (we require `"type": "success"`).
+- No real SMS has been delivered, so delivery time, cost and DLT behaviour are unknown.
+- The cookie `Secure` flag over real HTTPS and behind Render's proxy is tested with a simulated `X-Forwarded-Proto`, not on Render.
+- KYC documents are not encrypted at rest and not scanned for malware (P7 and P8).
+- A phone number is verified as "can receive a code", not as belonging to that person; PAN and GSTIN are still format-checked only.
+- Not run: CI, a different machine. Translations are AI-written. Two requests at the same instant could slip one extra code past the resend wait (the address limit still holds).
+
+### Next
+
+P7: object storage for documents, notifications, payments.
 
 ## P5: real data only (9 December 2026)
 

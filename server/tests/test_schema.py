@@ -27,7 +27,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from legacy_sqlite_schema import SQLITE_SCHEMA  # noqa: E402
 SOFT_DELETED = {'users', 'lots', 'orders'}
-ADDED_LATER = {'ingestion_runs', 'forecast_runs', 'forecast_series'}      # not in the SQLite schema: added by migration 0002
+ADDED_LATER = {'ingestion_runs', 'forecast_runs', 'forecast_series', 'otp_codes', 'kyc_documents'}      # not in the SQLite schema: added by migrations 0002 and 0003
+ADDED_COLUMNS = {'users': {'phone_verified_at', 'onboarded_at'}}                                          # migration 0003
 MONEY = {
     'lots.asking_price', 'offers.price', 'offers.amount', 'orders.rate', 'orders.amount', 'demands.price',
     'pools.base_price', 'shared_trips.rate_per_km', 'shared_trips.solo_rate_per_km', 'trip_bookings.per_qtl',
@@ -76,7 +77,7 @@ class NothingIsLostTests(unittest.TestCase):
 
     def test_same_columns_plus_soft_delete(self):
         for name, table in self.old.items():
-            extra = {'deleted_at'} if name in SOFT_DELETED else set()
+            extra = ({'deleted_at'} if name in SOFT_DELETED else set()) | ADDED_COLUMNS.get(name, set())
             self.assertEqual({c.name for c in self.new[name].columns}, set(table['columns']) | extra, name)
 
     def test_same_primary_keys_nullability_and_defaults(self):
@@ -192,15 +193,8 @@ def migration_sql(direction, revision):
 
 @unittest.skipUnless(HAVE_PACKAGES, 'pip install -r requirements.txt to check the PostgreSQL schema')
 class MigrationTests(unittest.TestCase):
-    """While there is one migration it must create exactly what the models describe. When a second one is
-    added, replace the first test with Alembic's compare_metadata against a real PostgreSQL."""
-
-    def test_the_migrations_together_create_exactly_the_models(self):
-        from_models = []
-        engine = create_mock_engine('postgresql+psycopg://', lambda ddl, *a, **k: from_models.append(
-            str(ddl.compile(dialect=engine.dialect)).strip() + ';\n'))
-        schema.metadata.create_all(engine, checkfirst=False)
-        self.assertEqual(statements(migration_sql('upgrade', 'head')), statements(''.join(from_models)))
+    """That the migrations together create exactly what the models describe is checked against a real PostgreSQL in
+    test_postgres_rules.py (Alembic's compare_metadata), since a migration that adds a column cannot be compared as text."""
 
     def test_downgrade_removes_every_table(self):
         sql = migration_sql('downgrade', 'head:base')

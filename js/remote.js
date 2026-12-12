@@ -318,21 +318,22 @@ export async function initRemote() {
 
 // Sign-in through the API. Returns the server user; throws ApiError (message is user-ready).
 export async function remoteLogin({ phone, password, role }) {
-  const { token, user } = await api.post('api/auth/login', { phone, password, role }, { auth: false });
-  api.setToken(token);
-  store.clearUserData();
-  store.login(user);
-  loadOutbox();
-  await flushOutbox();
-  await pull();
-  resetLive();
-  connectLive();
-  return user;
+  return startSession(await api.post('api/auth/login', { phone, password, role, ...api.sessionRequest() }, { auth: false }));
 }
 
+// Sign-in with a code sent to the phone (the code was asked for with purpose 'login').
+export async function remoteLoginWithCode({ phone, code, role }) {
+  return startSession(await api.post('api/auth/otp/verify', { phone, code, role, purpose: 'login', ...api.sessionRequest() }, { auth: false }));
+}
+
+// `proof` comes from a verified sign-up code when the server requires one.
 export async function remoteRegister(fields) {
-  const { token, user } = await api.post('api/auth/register', fields, { auth: false });
-  api.setToken(token);
+  return startSession(await api.post('api/auth/register', { ...fields, ...api.sessionRequest() }, { auth: false }));
+}
+
+async function startSession(answer) {
+  api.keepSession(answer);
+  const { user } = answer;
   store.clearUserData();
   store.login(user);
   loadOutbox();

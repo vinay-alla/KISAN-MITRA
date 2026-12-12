@@ -11,7 +11,7 @@ export const LANGUAGES = LANGS.map((l) => l.name);
 
 export function defaultState() {
   return {
-    location: 'Rangareddy District, Telangana',
+    location: '',
     startedCrop: null,
     likedPosts: [],
     postLikes: {},

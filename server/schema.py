@@ -13,7 +13,7 @@ The allowed values below are written out rather than imported, so that a change 
 change. server/tests/test_schema.py fails if they drift from the application's own lists.
 """
 from sqlalchemy import (BigInteger, CheckConstraint, Date, DateTime, Double, ForeignKey, Identity, Index, Integer,
-                        MetaData, Numeric, SmallInteger, Text, UniqueConstraint, text)
+                        LargeBinary, MetaData, Numeric, SmallInteger, Text, UniqueConstraint, text)
 from sqlalchemy.orm import DeclarativeBase, mapped_column
 
 NAMING = {
@@ -25,6 +25,9 @@ NAMING = {
 }
 
 USER_ROLES = ('farmer', 'buyer', 'fpo_operator')
+OTP_PURPOSES = ('signup', 'login', 'reset', 'verify')
+KYC_DOCUMENT_KINDS = ('pan', 'gstin', 'fssai', 'registration', 'other')
+KYC_DOCUMENT_TYPES = ('image/jpeg', 'image/png', 'application/pdf')
 LANGUAGES = ('English', 'हिंदी', 'বাংলা', 'मराठी', 'తెలుగు', 'தமிழ்')
 LOT_STATUSES = ('Recommendation Ready', 'Offer Accepted', 'Pending Pickup', 'Payment Received', 'Sold')
 GRADES = ('Premium Quality', 'Grade A', 'Grade B')
@@ -134,7 +137,24 @@ class User(Base):
     created_at = stamp()
     last_login_at = stamp(nullable=True)
     deleted_at = stamp(nullable=True)
+    phone_verified_at = stamp(nullable=True)       # a code sent to this number was entered
+    onboarded_at = stamp(nullable=True)            # the first-run screens were completed
     __table_args__ = (one_of('role', USER_ROLES), one_of('language', LANGUAGES), zero_or_one('is_demo'))
+
+
+class OtpCode(Base):
+    """A one-time code sent to a phone. Only a keyed hash of the code is stored, and a code works once."""
+    __tablename__ = 'otp_codes'
+    id = serial()
+    phone = required(Text)
+    purpose = required(Text)
+    code_hash = required(Text)
+    created_at = stamp()
+    expires_at = stamp()
+    attempts = required(Integer, server_default=text('0'))
+    consumed_at = stamp(nullable=True)
+    ip = optional(Text)
+    __table_args__ = (one_of('purpose', OTP_PURPOSES), not_negative('attempts'), Index(None, 'phone', 'created_at'), Index(None, 'expires_at'))
 
 
 class Session(Base):
@@ -166,6 +186,21 @@ class Suspension(Base):
     lifted_by = user_ref(nullable=True)
     __table_args__ = (Index(None, 'user_id', 'lifted_at'),
                       only_while('uq_suspensions_open_per_user', ['user_id'], 'lifted_at IS NULL'))
+
+
+class KycDocument(Base):
+    """A scan or photo a buyer or FPO attached to their KYC application. Kept in the database until object storage (P7)."""
+    __tablename__ = 'kyc_documents'
+    id = serial()
+    user_id = user_ref('CASCADE')
+    kind = required(Text)
+    filename = required(Text)
+    content_type = required(Text)
+    size = required(Integer)
+    sha256 = required(Text)
+    data = required(LargeBinary)
+    uploaded_at = stamp()
+    __table_args__ = (one_of('kind', KYC_DOCUMENT_KINDS), one_of('content_type', KYC_DOCUMENT_TYPES), positive('size'), Index(None, 'user_id'))
 
 
 class KycApplication(Base):

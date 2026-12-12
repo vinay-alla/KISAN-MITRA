@@ -24,6 +24,7 @@ DB_URL = os.environ.get('KM_CONTRACT_DATABASE_URL', '')      # the server's Post
 DB_SCHEMA = os.environ.get('KM_CONTRACT_DB_SCHEMA', '')
 STUBS = os.environ.get('KM_CONTRACT_STUBS') == '1'      # AI, price and push services are the local stand-ins
 RECORD = os.environ.get('KM_CONTRACT_RECORD') == '1'
+SMS_FILE = os.environ.get('KM_CONTRACT_SMS_FILE', '')      # where the server's development sender writes each code (run_local.py sets it)
 SNAPSHOTS = Path(__file__).with_name('snapshots.json')
 
 PASSWORD = 'contract-test-1'      # a made-up password for the accounts these tests create
@@ -79,6 +80,23 @@ def features():
         health = request('GET', '/api/health').body
         _features = {**health['features'], 'demoMode': health['demoMode'], 'push': None}
     return _features
+
+
+def inbox(phone):
+    """The codes the server "sent" to this number, oldest first (it writes them to a file instead of sending an SMS)."""
+    if not SMS_FILE or not os.path.exists(SMS_FILE):
+        return []
+    with open(SMS_FILE, encoding='utf-8') as f:
+        return [m['code'] for m in map(json.loads, filter(None, (line.strip() for line in f))) if m['phone'] == phone]
+
+
+def get_proof(phone):
+    """Asks for a sign-up code, reads it from the inbox and trades it for the proof that registration takes."""
+    asked = request('POST', '/api/auth/otp/request', {'phone': phone, 'purpose': 'signup'})
+    assert asked.status == 200, asked.body
+    done = request('POST', '/api/auth/otp/verify', {'phone': phone, 'purpose': 'signup', 'code': inbox(phone)[-1]})
+    assert done.status == 200, done.body
+    return done.body['proof']
 
 
 def demo_only(test):
@@ -168,6 +186,8 @@ class ContractCase(unittest.TestCase):
         phone = '9' + ''.join(secrets.choice('0123456789') for _ in range(9))
         body = {'role': role, 'fullName': f'Contract {role.split("_")[0].title()}', 'phone': phone, 'password': PASSWORD,
                 'location': 'Nashik, Maharashtra', **extra}
+        if features().get('otp'):          # a code first, as a person does; always, so the request has the same shape in every pass
+            body['proof'] = get_proof(phone)
         d = self.need('POST', '/api/auth/register', body, status=201)
         return User(role, d['token'], d['user'], phone)
 
@@ -231,6 +251,25 @@ class ContractCase(unittest.TestCase):
         url = DB_URL.replace('postgresql+psycopg://', 'postgresql://', 1)
         with psycopg.connect(url, autocommit=True, options=f'-c search_path={DB_SCHEMA}' if DB_SCHEMA else None) as db:
             db.execute('UPDATE contracts SET window_start = %s, window_end = %s WHERE id = %s', (today(start), today(end), cid))
+
+    def database(self, sql, *args):
+        """For what no route can do (see backdate_contract)."""
+        if not DB_URL:
+            self.skipTest('set KM_CONTRACT_DATABASE_URL (the PostgreSQL the server uses)')
+        import psycopg
+        url = DB_URL.replace('postgresql+psycopg://', 'postgresql://', 1)
+        with psycopg.connect(url, autocommit=True, options=f'-c search_path={DB_SCHEMA}' if DB_SCHEMA else None) as db:
+            db.execute(sql, args)
+
+    def attach(self, who, kind='pan'):
+        """A business verification in production needs a document attached first. Each call sends a different file."""
+        import base64
+        png = bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) + secrets.token_bytes(24)
+        return self.need('POST', '/api/kyc/documents', {'kind': kind, 'filename': 'proof.png', 'data': base64.b64encode(png).decode()}, who, status=201)['document']
+
+    def submit_kyc(self, who, body):
+        self.attach(who)
+        return self.need('PUT', '/api/kyc', body, who)
 
     def price(self, mandi=None, crop='Onion', price=1750, day=0):
         mandi = mandi or f'Contract Market {uid_text()}'

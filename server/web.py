@@ -119,7 +119,7 @@ class Edge:
         if not self.cfg.cors_origin:
             return []
         return [(b'access-control-allow-origin', self.cfg.cors_origin.encode()), (b'vary', b'Origin'),
-                (b'access-control-allow-headers', b'Authorization, Content-Type, X-Admin-Key'),
+                (b'access-control-allow-headers', b'Authorization, Content-Type, X-Admin-Key, X-CSRF-Token'),
                 (b'access-control-allow-methods', b'GET, POST, PUT, PATCH, DELETE, OPTIONS'), (b'access-control-max-age', b'600')]
 
     async def __call__(self, scope, receive, send):
@@ -199,7 +199,8 @@ async def raw_context(request: Request) -> Ctx:
     return Ctx(app=km, method=request.method, path=scope['path'],
                query=urllib.parse.parse_qs(scope['query_string'].decode('latin-1')),
                headers=dict(headers), ip=client_ip(km.cfg, headers, (scope.get('client') or ('-', 0))[0]),
-               raw_body=await request.body(), params=dict(request.path_params))
+               raw_body=await request.body(), params=dict(request.path_params),
+               secure=scope.get('scheme') == 'https' or (km.cfg.trust_proxy and dict(headers).get('x-forwarded-proto', '').lower() == 'https'))
 
 
 def _guarded(km, work):
@@ -232,7 +233,10 @@ def make_endpoint(fn, auth, roles):
             check_access(ctx, auth, roles)       # the guard and the route share one worker thread and one connection
             return km.invoke(fn, ctx, auth)
         status, result = _guarded(km, work)
-        return result_response(status, result)
+        response = result_response(status, result)
+        for line in ctx.cookies:
+            response.headers.append('set-cookie', line)
+        return response
 
     endpoint.__name__ = fn.__name__
     endpoint.__doc__ = fn.__doc__

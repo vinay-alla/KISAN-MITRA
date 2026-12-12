@@ -359,7 +359,7 @@ test('a demo visitor cannot take over the shared account', async ({ page }) => {
   const status = await page.evaluate(async () => {
     const response = await fetch('./api/me', {
       method: 'DELETE',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('kisanmitra:token')}` },
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.cookie.split('; ').find((c) => c.startsWith('km_csrf=')).slice(9) },   // the session is a cookie; the page proves it is the app with this header
       body: JSON.stringify({ password: 'demo123' }),
     });
     return response.status;

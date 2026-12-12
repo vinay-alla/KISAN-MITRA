@@ -3,7 +3,7 @@ import json
 import secrets
 from datetime import date
 
-from . import forecasts, messages
+from . import forecasts, messages, otp, sessions
 from .admin import suspended_error
 from .core import (NOT_SUSPENDED, account, audit, grievance_dict, lot_dict, offer_dict, order_dict, refuse_for_demo, reputations, require_role,
                    route, suspension, user_public)
@@ -23,7 +23,15 @@ def _issue_token(ctx, user_id):
     exp = now + ctx.cfg.token_ttl_s * 1000
     ctx.db.write('INSERT INTO sessions(id, user_id, created_at, expires_at, ip, user_agent) VALUES (?,?,?,?,?,?)',
                           (jti, user_id, now, exp, ctx.ip, ctx.headers.get('user-agent', '')[:200]))
-    return ctx.app.signer.sign({'sub': user_id, 'jti': jti, 'exp': exp // 1000}), exp
+    token = ctx.app.signer.sign({'sub': user_id, 'jti': jti, 'exp': exp // 1000})
+    sessions.set_cookies(ctx, token, exp, jti)          # a browser on this origin uses the cookie; scripts use the token
+    return token, exp
+
+
+def session_payload(ctx, user, token, exp, b, *, own=True):
+    """The answer to a sign-in. A browser that asks for `session: "cookie"` is not given the token at all: it stays out of the page's reach."""
+    out = {'expiresAt': iso(exp), 'user': account(ctx.db, user) if own else user_public(user)}
+    return out if b.get('session') == 'cookie' else {'token': token, **out}
 
 
 def _user_by_id(ctx, uid):
@@ -33,7 +41,8 @@ def _user_by_id(ctx, uid):
 @route('GET', '/api/health', auth='none')
 def health(ctx):
     features = {'ai': bool(ctx.cfg.ai_key), 'livePrices': bool(ctx.cfg.mandi_api_key), 'forecast': forecasts.is_live(ctx.db.conn(), ctx.cfg),
-                'realtime': True, 'demoAccounts': ctx.cfg.demo_mode}
+                'realtime': True, 'demoAccounts': ctx.cfg.demo_mode, 'otp': otp.available(ctx.cfg), 'otpRequired': bool(ctx.cfg.require_otp),
+                'cookieSessions': True}
     return {'status': 'ok', 'time': iso(now_ms()), 'demoMode': ctx.cfg.demo_mode, 'liveMandi': features['livePrices'],
             'ai': features['ai'], 'forecast': features['forecast'], 'realtime': True, 'online': sum(ctx.app.hub.online().values()),
             'features': features, 'forecastDataThrough': forecasts.data_through(ctx.db.conn())}
@@ -69,6 +78,12 @@ def register(ctx):
     if not isinstance(password, str) or not 6 <= len(password) <= 128:
         raise bad('Password must be 6-128 characters.', 'invalid_password')
     language = b.get('language') if b.get('language') in LANGUAGES else 'English'
+    verified = False
+    if ctx.cfg.require_otp or b.get('proof'):
+        if ctx.cfg.require_otp:
+            otp.require_available(ctx.cfg)
+        otp.check_proof(ctx.app, b.get('proof'), phone_key(b['phone']), 'signup')
+        verified = True
     location = text(b.get('location'), 'Location', max_len=80, required=False)
     company = text(b.get('company'), 'Company', max_len=80, required=False) or None
     fpo = text(b.get('fpo'), 'FPO', max_len=80, required=False) or None
@@ -83,15 +98,15 @@ def register(ctx):
         if c.execute('SELECT 1 FROM users WHERE phone = ?', (key,)).fetchone():
             raise conflict('An account with this phone number already exists.', 'phone_taken')
         cur = c.execute(
-            'INSERT INTO users(phone, phone_display, role, full_name, name, password_hash, location, company, fpo, language, profile_json, created_at, last_login_at)'
-            ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
+            'INSERT INTO users(phone, phone_display, role, full_name, name, password_hash, location, company, fpo, language, profile_json, created_at, last_login_at, phone_verified_at)'
+            ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
             (key, str(b['phone']).strip()[:20], role, full_name, full_name.split(' ')[0], pw_hash, location, company, fpo, language,
-             json.dumps({**profile, 'memberSince': date.today().strftime('%b %Y')}), now, now))
+             json.dumps({**profile, 'memberSince': date.today().strftime('%b %Y')}), now, now, now if verified else None))
         uid = cur.fetchone()['id']
     ctx.user = _user_by_id(ctx, uid)
     audit(ctx, 'register', 'user', str(uid), uid)
     token, exp = _issue_token(ctx, uid)
-    return 201, {'token': token, 'expiresAt': iso(exp), 'user': user_public(ctx.user)}
+    return 201, session_payload(ctx, ctx.user, token, exp, b, own=False)
 
 
 @route('POST', '/api/auth/login', auth='none')
@@ -121,12 +136,13 @@ def login(ctx):
     ctx.user = row
     audit(ctx, 'login', 'user', str(row['id']))
     token, exp = _issue_token(ctx, row['id'])
-    return {'token': token, 'expiresAt': iso(exp), 'user': account(ctx.db, row)}
+    return session_payload(ctx, row, token, exp, b)
 
 
 @route('POST', '/api/auth/logout')
 def logout(ctx):
     ctx.db.write('UPDATE sessions SET revoked = 1 WHERE id = ?', (ctx.session_id,))
+    sessions.clear_cookies(ctx)
     return {'ok': True}
 
 
@@ -134,6 +150,7 @@ def logout(ctx):
 def logout_all(ctx):
     refuse_for_demo(ctx, 'sign everyone out of it')
     ctx.db.write('UPDATE sessions SET revoked = 1 WHERE user_id = ?', (ctx.user['id'],))
+    sessions.clear_cookies(ctx)
     return {'ok': True}
 
 
@@ -144,7 +161,31 @@ def me(ctx):
 
 @route('PATCH', '/api/me')
 def update_profile(ctx):
+    _update_profile(ctx, ctx.body())
+    return {'user': account(ctx.db, _user_by_id(ctx, ctx.user['id']))}
+
+
+@route('POST', '/api/me/onboarding')
+def onboarding(ctx):
+    """The first-run screens: where you farm or trade, and the name of your business or FPO. Saves them and marks the account as set up."""
     b = ctx.body()
+    if ctx.user['is_demo']:
+        refuse_for_demo(ctx, 'set it up')
+    role = ctx.user['role']
+    if not isinstance(b.get('location'), str) or len(b['location'].strip()) < 2:
+        raise bad('Tell us where you are (village, district, state).', 'location_required')
+    if role == 'buyer' and not (isinstance(b.get('company'), str) and b['company'].strip()):
+        raise bad('Enter your company or firm name.', 'company_required')
+    if role == 'fpo_operator' and not (isinstance(b.get('fpo'), str) and b['fpo'].strip()):
+        raise bad('Enter the name of your FPO.', 'fpo_required')
+    allowed = {k: b[k] for k in ('location', 'company', 'fpo', 'designation', 'language') if k in b}
+    _update_profile(ctx, allowed)
+    ctx.db.write('UPDATE users SET onboarded_at = COALESCE(onboarded_at, ?) WHERE id = ?', (now_ms(), ctx.user['id']))
+    audit(ctx, 'onboarded', 'user', str(ctx.user['id']))
+    return {'user': account(ctx.db, _user_by_id(ctx, ctx.user['id']))}
+
+
+def _update_profile(ctx, b):
     if ctx.user['is_demo']:
         if any(k in b for k in ('fullName', 'company', 'fpo', 'designation')):
             refuse_for_demo(ctx, 'rename it')
@@ -178,7 +219,6 @@ def update_profile(ctx):
         with ctx.db.transaction() as c:
             c.execute(f'UPDATE users SET {", ".join(sets)} WHERE id = ?', (*args, ctx.user['id']))
             _recheck_if_renamed(c, ctx.user)
-    return {'user': account(ctx.db, _user_by_id(ctx, ctx.user['id']))}
 
 
 def _recheck_if_renamed(conn, before):
@@ -230,7 +270,7 @@ def delete_account(ctx):
 # password left, so that they still point at someone.
 _PERSONAL = (('sessions', 'user_id'), ('push_subscriptions', 'user_id'), ('notifications', 'user_id'), ('price_alerts', 'user_id'),
              ('alert_events', 'user_id'), ('bookings', 'user_id'), ('pool_contributions', 'user_id'), ('trip_bookings', 'user_id'),
-             ('crop_checks', 'user_id'), ('price_reports', 'user_id'), ('kyc_applications', 'user_id'), ('fpo_shares', 'farmer_id'),
+             ('crop_checks', 'user_id'), ('price_reports', 'user_id'), ('kyc_applications', 'user_id'), ('kyc_documents', 'user_id'), ('fpo_shares', 'farmer_id'),
              ('fpo_verifications', 'user_id'), ('admins', 'user_id'), ('user_activity', 'user_id'), ('demands', 'buyer_id'),
              ('demand_responses', 'farmer_id'), ('chat_blocks', 'blocker_id'), ('chat_blocks', 'blocked_id'))
 
@@ -243,6 +283,7 @@ def remove_account(conn, uid, now):
     conn.execute('UPDATE lots SET deleted_at = ?, updated_at = ? WHERE user_id = ? AND deleted_at IS NULL', (now, now, uid))
     for table, column in _PERSONAL:
         conn.execute(f'DELETE FROM {table} WHERE {column} = ?', (uid,))
+    conn.execute('DELETE FROM otp_codes WHERE phone = (SELECT phone FROM users WHERE id = ?)', (uid,))      # codes are kept by number
     conn.execute("UPDATE users SET deleted_at = ?, phone = ?, phone_display = '', full_name = 'Deleted user', name = 'Deleted user',"
                  " password_hash = '', location = '', company = NULL, fpo = NULL, profile_json = '{}' WHERE id = ?",
                  (now, f'deleted:{uid}', uid))

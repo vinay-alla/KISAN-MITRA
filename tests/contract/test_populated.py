@@ -164,7 +164,7 @@ class Populated(ContractCase):
     def test_admin_reviewed(self):
         admin = self.admin()
         buyer = self.buyer()
-        version = self.need('PUT', '/api/kyc', {'pan': 'ABCDE1234F', 'gstin': '27ABCDE1234F1Z5'}, buyer)['application']['version']
+        version = self.submit_kyc(buyer, {'pan': 'ABCDE1234F', 'gstin': '27ABCDE1234F1Z5'})['application']['version']
         self.need('POST', f'/api/admin/kyc/{buyer.id}/decision', {'decision': 'approve', 'version': version, 'note': 'Checked.'}, admin)
         self.check('GET /api/admin/kyc', admin, case='approved', query={'status': 'approved'}, focus=only('applications', 'userId', buyer.id))
         self.check('GET /api/kyc', buyer, case='approved')
@@ -189,7 +189,7 @@ class Populated(ContractCase):
         self.lot(farmer, crop=pool['crop'])
         self.need('PUT', f"/api/pools/{pool['id']}/contribution", {'qty': 1}, farmer)
         try:
-            version = self.need('PUT', '/api/kyc', {'registration': 'REG-12345'}, operator)['application']['version']
+            version = self.submit_kyc(operator, {'registration': 'REG-12345'})['application']['version']
             self.need('POST', f'/api/admin/kyc/{operator.id}/decision', {'decision': 'approve', 'version': version}, admin)
             self.check('GET /api/earnings', operator, case='fpo-populated', focus=lambda b: {**b, 'pools': b['pools'][:1]})
             self.check('GET /api/earnings', farmer, case='sharing')

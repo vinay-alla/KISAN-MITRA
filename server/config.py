@@ -84,4 +84,24 @@ class Config:
         extra_hosts = [h.strip().lower() for h in env('KM_PUSH_ALLOWED_HOSTS', '').split(',') if h.strip()]
         self.push_allowed_hosts = tuple(overrides.get('push_allowed_hosts') or ()) or (
             'fcm.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com', 'push.apple.com', *extra_hosts)
+        # Phone one-time codes. A real sender is needed (MSG91). `memory`, `console` and `file` only show the code to a developer, so
+        # they are refused with demo mode off unless KM_DEV_SMS=1 says this is a development or test server.
+        self.sms_provider = (overrides.get('sms_provider', env('KM_SMS_PROVIDER', '')) or '').strip().lower()
+        self.dev_sms = overrides.get('dev_sms', _flag('KM_DEV_SMS', False))
+        self.sms_file = overrides.get('sms_file') or env('KM_SMS_FILE') or ''
+        self.sms_base_url = (overrides.get('sms_base_url') or env('KM_SMS_BASE_URL') or 'https://control.msg91.com').rstrip('/')
+        self.msg91_auth_key = (overrides.get('msg91_auth_key', env('MSG91_AUTH_KEY', '')) or '').strip()
+        self.msg91_template_id = (overrides.get('msg91_template_id', env('MSG91_TEMPLATE_ID', '')) or '').strip()
+        # Sign-up needs a verified phone unless demo mode is on (a visitor to the demo has no phone to verify).
+        self.require_otp = overrides.get('require_otp', _flag('KM_REQUIRE_OTP', not self.demo_mode))
+        self.otp_ttl_s = int(overrides.get('otp_ttl_s') or env('KM_OTP_TTL') or 300)
+        self.otp_max_attempts = int(overrides.get('otp_max_attempts') or 5)
+        self.otp_resend_s = int(overrides.get('otp_resend_s') if overrides.get('otp_resend_s') is not None else env('KM_OTP_RESEND') or 30)
+        self.otp_per_phone_hour = int(overrides.get('otp_per_phone_hour') or env('KM_OTP_PER_PHONE_HOUR') or 5)
+        self.otp_per_ip_hour = int(overrides.get('otp_per_ip_hour') or env('KM_OTP_PER_IP_HOUR') or 20)
+        # Session cookie: `Secure` when the request came over HTTPS (or always when KM_COOKIE_SECURE=1).
+        self.cookie_secure = overrides.get('cookie_secure', _flag('KM_COOKIE_SECURE', False))
+        # KYC documents are kept in the database until object storage exists (P7).
+        self.kyc_max_bytes = int(overrides.get('kyc_max_bytes') or env('KM_KYC_MAX_BYTES') or 1_000_000)
+        self.kyc_max_documents = int(overrides.get('kyc_max_documents') or 6)
         self.quiet = overrides.get('quiet', False)

@@ -11,13 +11,13 @@ import uvicorn
 
 from .protocol import Protocol
 from .queueing import job_queue
-from . import admin, alerts, bus, contracts, forecasts, jobs, queueing, webpush, routes_admin, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_earnings, routes_forecast, routes_mandi, routes_market, routes_prices  # noqa: F401  (importing registers the routes)
+from . import admin, alerts, bus, contracts, forecasts, jobs, queueing, webpush, routes_admin, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_earnings, routes_forecast, routes_mandi, routes_market, routes_kyc_docs, routes_otp, routes_prices, sessions  # noqa: F401  (importing registers the routes)
 from .config import Config
 from .core import Ctx, admin_ok, is_admin, suspension
 from .db import Database
 from .events import discard_events, take_events
 from .security import TokenSigner, hash_password
-from .seed import remove_sample_catalogue, seed_catalogue, seed_demo_users
+from .seed import remove_demo_users, remove_sample_catalogue, seed_catalogue, seed_demo_users
 from .util import ApiError, now_ms
 from .web import build_asgi
 
@@ -50,6 +50,7 @@ class App:
                 seed_demo_users(self.db)
             else:
                 remove_sample_catalogue(self.db)
+                remove_demo_users(self.db)
         self.db.release()          # the starting thread does not keep a connection
 
     def close(self):
@@ -78,9 +79,14 @@ class App:
     # -- authentication ---------------------------------------------------
     def authenticate(self, ctx: Ctx):
         header = ctx.headers.get('authorization', '')
-        if not header.lower().startswith('bearer '):
+        if header.lower().startswith('bearer '):
+            raw = header[7:].strip()
+        else:       # a browser signed in by cookie (see sessions.py)
+            raw = sessions.parse_cookies(ctx.headers.get('cookie', '')).get(sessions.COOKIE, '')
+            ctx.via_cookie = bool(raw)
+        if not raw:
             raise ApiError(401, 'unauthenticated', 'Sign in to continue.')
-        payload = self.signer.verify(header[7:].strip())
+        payload = self.signer.verify(raw)
         if not payload:
             raise ApiError(401, 'invalid_token', 'Your session has expired. Please sign in again.')
         sess = self.db.one('SELECT * FROM sessions WHERE id = ?', (payload.get('jti'),))
@@ -94,6 +100,8 @@ class App:
             raise admin.suspended_error(banned)
         if sess['revoked']:
             raise ApiError(401, 'invalid_token', 'Your session has expired. Please sign in again.')
+        if ctx.via_cookie:
+            sessions.check_csrf(ctx, sess['id'])
         ctx.user, ctx.session_id = user, sess['id']
         self.activity.seen(user['id'])
 

@@ -22,6 +22,9 @@ class Ctx:
     session_id: str = ''
     _json: object = None
     admin_note: dict = field(default_factory=dict)      # what an admin route wants written in the audit entry
+    cookies: list = field(default_factory=list)         # Set-Cookie lines the route wants sent with its answer
+    secure: bool = False                                # the request came over HTTPS
+    via_cookie: bool = False                            # the session came from the cookie, not an Authorization header
 
     @property
     def db(self):
@@ -185,6 +188,7 @@ def user_public(row) -> dict:
     out = {
         'id': row['id'], 'role': row['role'], 'name': row['name'], 'fullName': row['full_name'],
         'phone': row['phone_display'], 'location': row['location'], 'language': row['language'],
+        'phoneVerified': row['phone_verified_at'] is not None, 'onboarded': row['onboarded_at'] is not None or bool(row['is_demo']),
     }
     if row['is_demo']:
         out['isDemo'] = True

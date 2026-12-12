@@ -15,9 +15,13 @@ python -m unittest discover -s server/tests -t .     # API tests
 
 ## Conventions
 
-- **Auth:** `Authorization: Bearer <token>` from `/auth/login` or `/auth/register`. Tokens are HMAC-signed,
-  expire after 7 days, and every token is tied to a server-side session row, so logout / password change
-  revokes it immediately.
+- **Auth:** two ways, both tied to a server-side session row (so logout / password change revokes them at once) and both
+  HMAC-signed, expiring after 7 days.
+  - `Authorization: Bearer <token>`: what scripts and a page on another origin use. The token comes from `/auth/login` or `/auth/register`.
+  - A cookie, for the app on the server's own origin: send `"session": "cookie"` with the sign-in and the answer has **no `token`**; the session is
+    in `km_session` (`HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS, path `/api`) and the page also gets `km_csrf`, which it must echo in the
+    `X-CSRF-Token` header on every request that is not a `GET`. A cookie request is also refused (`403 csrf`) when its `Origin` or `Referer` is
+    another site. A request with an `Authorization` header needs no CSRF token. Logout clears both cookies.
 - **Errors:** every non-2xx response is `{"error": {"code": "...", "message": "...", "details"?: {...}}}`.
   `message` is safe to show to a user; branch on `code`.
 - **IDs:** clients may mint `LOT-1234`, `OFR-1234`, `ORD-1234`, `GR-ABC123` ids so an optimistic UI and the
@@ -46,11 +50,16 @@ python -m unittest discover -s server/tests -t .     # API tests
 ### Accounts
 | | | |
 |---|---|---|
-| POST | `/auth/register` | `{role, fullName, phone, password, location?, company?, fpo?, language?, weather?}` → `201 {token, user}` |
-| POST | `/auth/login` | `{phone, password, role?}` → `{token, user}`. `401 invalid_credentials` (identical for unknown number and wrong password), `403 role_mismatch` only after the password is correct |
+| POST | `/auth/register` | `{role, fullName, phone, password, location?, company?, fpo?, language?, weather?, proof?, session?}` → `201 {token?, user}`. With `KM_REQUIRE_OTP` on (the default with demo mode off) `proof` is required: `400 phone_not_verified` without a valid one, `503 otp_unavailable` if the server cannot send codes. A valid proof marks the number verified |
+| POST | `/auth/login` | `{phone, password, role?, session?}` → `{token?, user}`. `401 invalid_credentials` (identical for unknown number and wrong password), `403 role_mismatch` only after the password is correct |
+| POST | `/auth/otp/request` | `{phone, purpose: "signup" \| "login" \| "reset"}` → `{sent, expiresIn, resendIn}`. Sends a 6-digit code. For `login` and `reset` the answer is the same whether or not the number has an account (and nothing is sent if it has none); `signup` for a number with an account is `409 phone_taken`. `429 otp_wait` (one code per `KM_OTP_RESEND` seconds per number), `429 rate_limited` (`KM_OTP_PER_PHONE_HOUR` per number, `KM_OTP_PER_IP_HOUR` per address), `502 sms_failed`, `503 otp_unavailable` |
+| POST | `/auth/otp/verify` | `{phone, purpose, code, role?, session?}`. A code is valid for `KM_OTP_TTL` seconds (300), works once, and dies after 5 wrong guesses; every failure is the same `400 invalid_code`. `signup` / `reset` → `{proof, expiresIn: 600}` (a signed token that is good for that number and purpose only); `login` → a session, like `/auth/login` |
+| POST | `/auth/password/reset` | `{phone, proof, password}`: a new password for whoever proved they hold the number (`purpose: "reset"`). Signs the account out everywhere |
 | POST | `/auth/logout`, `/auth/logout-all` | revoke this / every session |
 | GET | `/auth/me` | current user; `isAdmin` says whether the admin role is held |
 | PATCH | `/me` | `fullName, location, company (buyer), fpo, language, weather, designation` |
+| POST | `/me/onboarding` | `{location, company (buyer, required), fpo (FPO operator, required), language?}`: the first-run screen. Saves them and sets `user.onboarded`. The shared demo accounts count as set up and cannot use it |
+| POST | `/me/phone/request`, `/me/phone/verify` | send a code to the number on this account, then `{code}`: marks it verified (`user.phoneVerified`). `409 already_verified` |
 | POST | `/me/password` | `{currentPassword, newPassword}`; revokes the other sessions |
 | DELETE | `/me` | `{password}` — deletes the account and everything it owns |
 | GET | `/sync` | snapshot of everything the client mirrors for the signed-in user (lots, offers, orders, grievances, pool/trip totals, bookings, marketplace, `unreadNotifications`, `unreadChats`) |
@@ -79,7 +88,9 @@ python -m unittest discover -s server/tests -t .     # API tests
 |---|---|---|
 | GET/POST | `/grievances` | `{type, description (10–1000 chars), ref?, id?}` |
 | POST | `/grievances/{id}/advance` | **demo mode only** — stands in for a support agent |
-| GET / PUT | `/kyc` | buyer: `{pan, gstin, fssai?}` · FPO operator: `{registration}` → `{application}` with `status` `pending`, `approved` or `rejected` and the admin's `note`. Format checks only (the GSTIN must contain the PAN). Not for demo accounts |
+| GET / PUT | `/kyc` | buyer: `{pan, gstin, fssai?}` · FPO operator: `{registration}` → `{application}` with `status` `pending`, `approved` or `rejected` and the admin's `note`. Format checks only (the GSTIN must contain the PAN). Not for demo accounts. With demo mode off at least one document must be attached first (`409 documents_required`) |
+| GET / POST | `/kyc/documents` | the caller's own documents (`{documents: [{id, kind, filename, contentType, size, uploadedAt}], maxBytes, maxDocuments}`) / attach one: `{kind: pan\|gstin\|fssai\|registration\|other, filename?, data}` with `data` the file in base64 → `201 {document}`. The type comes from the file's first bytes (JPEG, PNG or PDF, else `415 unsupported_document`); `413 document_too_large`, `409 too_many_documents`, `409 duplicate_document`, `409 kyc_locked` once approved |
+| GET / DELETE | `/kyc/documents/{id}` | read back (`{document, data}`) / remove one of your own; anyone else's is `404` |
 | GET | `/pools` | rounds with live totals, tier status and the caller's share |
 | PUT/DELETE | `/pools/{id}/contribution` | farmer commits `{qty}`; limited to the quintals they have unsold of that crop and to the pool's remaining room |
 | GET | `/trips` | shared trips with seats left |
@@ -211,7 +222,8 @@ python scripts/make_admin.py <phone> --revoke
 | | | |
 |---|---|---|
 | GET | `/admin/metrics` | `{metrics: {users, activeUsers, lots, bids, orders, firstBid, alertTriggers}, grievances, queues}` |
-| GET | `/admin/kyc?status=pending` | applications with the applicant's name, phone and numbers |
+| GET | `/admin/kyc?status=pending` | applications with the applicant's name, phone and numbers, how many `documents` came with it and whether the `phoneVerified` |
+| GET | `/admin/kyc/{userId}/documents`, `/admin/kyc/documents/{id}` | the list of an applicant's documents; one document's bytes (`{document, data}`, base64). Both are written to the admin audit log |
 | POST | `/admin/kyc/{userId}/decision` | `{decision: "approve" \| "reject", note (required to reject), version}`; `409 stale_application` if the details changed since they were read |
 | GET | `/admin/grievances?status=all\|open\|resolved` | queue (escalated first, then oldest) with assignee, times and `overdue`, plus a response-time summary and the list of admins |
 | POST | `/admin/grievances/{id}/assign` | `{adminId?}` (default: yourself); a new grievance moves to *Under Review* |
@@ -269,6 +281,16 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 | `KM_NOTIFICATION_KEEP_DAYS` | `90` | the daily cleanup deletes notifications older than this |
 | `KM_SECRET` | generated, stored in the DB | token-signing secret (made once, safely, even if several servers start together) |
 | `KM_TOKEN_TTL` | `604800` | session lifetime, seconds |
+| `KM_SMS_PROVIDER` | unset | how one-time codes are sent: `msg91`, or `memory` / `console` / `file` (development: the code is shown to the developer, so these are refused with demo mode off unless `KM_DEV_SMS=1`) |
+| `MSG91_AUTH_KEY` / `MSG91_TEMPLATE_ID` | unset | MSG91 account key (a secret) and the id of the DLT-approved OTP template. **The MSG91 call has not been run against the real service** |
+| `KM_SMS_BASE_URL` | `https://control.msg91.com` | where the MSG91 call goes (tests point it at a stand-in) |
+| `KM_SMS_FILE` | unset | for `KM_SMS_PROVIDER=file`: each code is appended to this file as a JSON line (tests only) |
+| `KM_DEV_SMS` | `0` | allow the development senders with demo mode off (a development or test server only) |
+| `KM_REQUIRE_OTP` | `1` with demo mode off, else `0` | sign-up needs a verified phone |
+| `KM_OTP_TTL` / `KM_OTP_RESEND` | `300` / `30` | seconds a code is valid / seconds before the same number may ask again |
+| `KM_OTP_PER_PHONE_HOUR` / `KM_OTP_PER_IP_HOUR` | `5` / `20` | codes one number may ask for, and one address may ask for, per hour |
+| `KM_COOKIE_SECURE` | `0` | always add `Secure` to the session cookies (they get it anyway when the request came over HTTPS, or through a trusted proxy that says so) |
+| `KM_KYC_MAX_BYTES` | `1000000` | the largest KYC document (the file itself, before base64) |
 | `KM_DEMO_MODE` | `1` | seeds demo accounts (password `demo123`) and enables grievance advancing. **Set `0` for any real deployment** |
 | `KM_ADMIN_KEY` | unset | lets scripts call `/admin/*` with `X-Admin-Key` (people use the admin role instead) |
 | `KM_CORS_ORIGIN` | unset | allow a browser app on another origin (e.g. GitHub Pages); set the front end's backend with `localStorage['kisanmitra:apiBase']` |
@@ -300,8 +322,13 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 - Responses carry `nosniff`, `X-Frame-Options: DENY` and a strict referrer policy; API responses are `no-store`.
 - Admin routes are declared as such and checked centrally; the role cannot be granted over HTTP. There is no second factor for admins.
 - PAN, GSTIN and registration numbers are stored unencrypted and shown in full to admins and their owner only.
-- Not included (deliberately out of prototype scope): TLS (put it behind a reverse proxy), email/SMS OTP,
-  a CSP (the app loads Tailwind from a CDN), password-reset, and real payment rails.
+- One-time codes: 6 digits, stored only as a keyed hash bound to the number and purpose, valid 5 minutes, usable once, 5 guesses, limited per number and
+  per address. The code is never in an API answer or a log (the development senders are refused with demo mode off).
+- The session cookie is `HttpOnly` and `SameSite=Lax`; a write needs the CSRF token and a same-site `Origin`. Bearer tokens remain for scripts and for a page on
+  another origin (they are readable by that page's scripts, which is why the app on its own origin does not use them).
+- KYC documents are in PostgreSQL (JPEG, PNG or PDF by their first bytes, at most `KM_KYC_MAX_BYTES`, 6 per account), readable only by their owner and by admins, never listed to anyone else.
+  They are not encrypted at rest and not scanned for malware; object storage with encryption is P7.
+- Not included (deliberately out of scope so far): TLS (put it behind a reverse proxy), a CSP (the app loads Tailwind from a CDN), a second factor for admins, and real payment rails.
 
 ## Real-time, AI and operations (added)
 

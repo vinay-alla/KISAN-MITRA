@@ -25,6 +25,7 @@ def concrete(pattern, value):
 
 
 class Fuzz(ApiTestCase):
+    cfg_overrides = {'sms_provider': 'memory'}      # so the phone-code routes are reached, not refused as unavailable
     @classmethod
     def setUpClass(cls):
         super().setUpClass()

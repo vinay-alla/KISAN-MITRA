@@ -48,3 +48,19 @@ not compared, apart from those listed here. A new, missing or retyped field fail
 ## When the contract is changed on purpose
 
 Record again and review the diff of `snapshots.json` in the same commit as the change, with the reason.
+
+### Changed on purpose in P6 (phone codes, cookie sessions, onboarding, KYC documents)
+
+All additive; no recorded field was removed or retyped.
+
+- New routes: `POST /api/auth/otp/request`, `POST /api/auth/otp/verify`, `POST /api/auth/password/reset`, `POST /api/me/onboarding`,
+  `POST /api/me/phone/request`, `POST /api/me/phone/verify`, `GET|POST /api/kyc/documents`, `GET|DELETE /api/kyc/documents/{id}`,
+  `GET /api/admin/kyc/{id}/documents`, `GET /api/admin/kyc/documents/{id}`.
+- New fields: `user.phoneVerified` and `user.onboarded` (every answer that carries a user); `features.otp`, `features.otpRequired` and
+  `features.cookieSessions` on `/api/health`; `documents` and `phoneVerified` on each application of `GET /api/admin/kyc`.
+- New request fields: `proof` on register (the result of a verified code), `session: "cookie"` on register, login and `otp/verify`
+  (the answer then has no `token`; the session is in an `HttpOnly` cookie and writes need `X-CSRF-Token`).
+- New behaviour with demo mode off only (`require_otp` is on by default then): registering without a proof is `400 phone_not_verified` (or
+  `503 otp_unavailable` when the server has no way to send a code); `PUT /api/kyc` without an attached document is `409 documents_required`.
+  The four passes sign people up through a real code: the server writes each code to a file (`KM_SMS_PROVIDER=file`, development only) that the harness reads.
+- `snapshots.json` was re-recorded with `--record`; the two push entries (recorded where `cryptography` is installed) were kept from the previous file.

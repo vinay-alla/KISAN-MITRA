@@ -29,7 +29,9 @@ import stubs      # noqa: E402
 # Settings that would change what the server does, cleared so a developer's own environment cannot leak in.
 CLEARED = ('ANTHROPIC_API_KEY', 'DATA_GOV_IN_API_KEY', 'KM_VAPID_PUBLIC_KEY', 'KM_VAPID_PRIVATE_KEY', 'KM_VAPID_SUBJECT',
            'KM_PUSH_ALLOWED_HOSTS', 'KM_AI_BASE_URL', 'KM_MANDI_BASE_URL', 'KM_WEATHER_BASE_URL', 'KM_AI_MODEL', 'KM_AI_PER_HOUR',
-           'KM_CORS_ORIGIN', 'KM_TRUST_PROXY', 'KM_PROXY_HOPS', 'KM_CLIENT_IP_HEADER', 'KM_FORECAST_PATH', 'KM_FORECAST_MAX_AGE_DAYS', 'KM_ALLOW_SYNTHETIC_FORECAST', 'KM_TOKEN_TTL')
+           'KM_CORS_ORIGIN', 'KM_TRUST_PROXY', 'KM_PROXY_HOPS', 'KM_CLIENT_IP_HEADER', 'KM_FORECAST_PATH', 'KM_FORECAST_MAX_AGE_DAYS', 'KM_ALLOW_SYNTHETIC_FORECAST', 'KM_TOKEN_TTL',
+           'KM_SMS_PROVIDER', 'KM_DEV_SMS', 'KM_SMS_FILE', 'KM_SMS_BASE_URL', 'MSG91_AUTH_KEY', 'MSG91_TEMPLATE_ID', 'KM_REQUIRE_OTP', 'KM_OTP_TTL',
+           'KM_OTP_RESEND', 'KM_OTP_PER_PHONE_HOUR', 'KM_OTP_PER_IP_HOUR', 'KM_COOKIE_SECURE', 'KM_KYC_MAX_BYTES')
 
 
 def free_port():
@@ -50,12 +52,18 @@ def wait_for(base, process):
     raise SystemExit('the server did not answer')
 
 
-def make_admin(base, url, schema):
+def post(base, path, body):
+    req = urllib.request.Request(base + path, data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return json.loads(r.read())
+
+
+def make_admin(base, url, schema, sms_file):
     phone, password = '9' + ''.join(secrets.choice('0123456789') for _ in range(9)), secrets.token_urlsafe(12)
-    body = {'role': 'farmer', 'fullName': 'Contract Admin', 'phone': phone, 'password': password}
-    req = urllib.request.Request(base + '/api/auth/register', data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
-    with urllib.request.urlopen(req, timeout=15):
-        pass
+    post(base, '/api/auth/otp/request', {'phone': phone, 'purpose': 'signup'})
+    code = [json.loads(l)['code'] for l in Path(sms_file).read_text(encoding='utf-8').splitlines() if l.strip() and json.loads(l)['phone'] == phone][-1]
+    proof = post(base, '/api/auth/otp/verify', {'phone': phone, 'purpose': 'signup', 'code': code})['proof']
+    post(base, '/api/auth/register', {'role': 'farmer', 'fullName': 'Contract Admin', 'phone': phone, 'password': password, 'proof': proof})
     subprocess.run([sys.executable, str(ROOT / 'scripts' / 'make_admin.py'), phone], check=True, stdout=subprocess.DEVNULL,
                    env={**os.environ, 'KM_DATABASE_URL': url, 'KM_DB_SCHEMA': schema})
     return phone, password
@@ -68,6 +76,8 @@ def one_pass(name, with_stubs, record, pattern, demo):
     private = TestSchema()          # empty tables of its own, so a pass never sees another pass's data
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         port, admin_key = free_port(), secrets.token_urlsafe(18)
+        sms_file = str(Path(tmp) / 'sms.jsonl')      # the server's development sender writes each code here, and the tests read it back
+        env.update(KM_SMS_PROVIDER='file', KM_DEV_SMS='1', KM_SMS_FILE=sms_file, KM_OTP_RESEND='0', KM_OTP_PER_IP_HOUR='100000', KM_OTP_PER_PHONE_HOUR='100000')
         env.update(**private.env(), KM_JOBS_INLINE='1', KM_DEMO_MODE='1' if demo else '0', KM_REGISTER_LIMIT='100000', KM_ADMIN_KEY=admin_key,
                    KM_PRICE_CHECK_MINUTES='0', KM_CONTRACT_SWEEP_MINUTES='0', PYTHONIOENCODING='utf-8')
         extra = {}
@@ -89,9 +99,9 @@ def one_pass(name, with_stubs, record, pattern, demo):
         base = f'http://127.0.0.1:{port}'
         try:
             wait_for(base, server)
-            phone, password = make_admin(base, private.url, private.name)
+            phone, password = make_admin(base, private.url, private.name, sms_file)
             run_env = {**env, **extra, 'KM_CONTRACT_BASE_URL': base, 'KM_CONTRACT_ADMIN_PHONE': phone, 'KM_CONTRACT_ADMIN_PASSWORD': password,
-                       'KM_CONTRACT_ADMIN_KEY': admin_key, 'KM_CONTRACT_DATABASE_URL': private.url, 'KM_CONTRACT_DB_SCHEMA': private.name}
+                       'KM_CONTRACT_ADMIN_KEY': admin_key, 'KM_CONTRACT_SMS_FILE': sms_file, 'KM_CONTRACT_DATABASE_URL': private.url, 'KM_CONTRACT_DB_SCHEMA': private.name}
             if record:
                 run_env['KM_CONTRACT_RECORD'] = '1'
             print(f'\n== {name} ==', flush=True)

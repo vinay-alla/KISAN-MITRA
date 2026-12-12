@@ -74,8 +74,11 @@ def load_forecasts(app=None):
 
 
 def clean_sessions(app=None):
-    """Delete sessions that expired more than a day ago. Returns how many."""
-    return _run(app, lambda a: a.db.write('DELETE FROM sessions WHERE expires_at < ?', (now_ms() - SESSION_GRACE_MS,)).rowcount)
+    """Delete sessions that expired more than a day ago (and phone codes that did). Returns how many sessions."""
+    def work(a):
+        a.db.write('DELETE FROM otp_codes WHERE expires_at < ?', (now_ms() - SESSION_GRACE_MS,))
+        return a.db.write('DELETE FROM sessions WHERE expires_at < ?', (now_ms() - SESSION_GRACE_MS,)).rowcount
+    return _run(app, work)
 
 
 def clean_notifications(app=None):
