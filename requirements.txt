@@ -9,3 +9,6 @@ psycopg[binary]>=3.3,<4
 # Redis 7 holds live events, rate limits and caches; RQ runs background jobs on it (server/bus.py, server/jobs.py, server/worker.py).
 redis>=8.2,<9
 rq>=3.0,<4
+# Photos and documents live in an S3-compatible bucket (server/files.py); Pillow re-encodes pictures and removes their metadata.
+boto3>=1.40,<2
+Pillow>=11,<14

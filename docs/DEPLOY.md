@@ -93,11 +93,34 @@ The SQLite file is only read. Every table's row count is compared and printed. A
 dropped quietly: it is listed in the report and, unless you add `--accept-set-aside`, nothing is committed so you can look
 first. Keep the SQLite file until you are happy with the result.
 
+## Picture storage (S3)
+
+Without these settings, photos stay in the database as before. With `KM_S3_BUCKET`, `KM_S3_ACCESS_KEY` and `KM_S3_SECRET_KEY` (and `KM_S3_ENDPOINT` for a service other than Amazon S3, such as Cloudflare R2 or a self-hosted one),
+new photos and KYC documents go to the bucket, and `/api/health` reports `features.storage`. Make the bucket **private**: the app never needs it public, because pictures are served through
+`/api/files/...` with a short-lived signed address, and KYC documents only to their owner and to admins. Give the key pair read, write and delete on that one bucket and nothing else.
+
+Photos already in the database are moved by the worker's `migrate_files` job (hourly); a row is changed only after its object is stored, and one that cannot be read is counted and left as it was. To run it once by hand:
+`python -m server.files --migrate` (and `--clean` for the sweep of unused files). Back up the bucket as well as the database: a document lives in only one of them.
+
+**Not verified:** the storage code has been run only against a local stand-in for S3 (moto), not against a real bucket or a real provider.
+
+## Advance payments (Razorpay, test mode)
+
+With `KM_RAZORPAY_KEY_ID` and `KM_RAZORPAY_KEY_SECRET` set (test keys, `rzp_test_...`), an accepted bid asks the buyer for an advance (`KM_ADVANCE_PERCENT`, default 10 % of the amount) and the farmer's "Picked Up" step waits until it is paid.
+Add a webhook in the Razorpay dashboard pointing at `https://<your host>/api/payments/razorpay/webhook`, for the events `payment.captured`, `order.paid` and `payment.failed`, and put its secret in `KM_RAZORPAY_WEBHOOK_SECRET`.
+Money is recorded only after a signature is checked (the one Checkout gives the page, or the webhook's), and the worker's `reconcile_payments` job asks Razorpay about payments whose webhook never arrived.
+
+What this does **not** do: refunds, payouts to farmers, or holding money (it never touches it: Razorpay does). A second charge for an order that is already paid is marked for a manual refund in the Razorpay dashboard, not refunded.
+
+**Before real money:** live keys are ignored unless `KM_RAZORPAY_LIVE=1`, and that switch should wait for a legal check. Taking payments on behalf of others can need a payment-aggregator licence or an agreement with a licensed one in India,
+and the terms, refund and grievance flows have to say what happens to the money. That check has not been done and is not something this project can settle by itself.
+**Not verified:** the Razorpay calls follow Razorpay's public documentation and have only been run against a local stand-in, never against Razorpay itself.
+
 ## Price alerts and push notifications
 
 Alerts need prices: set `DATA_GOV_IN_API_KEY` (the worker's `price_check` job then ingests them, see [DATA.md](DATA.md); check `GET /api/admin/ingestion` after the first run), or load them through `POST /api/admin/mandi-prices`. For
 notifications while the app is closed, run `python scripts/make_vapid_keys.py` once and add the three
-`KM_VAPID_*` values to the service (the Docker image already includes the one package push needs). The
+`KM_VAPID_*` values to the service (the Docker image already includes the one package push needs). Messages go through a delivery queue (the `outbox` table: one row per phone, written in the same transaction as the notification, retried with growing waits, set aside after `KM_OUTBOX_MAX_ATTEMPTS` tries; `GET /api/admin/outbox` shows what is stuck). The
 check runs in the worker, queued by the scheduler (`docker compose up -d` starts both), so it keeps running whatever the web servers do; a host that puts the worker to sleep will check late.
 
 ## Keeping forecasts fresh

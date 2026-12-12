@@ -675,7 +675,7 @@ class SharedDemoAccounts(ApiTestCase):
 
     def test_health_lists_live_features(self):
         f = self.ok('GET', '/api/health')['features']
-        self.assertEqual(set(f), {'ai', 'livePrices', 'forecast', 'realtime', 'demoAccounts', 'otp', 'otpRequired', 'cookieSessions'})
+        self.assertEqual(set(f), {'ai', 'livePrices', 'forecast', 'realtime', 'demoAccounts', 'otp', 'otpRequired', 'cookieSessions', 'storage', 'payments'})
         self.assertTrue(f['demoAccounts'] and f['realtime'])
 
 

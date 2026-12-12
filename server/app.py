@@ -11,11 +11,12 @@ import uvicorn
 
 from .protocol import Protocol
 from .queueing import job_queue
-from . import admin, alerts, bus, contracts, forecasts, jobs, queueing, webpush, routes_admin, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_earnings, routes_forecast, routes_mandi, routes_market, routes_kyc_docs, routes_otp, routes_prices, sessions  # noqa: F401  (importing registers the routes)
+from . import admin, alerts, bus, contracts, forecasts, jobs, queueing, webpush, routes_admin, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_earnings, routes_forecast, routes_mandi, routes_market, routes_files, routes_kyc_docs, routes_otp, routes_payments, routes_prices, sessions  # noqa: F401  (importing registers the routes)
 from .config import Config
 from .core import Ctx, admin_ok, is_admin, suspension
 from .db import Database
-from .events import discard_events, take_events
+from .files import FileStore
+from .events import discard_events, take_events, take_outbox_wakeup
 from .security import TokenSigner, hash_password
 from .seed import remove_demo_users, remove_sample_catalogue, seed_catalogue, seed_demo_users
 from .util import ApiError, now_ms
@@ -42,6 +43,7 @@ class App:
         self.limiter = bus.RateLimiter(self.hub.redis, self.cfg.redis_prefix, quiet=self.cfg.quiet)
         self.cache = bus.Cache(self.hub.redis, self.cfg.redis_prefix, quiet=self.cfg.quiet)
         self.activity = admin.ActivityLog(self.db)
+        self.files = FileStore(self.cfg, self.signer) if self.cfg.storage_enabled else None      # pictures and documents; None = kept in the database
         self.dummy_hash = hash_password('not-a-real-password')
         if role == 'server':
             forecasts.import_file(self.db, self.cfg.forecast_path)      # the shipped file, stored once (see forecasts.py)
@@ -148,6 +150,8 @@ class App:
     def _publish(self, ctx: Ctx):
         for event_type, data, user_id, role in take_events():
             self.hub.publish(event_type, data, user_id=user_id, role=role)
+        if take_outbox_wakeup():
+            self.enqueue('deliver_outbox')          # the rows are committed; a worker takes them now (the scheduler is the safety net)
         if ctx.method == 'GET':
             return
         # Broadcast "something you may be looking at changed" hints; clients re-read via /api/sync.

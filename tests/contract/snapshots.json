@@ -1291,6 +1291,50 @@
    "type": "application/json"
   }
  },
+ "GET /api/admin/outbox [access]": {
+  "allowed": "admin",
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "buyer": [
+    403,
+    "forbidden"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ],
+   "fpo_operator": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "GET /api/admin/outbox [ok]": {
+  "request": {
+   "auth": "admin",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "counts": {
+     "dead": "number",
+     "gone": "number",
+     "pending": "number",
+     "sent": "number"
+    },
+    "dead": [],
+    "oldestPending": "null"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
  "GET /api/admin/stats [access]": {
   "allowed": "admin",
   "refused": {
@@ -3323,6 +3367,71 @@
    "type": "application/json"
   }
  },
+ "GET /api/files/{id} [ok]": {
+  "request": {
+   "auth": "none",
+   "body": null,
+   "query": [
+    "e",
+    "s"
+   ]
+  },
+  "response": {
+   "body": "string",
+   "cacheControl": "private, max-age=3600",
+   "requestId": true,
+   "status": 200,
+   "type": "image/jpeg"
+  }
+ },
+ "GET /api/files/{id} [tampered]": {
+  "request": {
+   "auth": "none",
+   "body": null,
+   "query": [
+    "e",
+    "s"
+   ]
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "not_found",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 404,
+   "type": "application/json"
+  }
+ },
+ "GET /api/files/{id} [unsigned]": {
+  "request": {
+   "auth": "none",
+   "body": null,
+   "query": [
+    "e",
+    "s"
+   ]
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "not_found",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 404,
+   "type": "application/json"
+  }
+ },
  "GET /api/forecast [no-match]": {
   "request": {
    "auth": "none",
@@ -3506,7 +3615,9 @@
      "livePrices": "boolean",
      "otp": "boolean",
      "otpRequired": "boolean",
-     "realtime": "boolean"
+     "payments": "boolean",
+     "realtime": "boolean",
+     "storage": "boolean"
     },
     "forecast": "boolean",
     "forecastDataThrough": "string",
@@ -3853,6 +3964,34 @@
      "crop": "string",
      "farmer": "string",
      "fpo": "string",
+     "grade": "string",
+     "harvestDate": "string",
+     "id": "string",
+     "location": "string",
+     "quantity": "number",
+     "status": "string",
+     "unit": "string",
+     "userPhoto": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "GET /api/lots/{id} [stored-picture]": {
+  "request": {
+   "auth": "farmer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "lot": {
+     "crop": "string",
+     "farmer": "string",
+     "fpo": "null",
      "grade": "string",
      "harvestDate": "string",
      "id": "string",
@@ -4276,6 +4415,7 @@
    "body": {
     "orders": [
      {
+      "advance": "null",
       "amount": "number",
       "buyer": "string",
       "crop": "string",
@@ -4306,6 +4446,7 @@
    "body": {
     "orders": [
      {
+      "advance": "null",
       "amount": "number",
       "buyer": "string",
       "crop": "string",
@@ -4357,6 +4498,7 @@
      }
     ],
     "order": {
+     "advance": "null",
      "amount": "number",
      "buyer": "string",
      "crop": "string",
@@ -4369,6 +4511,129 @@
      "stage": "number",
      "unit": "string"
     }
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "GET /api/orders/{id} [with-advance]": {
+  "request": {
+   "auth": "buyer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "events": [
+     {
+      "at": "number",
+      "stage": "string"
+     }
+    ],
+    "order": {
+     "advance": {
+      "amount": "number",
+      "paidAt": "null",
+      "status": "string"
+     },
+     "amount": "number",
+     "buyer": "string",
+     "crop": "string",
+     "date": "string",
+     "id": "string",
+     "lotId": "string",
+     "offerId": "string",
+     "quantity": "number",
+     "rate": "number",
+     "stage": "number",
+     "unit": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "GET /api/orders/{id}/payments [access]": {
+  "allowed": [
+   "buyer",
+   "farmer"
+  ],
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "fpo_operator": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "GET /api/orders/{id}/payments [none]": {
+  "request": {
+   "auth": "farmer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "payments": []
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "GET /api/orders/{id}/payments [ok]": {
+  "request": {
+   "auth": "farmer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "payments": [
+     {
+      "amount": "number",
+      "createdAt": "string",
+      "currency": "string",
+      "id": "number",
+      "orderId": "string",
+      "paidAt": "null",
+      "status": "string"
+     }
+    ]
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "GET /api/orders/{id}/payments [paid]": {
+  "request": {
+   "auth": "buyer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "payments": [
+     {
+      "amount": "number",
+      "createdAt": "string",
+      "currency": "string",
+      "id": "number",
+      "orderId": "string",
+      "paidAt": "string",
+      "status": "string"
+     }
+    ]
    },
    "cacheControl": "no-store",
    "requestId": true,
@@ -4943,6 +5208,7 @@
     ],
     "orders": [
      {
+      "advance": "null",
       "amount": "number",
       "buyer": "string",
       "crop": "string",
@@ -5243,6 +5509,7 @@
     ],
     "orders": [
      {
+      "advance": "null",
       "amount": "number",
       "buyer": "string",
       "crop": "string",
@@ -5382,6 +5649,7 @@
     ],
     "orders": [
      {
+      "advance": "null",
       "amount": "number",
       "buyer": "string",
       "crop": "string",
@@ -6164,6 +6432,48 @@
    "cacheControl": "no-store",
    "requestId": true,
    "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/admin/outbox/{id}/retry [access]": {
+  "allowed": "admin",
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "buyer": [
+    403,
+    "forbidden"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ],
+   "fpo_operator": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "POST /api/admin/outbox/{id}/retry [unknown]": {
+  "request": {
+   "auth": "admin",
+   "body": {},
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "not_found",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 404,
    "type": "application/json"
   }
  },
@@ -9144,6 +9454,7 @@
      "unit": "string"
     },
     "order": {
+     "advance": "null",
      "amount": "number",
      "buyer": "string",
      "crop": "string",
@@ -9187,6 +9498,7 @@
      "unit": "string"
     },
     "order": {
+     "advance": "null",
      "amount": "number",
      "buyer": "string",
      "crop": "string",
@@ -9715,6 +10027,234 @@
    "type": "application/json"
   }
  },
+ "POST /api/orders/{id}/payments [access]": {
+  "allowed": [
+   "buyer"
+  ],
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ],
+   "fpo_operator": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "POST /api/orders/{id}/payments [disabled]": {
+  "request": {
+   "auth": "buyer",
+   "body": {},
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "payments_unavailable",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 503,
+   "type": "application/json"
+  }
+ },
+ "POST /api/orders/{id}/payments [not-the-buyer]": {
+  "request": {
+   "auth": "farmer",
+   "body": {},
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "forbidden",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 403,
+   "type": "application/json"
+  }
+ },
+ "POST /api/orders/{id}/payments [ok]": {
+  "request": {
+   "auth": "buyer",
+   "body": {},
+   "query": []
+  },
+  "response": {
+   "body": {
+    "checkout": {
+     "amount": "number",
+     "currency": "string",
+     "keyId": "string",
+     "orderId": "string"
+    },
+    "payment": {
+     "amount": "number",
+     "createdAt": "string",
+     "currency": "string",
+     "id": "number",
+     "orderId": "string",
+     "paidAt": "null",
+     "status": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 201,
+   "type": "application/json"
+  }
+ },
+ "POST /api/orders/{id}/payments [resumed]": {
+  "request": {
+   "auth": "buyer",
+   "body": {},
+   "query": []
+  },
+  "response": {
+   "body": {
+    "checkout": {
+     "amount": "number",
+     "currency": "string",
+     "keyId": "string",
+     "orderId": "string"
+    },
+    "payment": {
+     "amount": "number",
+     "createdAt": "string",
+     "currency": "string",
+     "id": "number",
+     "orderId": "string",
+     "paidAt": "null",
+     "status": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/orders/{id}/payments/verify [access]": {
+  "allowed": [
+   "buyer"
+  ],
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ],
+   "fpo_operator": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "POST /api/orders/{id}/payments/verify [bad-signature]": {
+  "request": {
+   "auth": "buyer",
+   "body": {
+    "razorpayOrderId": "string",
+    "razorpayPaymentId": "string",
+    "razorpaySignature": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_signature",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
+ "POST /api/orders/{id}/payments/verify [disabled]": {
+  "request": {
+   "auth": "buyer",
+   "body": {
+    "razorpayOrderId": "string",
+    "razorpayPaymentId": "string",
+    "razorpaySignature": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "payments_unavailable",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 503,
+   "type": "application/json"
+  }
+ },
+ "POST /api/orders/{id}/payments/verify [ok]": {
+  "request": {
+   "auth": "buyer",
+   "body": {
+    "razorpayOrderId": "string",
+    "razorpayPaymentId": "string",
+    "razorpaySignature": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "order": {
+     "advance": {
+      "amount": "number",
+      "paidAt": "string",
+      "status": "string"
+     },
+     "amount": "number",
+     "buyer": "string",
+     "crop": "string",
+     "date": "string",
+     "id": "string",
+     "lotId": "string",
+     "offerId": "string",
+     "quantity": "number",
+     "rate": "number",
+     "stage": "number",
+     "unit": "string"
+    },
+    "status": "string"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
  "POST /api/orders/{id}/rating [access]": {
   "allowed": [
    "buyer",
@@ -9772,6 +10312,29 @@
    ]
   }
  },
+ "POST /api/orders/{id}/stage [advance-unpaid]": {
+  "request": {
+   "auth": "farmer",
+   "body": {
+    "stage": "number"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "advance_unpaid",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 409,
+   "type": "application/json"
+  }
+ },
  "POST /api/orders/{id}/stage [ok]": {
   "request": {
    "auth": "buyer",
@@ -9783,6 +10346,7 @@
   "response": {
    "body": {
     "order": {
+     "advance": "null",
      "amount": "number",
      "buyer": "string",
      "crop": "string",
@@ -9822,6 +10386,81 @@
    "requestId": true,
    "retryAfter": false,
    "status": 409,
+   "type": "application/json"
+  }
+ },
+ "POST /api/payments/razorpay/webhook [bad-signature]": {
+  "request": {
+   "auth": "none",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_signature",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
+ "POST /api/payments/razorpay/webhook [disabled]": {
+  "request": {
+   "auth": "none",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "webhook_unavailable",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 503,
+   "type": "application/json"
+  }
+ },
+ "POST /api/payments/razorpay/webhook [ok]": {
+  "request": {
+   "auth": "none",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "ok": "boolean"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/payments/razorpay/webhook [replayed]": {
+  "request": {
+   "auth": "none",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "duplicate": "boolean",
+    "ok": "boolean"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
    "type": "application/json"
   }
  },

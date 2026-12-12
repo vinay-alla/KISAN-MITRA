@@ -40,7 +40,7 @@ def _user_by_id(ctx, uid):
 
 @route('GET', '/api/health', auth='none')
 def health(ctx):
-    features = {'ai': bool(ctx.cfg.ai_key), 'livePrices': bool(ctx.cfg.mandi_api_key), 'forecast': forecasts.is_live(ctx.db.conn(), ctx.cfg),
+    features = {'storage': ctx.app.files is not None, 'payments': ctx.cfg.payments_enabled, 'ai': bool(ctx.cfg.ai_key), 'livePrices': bool(ctx.cfg.mandi_api_key), 'forecast': forecasts.is_live(ctx.db.conn(), ctx.cfg),
                 'realtime': True, 'demoAccounts': ctx.cfg.demo_mode, 'otp': otp.available(ctx.cfg), 'otpRequired': bool(ctx.cfg.require_otp),
                 'cookieSessions': True}
     return {'status': 'ok', 'time': iso(now_ms()), 'demoMode': ctx.cfg.demo_mode, 'liveMandi': features['livePrices'],
@@ -259,8 +259,11 @@ def delete_account(ctx):
     if ctx.db.one("SELECT 1 FROM contracts WHERE (farmer_id = ? OR buyer_id = ?) AND status IN ('accepted','active')", (ctx.user['id'], ctx.user['id'])):
         raise conflict('Finish or cancel your forward contracts before deleting your account.', 'open_contracts')
     audit(ctx, 'account_delete', 'user', str(ctx.user['id']))
+    documents = [r['storage_key'] for r in ctx.db.all("SELECT storage_key FROM files WHERE owner_id = ? AND kind = 'kyc_document'", (ctx.user['id'],))]
     with ctx.db.transaction() as c:
         remove_account(c, ctx.user['id'], now_ms())
+    if documents and ctx.app.files:          # the identity documents leave the bucket now, not at the next cleanup
+        ctx.app.files.remove_objects(documents)
     return {'ok': True}
 
 
@@ -283,6 +286,7 @@ def remove_account(conn, uid, now):
     conn.execute('UPDATE lots SET deleted_at = ?, updated_at = ? WHERE user_id = ? AND deleted_at IS NULL', (now, now, uid))
     for table, column in _PERSONAL:
         conn.execute(f'DELETE FROM {table} WHERE {column} = ?', (uid,))
+    conn.execute("DELETE FROM files WHERE owner_id = ? AND kind = 'kyc_document'", (uid,))        # (an object left behind is removed by files.clean)
     conn.execute('DELETE FROM otp_codes WHERE phone = (SELECT phone FROM users WHERE id = ?)', (uid,))      # codes are kept by number
     conn.execute("UPDATE users SET deleted_at = ?, phone = ?, phone_display = '', full_name = 'Deleted user', name = 'Deleted user',"
                  " password_hash = '', location = '', company = NULL, fpo = NULL, profile_json = '{}' WHERE id = ?",
@@ -299,12 +303,12 @@ def _marketplace_rows(ctx):
     return [r for r in rows if r['id'] not in skip]
 
 
-def market_lot(row, reps=None) -> dict:
+def market_lot(row, reps=None, file_url=None) -> dict:
     return {
         'id': row['id'], 'farmerLotId': row['id'], 'farmer': row['owner_name'], 'fpo': row['owner_fpo'], 'crop': row['crop'],
         'quantity': row['quantity'], 'unit': row['unit'], 'grade': row['grade'], 'location': row['location'],
         'distance': '—', 'askingPrice': row['asking_price'] or 0, 'harvestDate': row['harvest_date'], 'verified': True,
-        'userPhoto': row['photo'], 'farmerReputation': (reps or {}).get(row['user_id']),
+        'userPhoto': (file_url(row['photo_file_id']) if file_url else None) or row['photo'], 'farmerReputation': (reps or {}).get(row['user_id']),
     }
 
 
@@ -337,7 +341,7 @@ def sync(ctx):
     rated = [r['order_id'] for r in db.all('SELECT order_id FROM ratings WHERE rater_id = ?', (uid,))]
     return {
         'user': account(db, ctx.user),
-        'lots': [lot_dict(l) for l in lots],
+        'lots': [lot_dict(l, file_url=ctx.file_url) for l in lots],
         'lotStatus': {l['id']: l['status'] for l in lots},
         'acceptedOption': {l['id']: l['accepted_option'] for l in accepted},
         'offerAcceptedAt': {l['id']: l['accepted_at'] for l in accepted if l['accepted_at']},
@@ -349,7 +353,7 @@ def sync(ctx):
         'sharedTripBookings': {tid: {'qty': r['qty'], 'perQtl': r['per_qtl'], 'myCost': r['my_cost'], 'at': r['created_at']} for tid, r in mine_trip.items()},
         'tripOthers': {t['id']: t['base_booked_qtl'] + trip_totals.get(t['id'], 0) - (mine_trip[t['id']]['qty'] if t['id'] in mine_trip else 0) for t in trip_rows},
         'bookings': [{'type': b['type'], 'name': b['name'], 'date': b['created_at']} for b in db.all('SELECT * FROM bookings WHERE user_id = ? ORDER BY id', (uid,))],
-        'marketLots': [market_lot(r, reps) for r in market],
+        'marketLots': [market_lot(r, reps, ctx.file_url) for r in market],
         'ratedOrders': rated,
         'reputation': reps.get(uid),
         'contracts': contracts_now,

@@ -1,7 +1,8 @@
 """Documents (a scan or photo of a PAN card, a GST certificate, ...) attached to a KYC application.
 
-Kept in the database for now (at most `kyc_max_bytes` each, JPEG, PNG or PDF, checked by their first bytes, not by what the caller
-says they are); object storage replaces this in P7. Only the owner and an admin can read one, and an admin reading one is
+Stored in object storage when the server has it, in the database row otherwise (at most `kyc_max_bytes` each, JPEG, PNG or PDF, checked by
+their first bytes, not by what the caller says they are). A picture is re-encoded without its metadata (a phone photo carries the
+place it was taken); a PDF is kept exactly as sent. Only the owner and an admin can read one, and an admin reading one is
 written to the admin audit log like an action. Nothing here is ever shown to another user.
 """
 import base64
@@ -9,6 +10,7 @@ import binascii
 import hashlib
 import re
 
+from . import files
 from .core import audit, route, sensitive
 from .routes_admin import KYC_ROLES
 from .schema import KYC_DOCUMENT_KINDS
@@ -80,15 +82,31 @@ def upload_document(ctx):
         app_row = c.execute('SELECT status FROM kyc_applications WHERE user_id = ?', (ctx.user['id'],)).fetchone()
         if app_row and app_row['status'] == 'approved':
             raise conflict('Your application is approved. Change your details to start a new check before adding documents.', 'kyc_locked')
-        row = c.execute('INSERT INTO kyc_documents(user_id, kind, filename, content_type, size, sha256, data, uploaded_at) VALUES (?,?,?,?,?,?,?,?)'
+        stored, file_id = data, None
+        if ctx.app.files:            # the bytes go to the bucket; the row keeps only the file's id
+            if content_type != 'application/pdf':
+                stored, w, h = files.process_image(data, ctx.cfg.kyc_image_max_edge, quality=88)      # re-encoded: the metadata is gone
+                content_type = 'image/jpeg'
+            else:
+                w = h = None
+            file_id = ctx.app.files.save(c, ctx.user['id'], 'kyc_document', stored, content_type, w, h)
+        row = c.execute('INSERT INTO kyc_documents(user_id, kind, filename, content_type, size, sha256, data, file_id, uploaded_at) VALUES (?,?,?,?,?,?,?,?,?)'
                         ' RETURNING id, kind, filename, content_type, size, uploaded_at',
-                        (ctx.user['id'], kind, _filename(b.get('filename')), content_type, len(data), digest, data, now_ms())).fetchone()
+                        (ctx.user['id'], kind, _filename(b.get('filename')), content_type, len(stored), digest, None if file_id else stored, file_id, now_ms())).fetchone()
     audit(ctx, 'kyc_document_add', 'kyc_document', str(row['id']))
     return 201, {'document': _meta(row)}
 
 
-def _with_data(row):
-    return {'document': _meta(row), 'data': base64.b64encode(bytes(row['data'])).decode()}
+def _with_data(ctx, row):
+    """The document and its bytes, from the bucket or from the row, whichever holds them."""
+    if row['file_id']:
+        found = ctx.app.files.read(ctx.db, row['file_id']) if ctx.app.files else None
+        if not found:
+            raise ApiError(503, 'storage_unavailable', 'This document cannot be read right now. Try again in a minute.')
+        data = found[1]
+    else:
+        data = bytes(row['data'])
+    return {'document': _meta(row), 'data': base64.b64encode(data).decode()}
 
 
 @route('GET', '/api/kyc/documents/<doc_id>', roles=KYC_ROLES)
@@ -96,19 +114,21 @@ def read_document(ctx):
     row = ctx.db.one('SELECT * FROM kyc_documents WHERE id = ? AND user_id = ?', (_doc_id(ctx), ctx.user['id']))
     if not row:
         raise not_found('Document')
-    return _with_data(row)
+    return _with_data(ctx, row)
 
 
 @route('DELETE', '/api/kyc/documents/<doc_id>', roles=KYC_ROLES)
 def delete_document(ctx):
     with ctx.db.transaction() as c:
-        row = c.execute('SELECT id FROM kyc_documents WHERE id = ? AND user_id = ?', (_doc_id(ctx), ctx.user['id'])).fetchone()
+        row = c.execute('SELECT id, file_id FROM kyc_documents WHERE id = ? AND user_id = ?', (_doc_id(ctx), ctx.user['id'])).fetchone()
         if not row:
             raise not_found('Document')
         app_row = c.execute('SELECT status FROM kyc_applications WHERE user_id = ?', (ctx.user['id'],)).fetchone()
         if app_row and app_row['status'] == 'approved':
             raise conflict('Your application is approved, so its documents stay on record.', 'kyc_locked')
         c.execute('DELETE FROM kyc_documents WHERE id = ?', (row['id'],))
+    if row['file_id'] and ctx.app.files:          # a removed identity document does not wait for the hourly cleanup
+        ctx.app.files.remove(ctx.db, [row['file_id']])
     audit(ctx, 'kyc_document_remove', 'kyc_document', str(row['id']))
     return {'ok': True}
 
@@ -134,4 +154,4 @@ def admin_read_document(ctx):
     if not row:
         raise not_found('Document')
     ctx.admin_note = {'entity': 'kyc_document', 'note': f"{row['kind']} of user {row['user_id']}"}
-    return _with_data(row)
+    return _with_data(ctx, row)

@@ -23,6 +23,10 @@ ADMIN_KEY = os.environ.get('KM_CONTRACT_ADMIN_KEY', '')
 DB_URL = os.environ.get('KM_CONTRACT_DATABASE_URL', '')      # the server's PostgreSQL, when we may reach it
 DB_SCHEMA = os.environ.get('KM_CONTRACT_DB_SCHEMA', '')
 STUBS = os.environ.get('KM_CONTRACT_STUBS') == '1'      # AI, price and push services are the local stand-ins
+PAYMENTS = os.environ.get('KM_CONTRACT_PAYMENTS') == '1'      # advance payments are on, against a local stand-in for Razorpay
+STORAGE = os.environ.get('KM_CONTRACT_STORAGE') == '1'      # pictures are kept in a local stand-in for S3
+RAZORPAY_KEY_SECRET = os.environ.get('KM_CONTRACT_RAZORPAY_KEY_SECRET', '')
+RAZORPAY_WEBHOOK_SECRET = os.environ.get('KM_CONTRACT_RAZORPAY_WEBHOOK_SECRET', '')
 RECORD = os.environ.get('KM_CONTRACT_RECORD') == '1'
 SMS_FILE = os.environ.get('KM_CONTRACT_SMS_FILE', '')      # where the server's development sender writes each code (run_local.py sets it)
 SNAPSHOTS = Path(__file__).with_name('snapshots.json')

@@ -31,7 +31,9 @@ CLEARED = ('ANTHROPIC_API_KEY', 'DATA_GOV_IN_API_KEY', 'KM_VAPID_PUBLIC_KEY', 'K
            'KM_PUSH_ALLOWED_HOSTS', 'KM_AI_BASE_URL', 'KM_MANDI_BASE_URL', 'KM_WEATHER_BASE_URL', 'KM_AI_MODEL', 'KM_AI_PER_HOUR',
            'KM_CORS_ORIGIN', 'KM_TRUST_PROXY', 'KM_PROXY_HOPS', 'KM_CLIENT_IP_HEADER', 'KM_FORECAST_PATH', 'KM_FORECAST_MAX_AGE_DAYS', 'KM_ALLOW_SYNTHETIC_FORECAST', 'KM_TOKEN_TTL',
            'KM_SMS_PROVIDER', 'KM_DEV_SMS', 'KM_SMS_FILE', 'KM_SMS_BASE_URL', 'MSG91_AUTH_KEY', 'MSG91_TEMPLATE_ID', 'KM_REQUIRE_OTP', 'KM_OTP_TTL',
-           'KM_OTP_RESEND', 'KM_OTP_PER_PHONE_HOUR', 'KM_OTP_PER_IP_HOUR', 'KM_COOKIE_SECURE', 'KM_KYC_MAX_BYTES')
+           'KM_OTP_RESEND', 'KM_OTP_PER_PHONE_HOUR', 'KM_OTP_PER_IP_HOUR', 'KM_COOKIE_SECURE', 'KM_KYC_MAX_BYTES',
+           'KM_S3_ENDPOINT', 'KM_S3_BUCKET', 'KM_S3_REGION', 'KM_S3_ACCESS_KEY', 'KM_S3_SECRET_KEY', 'KM_RAZORPAY_KEY_ID', 'KM_RAZORPAY_KEY_SECRET',
+           'KM_RAZORPAY_WEBHOOK_SECRET', 'KM_RAZORPAY_BASE_URL', 'KM_RAZORPAY_LIVE', 'KM_ADVANCE_PERCENT')
 
 
 def free_port():
@@ -69,7 +71,7 @@ def make_admin(base, url, schema, sms_file):
     return phone, password
 
 
-def one_pass(name, with_stubs, record, pattern, demo):
+def one_pass(name, with_stubs, record, pattern, demo, payments=False):
     env = {k: v for k, v in os.environ.items() if k not in CLEARED and not k.startswith('KM_CONTRACT_')}
     stub = None
     from server.tests.testdb import TestSchema
@@ -81,6 +83,19 @@ def one_pass(name, with_stubs, record, pattern, demo):
         env.update(**private.env(), KM_JOBS_INLINE='1', KM_DEMO_MODE='1' if demo else '0', KM_REGISTER_LIMIT='100000', KM_ADMIN_KEY=admin_key,
                    KM_PRICE_CHECK_MINUTES='0', KM_CONTRACT_SWEEP_MINUTES='0', PYTHONIOENCODING='utf-8')
         extra = {}
+        s3 = None
+        if payments:      # the pass that switches on advance payments and picture storage, against local stand-ins for Razorpay and S3
+            stub, stub_url = stubs.start()
+            env.update(KM_RAZORPAY_KEY_ID='rzp_test_standin', KM_RAZORPAY_KEY_SECRET='standin_key_secret', KM_RAZORPAY_WEBHOOK_SECRET='standin_webhook_secret',
+                       KM_RAZORPAY_BASE_URL=stub_url, KM_ADVANCE_PERCENT='10')
+            extra = {'KM_CONTRACT_PAYMENTS': '1', 'KM_CONTRACT_RAZORPAY_KEY_SECRET': 'standin_key_secret', 'KM_CONTRACT_RAZORPAY_WEBHOOK_SECRET': 'standin_webhook_secret'}
+            try:
+                from server.tests.s3 import StandInS3
+                s3 = StandInS3().start()
+                env.update({f'KM_{k.upper()}': v for k, v in s3.config().items()})
+                extra['KM_CONTRACT_STORAGE'] = '1'
+            except ImportError:
+                print('note: boto3, Pillow or moto is not installed, so the storage cases are skipped')
         if with_stubs:
             stub, stub_url = stubs.start()
             env.update(ANTHROPIC_API_KEY='stand-in', KM_AI_BASE_URL=stub_url, DATA_GOV_IN_API_KEY='stand-in',
@@ -88,8 +103,8 @@ def one_pass(name, with_stubs, record, pattern, demo):
             extra = {'KM_CONTRACT_STUBS': '1'}
             try:
                 from server.webpush import generate_keys
-                public, private = generate_keys()
-                env.update(KM_VAPID_PUBLIC_KEY=public, KM_VAPID_PRIVATE_KEY=private, KM_VAPID_SUBJECT='mailto:contract@example.invalid',
+                vapid_public, vapid_private = generate_keys()
+                env.update(KM_VAPID_PUBLIC_KEY=vapid_public, KM_VAPID_PRIVATE_KEY=vapid_private, KM_VAPID_SUBJECT='mailto:contract@example.invalid',
                            KM_PUSH_ALLOWED_HOSTS='127.0.0.1')
                 extra['KM_CONTRACT_PUSH_ENDPOINT'] = f'{stub_url}/push'
             except ImportError:
@@ -107,7 +122,8 @@ def one_pass(name, with_stubs, record, pattern, demo):
             print(f'\n== {name} ==', flush=True)
             command = [sys.executable, '-m', 'unittest', 'discover', '-s', str(HERE), '-t', str(HERE)]
             if pattern:
-                command += ['-k', pattern]
+                for part in pattern.split('|'):
+                    command += ['-k', part]
             return subprocess.run(command, cwd=ROOT, env=run_env).returncode
         finally:
             server.terminate()
@@ -115,6 +131,8 @@ def one_pass(name, with_stubs, record, pattern, demo):
             log.close()
             if stub:
                 stub.shutdown()
+            if s3:
+                s3.stop()
             private.drop()
 
 
@@ -136,6 +154,8 @@ def main():
         mode = 'demo mode on' if demo else 'demo mode off'
         failed |= one_pass(f'with stand-in services, {mode}', True, args.record, args.pattern, demo)
         failed |= one_pass(f'with no keys, {mode}', False, args.record, args.pattern, demo)
+    if not args.pattern or 'Payments' in args.pattern or 'Files' in args.pattern:
+        failed |= one_pass('with advance payments and picture storage switched on', False, args.record, 'Payments|Files', False, payments=True)
     return 1 if failed else 0
 
 

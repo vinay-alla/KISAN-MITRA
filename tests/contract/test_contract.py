@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 import harness
-from harness import (ADMIN_KEY, BASE, IMAGE, PASSWORD, RECORD, SNAPSHOTS, STUBS, ContractCase, demo_only, features, only,
+from harness import (ADMIN_KEY, BASE, IMAGE, PASSWORD, PAYMENTS, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET, RECORD, SNAPSHOTS, STORAGE, STUBS, ContractCase, demo_only, features, only,
                      push_enabled, request, save_snapshots, today, uid_text)
 from routes import ROLES, ROUTES
 
@@ -643,6 +643,10 @@ class KycDocuments(Base):
 
 
 class Admin(Base):
+    def test_outbox(self):
+        self.check('GET /api/admin/outbox', self.admin())
+        self.check('POST /api/admin/outbox/{id}/retry', self.admin(), case='unknown', params={'id': '999999999'}, body={}, status=404)
+
     def test_stats(self):
         self.order()
         self.grievance(self.farmer())
@@ -918,6 +922,97 @@ class Push(Base):
 
     def test_unsubscribe(self):
         self.check('DELETE /api/push/subscription', self.farmer(), body={'endpoint': self.endpoint()})
+
+
+# ====================================================================== advance payments and pictures (P7)
+
+class Payments(Base):
+    def needs_payments(self):
+        if not PAYMENTS:
+            self.skipTest('advance payments are recorded only in the pass that switches them on, against a local stand-in for Razorpay')
+
+    def needs_no_payments(self):
+        if PAYMENTS:
+            self.skipTest('this server has advance payments switched on')
+
+    def test_off(self):
+        self.needs_no_payments()
+        farmer, buyer, _, _, order = self.order()
+        self.check('POST /api/orders/{id}/payments', buyer, case='disabled', params={'id': order['id']}, body={}, status=503)
+        self.check('POST /api/orders/{id}/payments/verify', buyer, case='disabled', params={'id': order['id']}, status=503,
+                   body={'razorpayOrderId': 'order_x', 'razorpayPaymentId': 'pay_x', 'razorpaySignature': 'x'})
+        self.check('POST /api/payments/razorpay/webhook', None, case='disabled', raw=b'{}', status=503)
+        self.check('GET /api/orders/{id}/payments', farmer, case='none', params={'id': order['id']})
+
+    def started(self):
+        self.needs_payments()
+        farmer, buyer, _, _, order = self.order()
+        return farmer, buyer, order
+
+    def test_order_carries_the_advance(self):
+        farmer, buyer, order = self.started()
+        self.assertEqual(order['advance']['status'], 'due')
+        self.check('GET /api/orders/{id}', buyer, case='with-advance', params={'id': order['id']})
+
+    def test_pickup_waits_for_the_advance(self):
+        farmer, buyer, order = self.started()
+        self.check('POST /api/orders/{id}/stage', farmer, case='advance-unpaid', params={'id': order['id']}, body={'stage': 1}, status=409)
+
+    def test_start_and_resume(self):
+        farmer, buyer, order = self.started()
+        self.check('POST /api/orders/{id}/payments', buyer, params={'id': order['id']}, body={}, status=201)
+        self.check('POST /api/orders/{id}/payments', buyer, case='resumed', params={'id': order['id']}, body={})
+        self.check('POST /api/orders/{id}/payments', farmer, case='not-the-buyer', params={'id': order['id']}, body={}, status=403)
+        self.check('GET /api/orders/{id}/payments', farmer, params={'id': order['id']})
+
+    def checkout_signature(self, provider_order, provider_payment, secret=None):
+        import hashlib, hmac
+        return hmac.new((secret or RAZORPAY_KEY_SECRET).encode(), f'{provider_order}|{provider_payment}'.encode(), hashlib.sha256).hexdigest()
+
+    def test_verify(self):
+        farmer, buyer, order = self.started()
+        made = self.need('POST', f"/api/orders/{order['id']}/payments", {}, buyer, status=201)['checkout']
+        body = {'razorpayOrderId': made['orderId'], 'razorpayPaymentId': 'pay_contract1', 'razorpaySignature': 'wrong'}
+        self.check('POST /api/orders/{id}/payments/verify', buyer, case='bad-signature', params={'id': order['id']}, body=body, status=400)
+        body['razorpaySignature'] = self.checkout_signature(made['orderId'], 'pay_contract1')
+        self.check('POST /api/orders/{id}/payments/verify', buyer, params={'id': order['id']}, body=body)
+        self.need('POST', f"/api/orders/{order['id']}/stage", {'stage': 1}, farmer)
+
+    def webhook(self, event, provider_order, payment_id, amount, event_id, secret=None):
+        import hashlib, hmac
+        raw = json.dumps({'entity': 'event', 'event': event, 'payload': {'payment': {'entity': {'id': payment_id, 'order_id': provider_order, 'amount': amount, 'currency': 'INR'}}}}).encode()
+        sig = hmac.new((secret or RAZORPAY_WEBHOOK_SECRET).encode(), raw, hashlib.sha256).hexdigest()
+        return raw, {'X-Razorpay-Signature': sig, 'X-Razorpay-Event-Id': event_id, 'Content-Type': 'application/json'}
+
+    def test_webhook(self):
+        farmer, buyer, order = self.started()
+        made = self.need('POST', f"/api/orders/{order['id']}/payments", {}, buyer, status=201)['checkout']
+        event_id = f'evt_contract_{uid_text()}'
+        raw, headers = self.webhook('payment.captured', made['orderId'], 'pay_contract2', made['amount'], event_id)
+        self.check('POST /api/payments/razorpay/webhook', None, raw=raw, headers=headers)
+        self.check('POST /api/payments/razorpay/webhook', None, case='replayed', raw=raw, headers=headers)
+        raw2, headers2 = self.webhook('payment.captured', made['orderId'], 'pay_contract2', made['amount'], f'evt_contract_{uid_text()}', secret='another')
+        self.check('POST /api/payments/razorpay/webhook', None, case='bad-signature', raw=raw2, headers=headers2, status=400)
+        self.assertEqual(self.need('GET', f"/api/orders/{order['id']}", None, buyer)['order']['advance']['status'], 'paid')
+        self.check('GET /api/orders/{id}/payments', buyer, case='paid', params={'id': order['id']})
+
+
+class Files(Base):
+    def test_unknown_or_unsigned_address(self):
+        self.check('GET /api/files/{id}', None, case='unsigned', params={'id': 'FIL-doesnotexist'}, query={'e': '9999999999', 's': 'a' * 32}, status=404)
+
+    def test_picture_address(self):
+        if not STORAGE:
+            self.skipTest('picture addresses are recorded only in the pass that switches on object storage, against a local stand-in for S3')
+        farmer = self.farmer()
+        lot = self.need('POST', '/api/lots', {'crop': 'Onion', 'quantity': 20, 'grade': 'Grade A', 'location': 'Nashik', 'photo': IMAGE}, farmer, status=201)['lot']
+        address = lot['userPhoto']
+        self.assertTrue(address.startswith('api/files/'), address)
+        path, query = address.split('?', 1)
+        q = dict(part.split('=', 1) for part in query.split('&'))
+        self.check('GET /api/files/{id}', None, params={'id': path.rsplit('/', 1)[1]}, query=q)
+        self.check('GET /api/files/{id}', None, case='tampered', params={'id': path.rsplit('/', 1)[1]}, query={**q, 's': '0' * 32}, status=404)
+        self.check('GET /api/lots/{id}', farmer, case='stored-picture', params={'id': lot['id']})
 
 
 # ====================================================================== forward contracts

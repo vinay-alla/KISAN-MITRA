@@ -5,7 +5,7 @@ entry before the handler runs. Handlers only add what happened to `ctx.admin_not
 """
 import re
 
-from . import admin, contracts, messages
+from . import admin, contracts, messages, outbox
 from .core import audit, grievance_dict, route, sensitive, suspension
 from .routes_chat import mask_phones
 from .routes_community import _advance
@@ -359,7 +359,7 @@ def read_report(ctx):
     messages_ = ctx.db.all('SELECT * FROM chat_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 200', (row['conversation_id'],))
     return {'report': _report_dict(ctx.db, row),
             'messages': [{'from': 'reporter' if m['sender_id'] == row['reporter_id'] else 'reported', 'body': mask_phones(m['body'])[0],
-                          'quick': m['quick'], 'image': m['image'], 'at': iso(m['created_at'])} for m in reversed(messages_)]}
+                          'quick': m['quick'], 'image': ctx.file_url(m['image_file_id']) or m['image'], 'at': iso(m['created_at'])} for m in reversed(messages_)]}
 
 
 @route('POST', '/api/admin/chat-reports/<rid>/review', auth='admin')
@@ -444,3 +444,25 @@ def read_audit(ctx):
     return {'entries': [{'id': r['id'], 'at': iso(r['at']), 'adminId': r['admin_id'], 'admin': r['admin_name'], 'action': r['action'],
                          'method': r['method'], 'path': r['path'], 'entity': r['entity'], 'entityId': r['entity_id'], 'note': r['note'],
                          'outcome': r['outcome'], 'ip': r['ip']} for r in rows]}
+
+
+# ------------------------------------------------------------------ admin: messages that could not be delivered
+
+@route('GET', '/api/admin/outbox', auth='admin')
+def read_outbox(ctx):
+    """What is waiting to be delivered, and the messages that were given up on (no message text: only who, how many tries, why)."""
+    dead = ctx.db.all("SELECT id, user_id, channel, attempts, last_error, created_at FROM outbox WHERE status = 'dead' ORDER BY id DESC LIMIT 50")
+    s = outbox.summary(ctx.db)
+    return {'counts': s['counts'], 'oldestPending': iso(s['oldestPending']) if s['oldestPending'] else None,
+            'dead': [{'id': r['id'], 'userId': r['user_id'], 'channel': r['channel'], 'attempts': r['attempts'], 'error': r['last_error'], 'at': iso(r['created_at'])} for r in dead]}
+
+
+@route('POST', '/api/admin/outbox/<oid>/retry', auth='admin')
+def retry_outbox(ctx):
+    oid = _int_param(ctx, 'oid', 'Message')
+    ctx.admin_note = {'entity': 'outbox', 'entity_id': str(oid), 'note': 'put back for another try'}
+    done = ctx.db.write("UPDATE outbox SET status = 'pending', attempts = 0, next_attempt_at = ?, last_error = NULL WHERE id = ? AND status = 'dead'", (now_ms(), oid)).rowcount
+    if not done:
+        raise not_found('Message')
+    ctx.app.enqueue('deliver_outbox')
+    return {'ok': True}

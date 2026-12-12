@@ -3,6 +3,8 @@ import hmac
 import re
 from dataclasses import dataclass, field
 
+from . import outbox
+from .payments import advance_dict
 from .db import loads
 from .events import queue_event
 from .util import ApiError, bad, display_date, iso, now_ms
@@ -25,6 +27,11 @@ class Ctx:
     cookies: list = field(default_factory=list)         # Set-Cookie lines the route wants sent with its answer
     secure: bool = False                                # the request came over HTTPS
     via_cookie: bool = False                            # the session came from the cookie, not an Authorization header
+
+    def file_url(self, file_id):
+        """The short-lived address of a stored picture (None when there is none, or the server has no object storage)."""
+        files = getattr(self.app, 'files', None)
+        return files.url(file_id) if files and file_id else None
 
     @property
     def db(self):
@@ -134,10 +141,13 @@ def audit(ctx: Ctx, action, entity=None, entity_id=None, user_id=None):
                           (now_ms(), uid, action, entity, entity_id, ctx.ip))
 
 
-def notify(conn, user_id, kind, title, body='', link=''):
+def notify(conn, user_id, kind, title, body='', link='', tag=None):
+    """An in-app notification, shown live over SSE, plus a web push (through the outbox) to each browser the person subscribed."""
     if user_id:
         conn.execute('INSERT INTO notifications(user_id, kind, title, body, link, created_at) VALUES (?,?,?,?,?,?)',
                      (user_id, kind, title, body, link, now_ms()))
+        push = {'title': title[:120], 'body': body[:300], 'url': './' + link if link.startswith('#') else './', 'tag': tag or kind}
+        outbox.enqueue_push(conn, user_id, push)
         # Delivered live over SSE once the request's transaction has committed (see events.py).
         queue_event('notification', {'kind': kind, 'title': title, 'body': body, 'link': link}, user_id=user_id)
 
@@ -200,15 +210,16 @@ def user_public(row) -> dict:
     return out
 
 
-def lot_dict(row, owner=None) -> dict:
+def lot_dict(row, owner=None, file_url=None) -> dict:
     out = {
         'id': row['id'], 'crop': row['crop'], 'quantity': row['quantity'], 'unit': row['unit'], 'grade': row['grade'],
         'harvestDate': row['harvest_date'], 'location': row['location'], 'status': row['status'],
     }
     if row['asking_price']:
         out['askingPrice'] = row['asking_price']
-    if row['photo']:
-        out['userPhoto'] = row['photo']
+    photo = (file_url(row['photo_file_id']) if file_url else None) or row['photo']        # a stored picture's address, else an old data URL
+    if photo:
+        out['userPhoto'] = photo
     if owner is not None:
         out['farmer'] = owner['full_name']
         out['fpo'] = owner['fpo']
@@ -228,7 +239,7 @@ def order_dict(row) -> dict:
     return {
         'id': row['id'], 'lotId': row['lot_id'], 'crop': row['crop'], 'quantity': row['quantity'], 'unit': row['unit'],
         'buyer': row['buyer_name'], 'rate': row['rate'], 'amount': row['amount'], 'stage': row['stage'],
-        'date': display_date(row['created_at']), 'offerId': row['offer_id'],
+        'date': display_date(row['created_at']), 'offerId': row['offer_id'], 'advance': advance_dict(row),
     }
 
 

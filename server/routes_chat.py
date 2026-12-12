@@ -1,6 +1,6 @@
 """Chat between one farmer and one buyer about one lot or order.
 
-Messages are stored in SQLite and announced on the existing event stream (the event carries only the chat
+Messages are stored in PostgreSQL and announced on the existing event stream (the event carries only the chat
 id; the client re-reads, so a message is never pushed to anyone who could not fetch it). Phone numbers are
 shared only once an order exists: until then the other side's number is withheld and numbers typed into a
 message are masked.
@@ -84,12 +84,13 @@ def _chat_dict(conn, chat, me):
            'phone': other['phone_display'] if _order_between(conn, chat) and not blocks else None,
            'last': None, 'lastAt': iso(chat['last_at'])}
     if last:
-        out['last'] = {'body': last['body'][:80], 'quick': last['quick'], 'image': bool(last['image']), 'mine': last['sender_id'] == me, 'at': iso(last['created_at'])}
+        out['last'] = {'body': last['body'][:80], 'quick': last['quick'], 'image': bool(last['image'] or last['image_file_id']), 'mine': last['sender_id'] == me, 'at': iso(last['created_at'])}
     return out
 
 
-def _message_dict(row, me):
-    return {'id': row['id'], 'mine': row['sender_id'] == me, 'body': row['body'], 'quick': row['quick'], 'image': row['image'],
+def _message_dict(row, me, file_url=None):
+    image = (file_url(row['image_file_id']) if file_url else None) or row['image']
+    return {'id': row['id'], 'mine': row['sender_id'] == me, 'body': row['body'], 'quick': row['quick'], 'image': image,
             'clientId': row['client_id'] if row['sender_id'] == me else None, 'at': iso(row['created_at']), 'read': row['read_at'] is not None}
 
 
@@ -165,7 +166,7 @@ def read_chat(ctx):
     after = ctx.q_int('after', 0, 0, 2 ** 62)
     # The newest 100, oldest first.
     rows = ctx.db.all('SELECT * FROM chat_messages WHERE conversation_id = ? AND id > ? ORDER BY id DESC LIMIT 100', (chat['id'], after))
-    return {'chat': _chat_dict(conn, chat, me), 'messages': [_message_dict(r, me) for r in reversed(rows)]}
+    return {'chat': _chat_dict(conn, chat, me), 'messages': [_message_dict(r, me, ctx.file_url) for r in reversed(rows)]}
 
 
 @route('POST', '/api/chats/<cid>/read', roles=('farmer', 'buyer'))
@@ -208,9 +209,9 @@ def send_message(ctx):
         c.execute('SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE', (me,))     # one send at a time per person: a retry, the photo limit and "first unread" all depend on it
         old = c.execute('SELECT * FROM chat_messages WHERE sender_id = ? AND client_id = ?', (me, cid_key)).fetchone()
         if old:                          # the first try got through and only the reply was lost
-            return 200, {'message': _message_dict(old, me), 'masked': False}
+            return 200, {'message': _message_dict(old, me, ctx.file_url), 'masked': False}
         other = _other(chat, me)
-        if image and c.execute('SELECT COUNT(*) AS n FROM chat_messages WHERE sender_id = ? AND image IS NOT NULL AND created_at > ?', (me, now - 86_400_000)).fetchone()['n'] >= PHOTOS_PER_DAY:
+        if image and c.execute('SELECT COUNT(*) AS n FROM chat_messages WHERE sender_id = ? AND (image IS NOT NULL OR image_file_id IS NOT NULL) AND created_at > ?', (me, now - 86_400_000)).fetchone()['n'] >= PHOTOS_PER_DAY:
             raise ApiError(429, 'photo_limit', 'You have sent the most photos allowed in one day.')
         if _blocked(c, me, other) or suspension(c, other):
             raise ApiError(403, 'chat_blocked', "You can't send messages in this chat.")
@@ -218,8 +219,11 @@ def send_message(ctx):
         if body and not _order_between(c, chat):
             body, masked = mask_phones(body)
         first_unread = not c.execute('SELECT 1 FROM chat_messages WHERE conversation_id = ? AND sender_id = ? AND read_at IS NULL', (chat['id'], me)).fetchone()
-        message_id = c.execute('INSERT INTO chat_messages(conversation_id, sender_id, body, quick, image, client_id, created_at) VALUES (?,?,?,?,?,?,?) RETURNING id',
-                               (chat['id'], me, body, quick, image, cid_key, now)).fetchone()['id']
+        image_file_id = None
+        if image and ctx.app.files:          # object storage: the picture goes to the bucket, the row keeps its id
+            image_file_id, image = ctx.app.files.save_data_url(c, me, 'chat_image', image), None
+        message_id = c.execute('INSERT INTO chat_messages(conversation_id, sender_id, body, quick, image, image_file_id, client_id, created_at) VALUES (?,?,?,?,?,?,?,?) RETURNING id',
+                               (chat['id'], me, body, quick, image, image_file_id, cid_key, now)).fetchone()['id']
         c.execute('UPDATE conversations SET last_at = ? WHERE id = ?', (now, chat['id']))
         for uid in (other, me):          # me: my other open tabs
             queue_event('chat', {'chatId': chat['id']}, user_id=uid)
@@ -230,7 +234,7 @@ def send_message(ctx):
             notify(c, other, 'chat', messages.msg(language, 'chat.new.title', name=_display_name(sender)), preview[:120], f"#/chats/{chat['id']}")
         row = c.execute('SELECT * FROM chat_messages WHERE id = ?', (message_id,)).fetchone()
     ctx.app.limiter.hit(f'chat|{me}', 60)
-    return 201, {'message': _message_dict(row, me), 'masked': masked}
+    return 201, {'message': _message_dict(row, me, ctx.file_url), 'masked': masked}
 
 
 # ------------------------------------------------------------------ report and block

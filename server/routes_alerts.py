@@ -154,7 +154,7 @@ def subscribe(ctx):
     with ctx.db.transaction() as c:
         # One row per browser: if someone else signs in on this phone, the old owner stops receiving here.
         c.execute('DELETE FROM push_subscriptions WHERE endpoint = ?', (endpoint,))
-        extra = c.execute('SELECT endpoint FROM push_subscriptions WHERE user_id = ? ORDER BY created_at DESC LIMIT -1 OFFSET ?',
+        extra = c.execute('SELECT endpoint FROM push_subscriptions WHERE user_id = ? ORDER BY created_at DESC OFFSET ?',
                           (ctx.user['id'], MAX_SUBSCRIPTIONS - 1)).fetchall()
         for old in extra:
             c.execute('DELETE FROM push_subscriptions WHERE endpoint = ?', (old['endpoint'],))

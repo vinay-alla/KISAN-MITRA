@@ -1,6 +1,6 @@
 // @ts-check
 // Farmer–buyer chat: the list, one conversation, and the "Chat" buttons other pages use.
-import { api } from '../api.js';
+import { api, pictureSrc } from '../api.js';
 import { t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { isRemote, pendingChats, refreshChatUnread } from '../remote.js';
@@ -43,7 +43,7 @@ export function messageHtml(m) {
   const state = m.pending ? t('Waiting to send') : m.mine && m.read ? t('Seen') : '';
   return `<li class="flex ${m.mine ? 'justify-end' : 'justify-start'}">
     <div class="max-w-[82%] rounded-2xl px-3 py-2 ${m.mine ? 'bg-primary text-primary-foreground' : 'bg-muted'} ${m.pending ? 'opacity-70' : ''}">
-      ${m.image && IMAGE.test(m.image) ? `<img src="${m.image}" alt="${esc(t('Photo'))}" class="rounded-xl mb-1 max-h-64" />` : ''}
+      ${pictureSrc(m.image) ? `<img src="${esc(pictureSrc(m.image))}" alt="${esc(t('Photo'))}" class="rounded-xl mb-1 max-h-64" />` : ''}
       ${quick ? `<div class="text-sm font-bold">${esc(quick)}</div>` : ''}
       ${m.body ? `<div class="text-sm whitespace-pre-wrap break-words">${esc(m.body)}</div>` : ''}
       <div class="text-[10px] opacity-75 mt-0.5">${esc([m.pending ? '' : clock(m.at), state].filter(Boolean).join(' · '))}</div>

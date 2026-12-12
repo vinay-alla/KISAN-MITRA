@@ -2,6 +2,7 @@
 recorded without real keys and without sending anything outside this machine. Their answers are invented;
 only the shapes of what the app returns are recorded."""
 import json
+import secrets
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -52,6 +53,9 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(int(self.headers.get('Content-Length') or 0))
         if self.path == '/v1/messages':
             return self._send(200, claude_reply(json.loads(raw)))
+        if self.path == '/v1/orders':                               # Razorpay: make an order
+            made = json.loads(raw)
+            return self._send(200, {'id': f'order_stand{secrets.token_hex(5)}', 'amount': made['amount'], 'currency': made['currency'], 'status': 'created'})
         self._send(201, {})                                         # a push message: accepted
 
     def do_GET(self):

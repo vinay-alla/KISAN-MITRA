@@ -2,6 +2,7 @@
 // The orders page.
 import * as D from '../data.js';
 import { t, tf } from '../i18n.js';
+import { advanceDue } from '../payments.js';
 import { icon } from '../icons.js';
 import { allOrders, isRemote } from '../remote.js';
 import { store } from '../store.js';
@@ -35,8 +36,17 @@ export function renderOrders() {
     return `<button data-rate="${esc(o.id)}" class="mt-3 w-full flex items-center justify-center gap-1.5 border border-accent text-accent-foreground text-sm font-bold py-2.5 rounded-lg hover:bg-accent/10 transition">${icon('star', 'w-4 h-4')}${t('Rate this buyer')}</button>`;
   }
 
+  // What the farmer needs to know about the advance, and whether pickup may start yet.
+  function advanceNoteHtml(o) {
+    if (!isRemote() || !o.advance) return '';
+    return o.advance.status === 'paid'
+      ? `<div class="mt-3 text-xs font-bold text-primary flex items-center gap-1">${icon('check', 'w-3.5 h-3.5')}${esc(tf('Advance of {amount} paid', { amount: inr(o.advance.amount) }))} · ${t('Advance received. Pickup can start.')}</div>`
+      : `<div class="mt-3 text-xs font-bold text-accent-foreground">${esc(tf('Advance of {amount} due from the buyer', { amount: inr(o.advance.amount) }))} · ${t("Waiting for the buyer's advance")}</div>`;
+  }
+
   function orderHtml(o) {
     const stage = o.stage;
+    const waiting = stage === 0 && !!advanceDue(o) && isRemote();
     return `
       <div class="card p-4">
         <div class="flex items-center justify-between">
@@ -58,12 +68,13 @@ export function renderOrders() {
             </div>`).join('')}
         </div>
         ${stage === 0 ? `<a href="#/logistics" class="mt-3 flex items-center gap-1.5 text-xs font-bold text-primary">${icon('truck', 'w-3.5 h-3.5')}${t('Arrange transport or storage')}</a>` : ''}
+        ${advanceNoteHtml(o)}
         ${contractLinkHtml(o)}
         ${rateButtonHtml(o)}
         ${withBuyer(o) ? chatButtonHtml({ orderId: o.id }, 'mt-3 w-full') : ''}
         ${stage === D.ORDER_STAGES.length - 1 ? `<button data-receipt="${o.id}" class="mt-3 w-full flex items-center justify-center gap-1.5 bg-primary/10 text-primary text-sm font-bold py-2.5 rounded-lg hover:bg-primary/15 transition">${icon('receipt', 'w-4 h-4')}${t('View Payment Receipt')}</button>` : ''}
         <div class="flex gap-2 mt-4">
-          ${stage < D.ORDER_STAGES.length - 1 ? `<button data-advance="${o.id}" data-stage="${stage + 1}" class="flex-1 bg-primary text-primary-foreground text-sm font-bold py-2 rounded-lg hover:opacity-90 transition">${esc(tf('Mark "{stage}"', { stage: t(D.ORDER_STAGES[stage + 1]) }))}</button>` : `<span class="flex-1 text-center bg-primary/10 text-primary text-sm font-bold py-2 rounded-lg">${t('Completed ✓')}</span>`}
+          ${stage < D.ORDER_STAGES.length - 1 ? `<button data-advance="${o.id}" data-stage="${stage + 1}" ${waiting ? `disabled title="${esc(t('Pickup cannot start until the buyer pays the advance.'))}"` : ''} class="flex-1 bg-primary text-primary-foreground text-sm font-bold py-2 rounded-lg hover:opacity-90 transition disabled:opacity-40 disabled:cursor-not-allowed">${esc(tf('Mark "{stage}"', { stage: t(D.ORDER_STAGES[stage + 1]) }))}</button>` : `<span class="flex-1 text-center bg-primary/10 text-primary text-sm font-bold py-2 rounded-lg">${t('Completed ✓')}</span>`}
           <button data-record="${o.id}" aria-label="${esc(t('View transaction record'))}" title="${esc(t('View transaction record'))}" class="border border-border text-sm font-bold px-3 py-2 rounded-lg hover:bg-muted transition">${icon('clipboard', 'w-4 h-4')}</button>
           <button data-dispute="${o.id}" aria-label="${t('Raise a Grievance')}" title="${t('Raise a Grievance')}" class="border border-destructive/40 text-destructive text-sm font-bold px-3 py-2 rounded-lg hover:bg-destructive/10 transition">${icon('alert', 'w-4 h-4')}</button>
         </div>

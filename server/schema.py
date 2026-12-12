@@ -28,6 +28,10 @@ USER_ROLES = ('farmer', 'buyer', 'fpo_operator')
 OTP_PURPOSES = ('signup', 'login', 'reset', 'verify')
 KYC_DOCUMENT_KINDS = ('pan', 'gstin', 'fssai', 'registration', 'other')
 KYC_DOCUMENT_TYPES = ('image/jpeg', 'image/png', 'application/pdf')
+FILE_KINDS = ('lot_photo', 'chat_image', 'crop_thumbnail', 'kyc_document')
+OUTBOX_CHANNELS = ('push',)
+OUTBOX_STATUSES = ('pending', 'sent', 'gone', 'dead')       # gone: the browser dropped the subscription
+PAYMENT_STATUSES = ('created', 'paid', 'failed', 'expired')
 LANGUAGES = ('English', 'हिंदी', 'বাংলা', 'मराठी', 'తెలుగు', 'தமிழ்')
 LOT_STATUSES = ('Recommendation Ready', 'Offer Accepted', 'Pending Pickup', 'Payment Received', 'Sold')
 GRADES = ('Premium Quality', 'Grade A', 'Grade B')
@@ -188,8 +192,27 @@ class Suspension(Base):
                       only_while('uq_suspensions_open_per_user', ['user_id'], 'lifted_at IS NULL'))
 
 
+class File(Base):
+    """One object in storage (see server/files.py). What refers to it (a lot, a chat message, a KYC document) holds the id;
+    a row nothing refers to for an hour is an upload that never got attached, and the cleanup job removes it with its object."""
+    __tablename__ = 'files'
+    id = mapped_column(Text, primary_key=True)
+    owner_id = user_ref('CASCADE')
+    kind = required(Text)
+    storage_key = required(Text)
+    content_type = required(Text)
+    size = required(Integer)
+    sha256 = required(Text)
+    width = optional(Integer)
+    height = optional(Integer)
+    created_at = stamp()
+    __table_args__ = (one_of('kind', FILE_KINDS), one_of('content_type', KYC_DOCUMENT_TYPES), positive('size'),
+                      UniqueConstraint('storage_key'), Index(None, 'owner_id'), Index(None, 'created_at'))
+
+
 class KycDocument(Base):
-    """A scan or photo a buyer or FPO attached to their KYC application. Kept in the database until object storage (P7)."""
+    """A scan or photo a buyer or FPO attached to their KYC application. The bytes are in object storage (`file_id`) when the
+    server has storage, in this row (`data`) when it does not or when the row is older than storage."""
     __tablename__ = 'kyc_documents'
     id = serial()
     user_id = user_ref('CASCADE')
@@ -198,7 +221,8 @@ class KycDocument(Base):
     content_type = required(Text)
     size = required(Integer)
     sha256 = required(Text)
-    data = required(LargeBinary)
+    data = optional(LargeBinary)
+    file_id = ref('files.id', 'SET NULL', Text, nullable=True)
     uploaded_at = stamp()
     __table_args__ = (one_of('kind', KYC_DOCUMENT_KINDS), one_of('content_type', KYC_DOCUMENT_TYPES), positive('size'), Index(None, 'user_id'))
 
@@ -243,7 +267,8 @@ class Lot(Base):
     location = blank()
     status = required(Text, server_default=text("'Recommendation Ready'"))
     asking_price = money(nullable=True)
-    photo = optional(Text)
+    photo = optional(Text)                  # a data URL: only what was stored before object storage; new photos are in `photo_file_id`
+    photo_file_id = ref('files.id', 'SET NULL', Text, nullable=True)
     accepted_option = optional(Text)
     accepted_at = stamp(nullable=True)
     created_at = stamp()
@@ -291,6 +316,8 @@ class Order(Base):
     rate = money(nullable=False)
     amount = money(nullable=False)
     stage = required(SmallInteger, server_default=text('0'))
+    advance_paise = optional(BigInteger)        # set when the order is made, if online payment was on and there was an amount; NULL = no advance
+    advance_paid_at = stamp(nullable=True)
     created_at = stamp()
     updated_at = stamp()
     deleted_at = stamp(nullable=True)
@@ -597,6 +624,28 @@ class AlertEvent(Base):                     # history; deliberately kept when th
                       one_of('kind', ('price_reached', 'forecast_target', 'forecast_rise')), Index(None, 'user_id'))
 
 
+class Outbox(Base):
+    """A message that must reach someone, written in the same transaction as what caused it (server/outbox.py). One row per push
+    subscription, so a retry never repeats a delivery that already worked. A worker delivers it, with back-off, and gives up
+    after `OUTBOX_MAX_ATTEMPTS` (status `dead`, kept for an admin to see)."""
+    __tablename__ = 'outbox'
+    id = serial()
+    channel = required(Text)
+    user_id = user_ref('CASCADE')
+    endpoint = optional(Text)
+    payload = required(Text)
+    dedupe_key = optional(Text)
+    status = required(Text, server_default=text("'pending'"))
+    attempts = required(Integer, server_default=text('0'))
+    next_attempt_at = stamp()
+    last_error = optional(Text)
+    created_at = stamp()
+    delivered_at = stamp(nullable=True)
+    __table_args__ = (one_of('channel', OUTBOX_CHANNELS), one_of('status', OUTBOX_STATUSES), not_negative('attempts'),
+                      Index(None, 'status', 'next_attempt_at'), Index(None, 'user_id'),
+                      only_while('uq_outbox_dedupe', ['dedupe_key', 'endpoint'], 'dedupe_key IS NOT NULL'))
+
+
 class PushSubscription(Base):
     __tablename__ = 'push_subscriptions'
     endpoint = mapped_column(Text, primary_key=True)
@@ -630,7 +679,8 @@ class ChatMessage(Base):
     sender_id = user_ref()
     body = blank()
     quick = optional(Text)
-    image = optional(Text)
+    image = optional(Text)                  # a data URL: only what was stored before object storage; new photos are in `image_file_id`
+    image_file_id = ref('files.id', 'SET NULL', Text, nullable=True)
     client_id = required(Text)              # minted by the sender's phone so a retry cannot send twice
     created_at = stamp()
     read_at = stamp(nullable=True)
@@ -665,9 +715,48 @@ class CropCheck(Base):                      # the photo itself is not kept, only
     crop = required(Text)
     source = required(Text)
     result_json = required(Text)
-    thumbnail = optional(Text)
+    thumbnail = optional(Text)              # as `photo` on a lot: older rows only
+    thumbnail_file_id = ref('files.id', 'SET NULL', Text, nullable=True)
     created_at = stamp()
     __table_args__ = (one_of('source', ('claude', 'demo')), Index(None, 'user_id'))
+
+
+# ------------------------------------------------------------------ payments (server/payments.py)
+
+class Payment(Base):
+    """The buyer's advance on an order, paid through Razorpay. Never marked paid on the browser's word alone: only a checked signature
+    (the checkout answer or the webhook) or Razorpay's own record, fetched by the reconciliation job, does that."""
+    __tablename__ = 'payments'
+    id = serial()
+    order_id = ref('orders.id', kind=Text)
+    payer_id = user_ref()
+    provider = required(Text, server_default=text("'razorpay'"))
+    provider_order_id = required(Text)
+    provider_payment_id = optional(Text)
+    amount_paise = required(BigInteger)
+    currency = required(Text, server_default=text("'INR'"))
+    status = required(Text, server_default=text("'created'"))
+    failure = optional(Text)
+    created_at = stamp()
+    updated_at = stamp()
+    paid_at = stamp(nullable=True)
+    __table_args__ = (one_of('status', PAYMENT_STATUSES), positive('amount_paise'), UniqueConstraint('provider_order_id'),
+                      Index(None, 'order_id'), Index(None, 'status', 'created_at'),
+                      only_while('uq_payments_provider_payment', ['provider_payment_id'], 'provider_payment_id IS NOT NULL'),
+                      only_while('uq_payments_one_paid_per_order', ['order_id'], "status = 'paid'"))
+
+
+class PaymentEvent(Base):
+    """Every webhook Razorpay sent, by its own event id: a second delivery of the same event is recognised and does nothing."""
+    __tablename__ = 'payment_events'
+    id = serial()
+    provider_event_id = required(Text)
+    event_type = required(Text)
+    provider_order_id = optional(Text)
+    payload_sha256 = required(Text)
+    outcome = optional(Text)
+    received_at = stamp()
+    __table_args__ = (UniqueConstraint('provider_event_id'),)
 
 
 # ------------------------------------------------------------------ forward contracts

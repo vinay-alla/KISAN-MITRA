@@ -10,8 +10,9 @@ HISTORY_KEPT = 50
 MAX_THUMB = 40_000
 
 
-def _check_dict(row):
-    return {'id': row['id'], 'crop': row['crop'], 'source': row['source'], 'thumbnail': row['thumbnail'],
+def _check_dict(row, file_url=None):
+    thumbnail = (file_url(row['thumbnail_file_id']) if file_url else None) or row['thumbnail']
+    return {'id': row['id'], 'crop': row['crop'], 'source': row['source'], 'thumbnail': thumbnail,
             'result': json.loads(row['result_json']), 'at': iso(row['created_at'])}
 
 
@@ -39,11 +40,14 @@ def check_crop_health(ctx):
     else:
         raise ApiError(503, 'ai_unavailable', 'Crop health checks need the AI service, which is not set up on this server.')
     with ctx.db.transaction() as c:
-        row = c.execute('INSERT INTO crop_checks(user_id, crop, source, result_json, thumbnail, created_at) VALUES (?,?,?,?,?,?) RETURNING *',
-                        (ctx.user['id'], crop, source, json.dumps(result, ensure_ascii=False), thumbnail, now_ms())).fetchone()
+        thumbnail_file_id = None
+        if thumbnail and ctx.app.files:
+            thumbnail_file_id, thumbnail = ctx.app.files.save_data_url(c, ctx.user['id'], 'crop_thumbnail', thumbnail, max_edge=160), None
+        row = c.execute('INSERT INTO crop_checks(user_id, crop, source, result_json, thumbnail, thumbnail_file_id, created_at) VALUES (?,?,?,?,?,?,?) RETURNING *',
+                        (ctx.user['id'], crop, source, json.dumps(result, ensure_ascii=False), thumbnail, thumbnail_file_id, now_ms())).fetchone()
         c.execute('DELETE FROM crop_checks WHERE user_id = ? AND id NOT IN (SELECT id FROM crop_checks WHERE user_id = ? ORDER BY id DESC LIMIT ?)',
                   (ctx.user['id'], ctx.user['id'], HISTORY_KEPT))
-        check = _check_dict(row)
+        check = _check_dict(row, ctx.file_url)
     audit(ctx, 'crop_health', 'crop_check', str(check['id']))
     return 201, {'check': check}
 
@@ -59,7 +63,7 @@ def _limit_demo(ctx):
 @route('GET', '/api/crop-health', roles=('farmer',))
 def crop_health_history(ctx):
     rows = ctx.db.all('SELECT * FROM crop_checks WHERE user_id = ? ORDER BY id DESC LIMIT ?', (ctx.user['id'], HISTORY_KEPT))
-    return {'checks': [_check_dict(r) for r in rows]}
+    return {'checks': [_check_dict(r, ctx.file_url) for r in rows]}
 
 
 @route('DELETE', '/api/crop-health/<hid>', roles=('farmer',))

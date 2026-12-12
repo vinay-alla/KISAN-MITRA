@@ -64,6 +64,8 @@ def error_response(e: ApiError) -> Response:
 def result_response(status, result) -> Response:
     if isinstance(result, tuple) and result and result[0] == 'raw':
         return Response(result[1], status_code=status, media_type=JSON_TYPE)
+    if isinstance(result, tuple) and result and result[0] == 'blob':        # ('blob', bytes, content type, headers): a picture
+        return Response(result[1], status_code=status, media_type=result[2], headers=result[3])
     return Response(json_bytes(result), status_code=status, media_type=JSON_TYPE)
 
 

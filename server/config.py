@@ -101,7 +101,29 @@ class Config:
         self.otp_per_ip_hour = int(overrides.get('otp_per_ip_hour') or env('KM_OTP_PER_IP_HOUR') or 20)
         # Session cookie: `Secure` when the request came over HTTPS (or always when KM_COOKIE_SECURE=1).
         self.cookie_secure = overrides.get('cookie_secure', _flag('KM_COOKIE_SECURE', False))
-        # KYC documents are kept in the database until object storage exists (P7).
+        # Object storage (S3 or anything speaking its API, see server/files.py). Without a bucket and keys, photos and documents stay in the database.
+        self.s3_endpoint = (overrides.get('s3_endpoint', env('KM_S3_ENDPOINT', '')) or '').strip().rstrip('/')       # empty = Amazon S3
+        self.s3_bucket = (overrides.get('s3_bucket', env('KM_S3_BUCKET', '')) or '').strip()
+        self.s3_region = (overrides.get('s3_region', env('KM_S3_REGION', '')) or 'ap-south-1').strip()
+        self.s3_access_key = (overrides.get('s3_access_key', env('KM_S3_ACCESS_KEY', '')) or '').strip()
+        self.s3_secret_key = (overrides.get('s3_secret_key', env('KM_S3_SECRET_KEY', '')) or '').strip()
+        self.image_max_edge = int(overrides.get('image_max_edge') or env('KM_IMAGE_MAX_EDGE') or 1280)          # longest side, pixels
+        self.kyc_image_max_edge = int(overrides.get('kyc_image_max_edge') or env('KM_KYC_IMAGE_MAX_EDGE') or 2000)                              # a scan must stay readable
+        self.storage_enabled = bool(self.s3_bucket and self.s3_access_key and self.s3_secret_key)
+        self.file_url_ttl_s = int(overrides.get('file_url_ttl_s') or env('KM_FILE_URL_TTL') or 3600)
+        self.file_orphan_minutes = int(overrides.get('file_orphan_minutes') or env('KM_FILE_ORPHAN_MINUTES') or 60)
+        # Web push goes through the outbox (server/outbox.py): this many tries, then the message is set aside as dead.
+        self.outbox_max_attempts = int(overrides.get('outbox_max_attempts') or env('KM_OUTBOX_MAX_ATTEMPTS') or 6)
+        # Razorpay (server/payments.py). Test keys (rzp_test_...) only, unless KM_RAZORPAY_LIVE=1. No keys: no online payment.
+        self.razorpay_key_id = (overrides.get('razorpay_key_id', env('KM_RAZORPAY_KEY_ID', '')) or '').strip()
+        self.razorpay_key_secret = (overrides.get('razorpay_key_secret', env('KM_RAZORPAY_KEY_SECRET', '')) or '').strip()
+        self.razorpay_webhook_secret = (overrides.get('razorpay_webhook_secret', env('KM_RAZORPAY_WEBHOOK_SECRET', '')) or '').strip()
+        self.razorpay_base_url = (overrides.get('razorpay_base_url') or env('KM_RAZORPAY_BASE_URL') or 'https://api.razorpay.com').rstrip('/')
+        self.razorpay_live = overrides.get('razorpay_live', _flag('KM_RAZORPAY_LIVE', False))
+        # Online payment needs both keys, and live keys (rzp_live_...) are refused unless KM_RAZORPAY_LIVE=1: P7 is test mode only.
+        self.payments_enabled = bool(self.razorpay_key_id and self.razorpay_key_secret) and (self.razorpay_live or not self.razorpay_key_id.startswith('rzp_live_'))
+        self.advance_percent = float(overrides.get('advance_percent') if overrides.get('advance_percent') is not None else env('KM_ADVANCE_PERCENT') or 10)
+        # KYC documents: at most this many bytes each.
         self.kyc_max_bytes = int(overrides.get('kyc_max_bytes') or env('KM_KYC_MAX_BYTES') or 1_000_000)
         self.kyc_max_documents = int(overrides.get('kyc_max_documents') or 6)
         self.quiet = overrides.get('quiet', False)

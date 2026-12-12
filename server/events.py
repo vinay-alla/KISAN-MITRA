@@ -20,6 +20,17 @@ def queue_event(event_type, data=None, user_id=None, role=None):
     _pending.items.append((event_type, data, user_id, role))
 
 
+def queue_outbox_wakeup():
+    """Remember that this request wrote outbox rows, so a worker is asked to deliver them once the transaction has committed."""
+    _pending.outbox = True
+
+
+def take_outbox_wakeup():
+    woke = getattr(_pending, 'outbox', False)
+    _pending.outbox = False
+    return woke
+
+
 def take_events():
     items = getattr(_pending, 'items', [])
     _pending.items = []
@@ -28,3 +39,4 @@ def take_events():
 
 def discard_events():
     _pending.items = []
+    _pending.outbox = False

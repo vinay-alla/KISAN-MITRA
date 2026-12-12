@@ -1,7 +1,7 @@
 """Marketplace: lots, buyer demands, offers/bids and orders."""
 from datetime import date, timedelta
 
-from . import contracts, earnings
+from . import contracts, earnings, payments
 from .core import audit, lot_dict, no_ratings, notify, offer_dict, order_dict, reputations, route, require_role, NOT_SUSPENDED, refuse_suspended_party, suspension
 from .routes_auth import market_lot
 from .seed import catalogue, catalogue_for
@@ -62,16 +62,27 @@ def _parse_lot_fields(b, *, partial=False):
         out['asking_price'] = number(b['askingPrice'], 'Asking price', minimum=1, maximum=1_000_000)
     if 'photo' in b and b['photo']:
         photo = b['photo']
-        if not isinstance(photo, str) or not photo.startswith('data:image/') or len(photo) > MAX_PHOTO_CHARS:
+        if isinstance(photo, str) and 'api/files/' in photo[:200] and not photo.startswith('data:'):
+            pass          # the address of a picture this server already holds, sent back unchanged by an edit form: nothing to store
+        elif not isinstance(photo, str) or not photo.startswith('data:image/') or len(photo) > MAX_PHOTO_CHARS:
             raise bad('photo must be an image data URL under ~450 KB.', 'invalid_photo')
-        out['photo'] = photo
+        else:
+            out['photo'] = photo
     return out
+
+
+def _keep_photo(ctx, c, fields):
+    """With object storage the picture goes into the bucket (re-encoded, metadata removed) and the row keeps only its id."""
+    if fields.get('photo') and ctx.app.files:
+        fields['photo_file_id'] = ctx.app.files.save_data_url(c, ctx.user['id'], 'lot_photo', fields['photo'])
+        fields['photo'] = None
+    return fields
 
 
 @route('GET', '/api/lots', roles=('farmer',))
 def list_lots(ctx):
     rows = ctx.db.all('SELECT * FROM lots WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC', (ctx.user['id'],))
-    return {'lots': [lot_dict(r) for r in rows]}
+    return {'lots': [lot_dict(r, file_url=ctx.file_url) for r in rows]}
 
 
 @route('POST', '/api/lots', roles=('farmer',))
@@ -84,17 +95,18 @@ def create_lot(ctx):
     now = now_ms()
     with ctx.db.transaction() as c:
         lot_id = _unique_id(c, 'lots', 'LOT', wanted)
+        f = _keep_photo(ctx, c, f)
         c.execute(
-            'INSERT INTO lots(id, user_id, crop, quantity, unit, grade, harvest_date, location, asking_price, photo, created_at, updated_at)'
-            " VALUES (?,?,?,?, 'Quintals', ?,?,?,?,?,?,?)",
+            'INSERT INTO lots(id, user_id, crop, quantity, unit, grade, harvest_date, location, asking_price, photo, photo_file_id, created_at, updated_at)'
+            " VALUES (?,?,?,?, 'Quintals', ?,?,?,?,?,?,?,?)",
             (lot_id, ctx.user['id'], f['crop'], f['quantity'], f['grade'], f.get('harvest_date', 'Not set'),
-             f.get('location') or ctx.user['location'], f.get('asking_price'), f.get('photo'), now, now))
+             f.get('location') or ctx.user['location'], f.get('asking_price'), f.get('photo'), f.get('photo_file_id'), now, now))
         # buyers who asked for this crop are told straight away
         since = now - DEMAND_DAYS * 86400 * 1000
         for buyer in c.execute("SELECT DISTINCT buyer_id FROM demands WHERE crop = ? AND status = 'Open' AND created_at >= ? LIMIT ?", (f['crop'], since, NOTIFY_LIMIT)).fetchall():
             notify(c, buyer['buyer_id'], 'demand', f"New {f['crop']} lot matches your demand", f"{f['quantity']:g} qtl, {f['grade']}.", '#/browse')
     audit(ctx, 'lot_create', 'lot', lot_id)
-    return 201, {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (lot_id,)))}
+    return 201, {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (lot_id,)), file_url=ctx.file_url)}
 
 
 @route('GET', '/api/lots/<lot_id>')
@@ -104,7 +116,7 @@ def get_lot(ctx):
         raise not_found('Lot')
     if row['user_id'] != ctx.user['id'] and (row['status'] in CLOSED_STATUSES or suspension(ctx.db.conn(), row['user_id'])):
         raise not_found('Lot')
-    return {'lot': lot_dict(row, owner={'full_name': row['owner_name'], 'fpo': row['owner_fpo']})}
+    return {'lot': lot_dict(row, owner={'full_name': row['owner_name'], 'fpo': row['owner_fpo']}, file_url=ctx.file_url)}
 
 
 @route('PATCH', '/api/lots/<lot_id>', roles=('farmer',))
@@ -120,9 +132,10 @@ def update_lot(ctx):
             raise bad('Nothing to update.')
         if lot['status'] == 'Offer Accepted' and ('quantity' in f or 'crop' in f):
             raise conflict('Quantity and crop cannot change while an offer is accepted.', 'lot_locked')
+        f = _keep_photo(ctx, c, f)
         f['updated_at'] = now_ms()
         c.execute(f"UPDATE lots SET {', '.join(k + ' = ?' for k in f)} WHERE id = ?", (*f.values(), lot['id']))
-    return {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (ctx.params['lot_id'],)))}
+    return {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (ctx.params['lot_id'],)), file_url=ctx.file_url)}
 
 
 @route('DELETE', '/api/lots/<lot_id>', roles=('farmer',))
@@ -151,7 +164,7 @@ def market_lots(ctx):
     limit, offset = ctx.q_int('limit', 50, 1, 100), ctx.q_int('offset', 0, 0, 10_000)
     page = rows[offset:offset + limit]
     reps = reputations(ctx.db, [r['user_id'] for r in page])
-    return {'lots': [market_lot(r, reps) for r in page], 'total': len(rows)}
+    return {'lots': [market_lot(r, reps, ctx.file_url) for r in page], 'total': len(rows)}
 
 
 # ------------------------------------------------------------------ buyer demands (the demand board)
@@ -382,10 +395,13 @@ def accept_option(ctx):
             qty, buyer_id = lot['quantity'], None
             check_total(rate, qty)
         order_id = _unique_id(c, 'orders', 'ORD', wanted_order)
+        advance = None        # an advance is asked of a real buyer's bid, when online payment is on and neither side is a shared demo account
+        if offer and not ctx.user['is_demo'] and not c.execute('SELECT is_demo FROM users WHERE id = ?', (buyer_id,)).fetchone()['is_demo']:
+            advance = payments.advance_for(ctx.cfg, rate * qty)
         c.execute(
-            'INSERT INTO orders(id, lot_id, farmer_id, buyer_id, offer_id, crop, quantity, unit, buyer_name, rate, amount, stage, created_at, updated_at)'
-            ' VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,?)',
-            (order_id, lot['id'], ctx.user['id'], buyer_id, offer['id'] if offer else None, lot['crop'], qty, lot['unit'], buyer_name, rate, rate * qty, now, now))
+            'INSERT INTO orders(id, lot_id, farmer_id, buyer_id, offer_id, crop, quantity, unit, buyer_name, rate, amount, stage, advance_paise, created_at, updated_at)'
+            ' VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,?,?)',
+            (order_id, lot['id'], ctx.user['id'], buyer_id, offer['id'] if offer else None, lot['crop'], qty, lot['unit'], buyer_name, rate, rate * qty, advance, now, now))
         c.execute('INSERT INTO order_events(order_id, stage, at, user_id) VALUES (?,0,?,?)', (order_id, now, ctx.user['id']))
         if not offer:
             earnings.record_choice(c, order_id, ctx.user['id'], lot['crop'], lot['grade'], option_id, qty, ctx.cfg)
@@ -394,12 +410,12 @@ def accept_option(ctx):
             c.execute("UPDATE offers SET status = 'Accepted', updated_at = ? WHERE id = ?", (now, offer['id']))
             losers = c.execute("SELECT id, buyer_id FROM offers WHERE lot_id = ? AND status = 'Pending' AND id != ?", (lot['id'], offer['id'])).fetchall()
             c.execute("UPDATE offers SET status = 'Declined', updated_at = ? WHERE lot_id = ? AND status = 'Pending'", (now, lot['id']))
-            notify(c, offer['buyer_id'], 'offer', f"Your bid on {lot['crop']} was accepted!", f'Order {order_id} is ready for pickup.', '#/offers')
+            notify(c, offer['buyer_id'], 'offer', f"Your bid on {lot['crop']} was accepted!", f'Order {order_id} is ready for pickup.' if not advance else f'Order {order_id}: pay the advance of ₹{advance / 100:,.2f} to start pickup.', '#/offers')
             for loser in losers:
                 notify(c, loser['buyer_id'], 'offer', f"Another buyer won the {lot['crop']} lot", 'Your bid was not selected.', '#/offers')
     audit(ctx, 'offer_accept', 'order', order_id)
     return 201, {'order': order_dict(ctx.db.one('SELECT * FROM orders WHERE id = ?', (order_id,))),
-                 'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (ctx.params['lot_id'],))), 'acceptedAt': now}
+                 'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (ctx.params['lot_id'],)), file_url=ctx.file_url), 'acceptedAt': now}
 
 
 @route('POST', '/api/lots/<lot_id>/cancel-accept', roles=('farmer',))
@@ -425,7 +441,7 @@ def cancel_accept(ctx):
                 notify(c, order['buyer_id'], 'offer', f"{lot['crop']} order cancelled", 'The farmer cancelled within the 24-hour window; your bid is open again.', '#/offers')
         c.execute('UPDATE lots SET status = ?, accepted_option = NULL, accepted_at = NULL, updated_at = ? WHERE id = ?', (revert, now_ms(), lot['id']))
     audit(ctx, 'offer_cancel', 'lot', ctx.params['lot_id'])
-    return {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (ctx.params['lot_id'],)))}
+    return {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (ctx.params['lot_id'],)), file_url=ctx.file_url)}
 
 
 # ------------------------------------------------------------------ ratings
@@ -505,6 +521,8 @@ def advance_order(ctx):
         if target == len(stages) - 1 and ctx.user['id'] != o['farmer_id']:
             # Only the person being paid can say the money arrived; otherwise a buyer could close the sale unpaid.
             raise ApiError(403, 'payment_confirmation', 'Only the farmer can confirm that payment was received.')
+        if target == 1 and o['advance_paise'] is not None and o['advance_paid_at'] is None:
+            raise conflict('The buyer has not paid the advance yet, so pickup cannot start.', 'advance_unpaid')
         if target != o['stage'] + 1:
             raise conflict(f"Order is at '{stages[o['stage']]}'; the next step is '{stages[min(o['stage'] + 1, len(stages) - 1)]}'.", 'invalid_stage')
         c.execute('UPDATE orders SET stage = ?, updated_at = ? WHERE id = ?', (target, now, o['id']))

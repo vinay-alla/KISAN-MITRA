@@ -1,7 +1,7 @@
 // @ts-check
 // Helpers used by more than one page.
 import { loadReports } from '../reports.js';
-import { api } from '../api.js';
+import { api, pictureSrc } from '../api.js';
 import * as D from '../data.js';
 import { forecastFor } from '../forecast.js';
 import { productionMode } from '../production.js';
@@ -31,8 +31,8 @@ export function stars(rating) {
 // Styled crop badge (replaces emoji): a real produce photo when we have one (data.js's
 // CROP_STYLE), falling back to a tinted circle with a flat line-art icon otherwise.
 export function cropBadge(cropName, box = 'w-12 h-12', iconSize = 'w-6 h-6', userPhoto = null) {
-  if (userPhoto) {
-    return `<img src="${esc(userPhoto)}" alt="${esc(cropName)}" class="${box} rounded-xl object-cover shrink-0 ring-1 ring-black/5" />`;
+  if (pictureSrc(userPhoto)) {
+    return `<img src="${esc(pictureSrc(userPhoto))}" alt="${esc(cropName)}" class="${box} rounded-xl object-cover shrink-0 ring-1 ring-black/5" />`;
   }
   const s = D.cropStyle(cropName);
   if (s.photo) {

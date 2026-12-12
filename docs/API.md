@@ -75,8 +75,13 @@ python -m unittest discover -s server/tests -t .     # API tests
 | POST | `/offers/{id}/withdraw` · `/offers/{id}/decline` | buyer / farmer, pending offers only |
 | POST | `/lots/{id}/accept` | farmer: `{optionId, offerId?, buyer?, rate?, orderId?}`. Atomically creates the order, locks the lot, accepts the bid and declines rivals. With `offerId` the buyer, rate and quantity come from the stored bid |
 | POST | `/lots/{id}/cancel-accept` | 24-hour cooling-off, only before pickup (`window_closed`, `pickup_started`) |
-| GET | `/orders`, `/orders/{id}` | either party; detail includes the stage timeline |
-| POST | `/orders/{id}/stage` | `{stage}` — must be exactly the next stage; the other party is notified; the final stage closes the lot. **Only the farmer can confirm the last stage (payment received)**: a buyer gets `403 payment_confirmation` |
+| GET | `/orders`, `/orders/{id}` | either party; detail includes the stage timeline. Every order carries `advance`: `null` (none asked: payments off, a demo party, an order made before payments were switched on, or no amount) or `{amount, status: "due" \| "paid", paidAt}` |
+| POST | `/orders/{id}/payments` | buyer of the order: starts the advance payment, or resumes one made in the last 30 minutes → `201`/`200 {payment, checkout: {keyId, orderId, amount (paise), currency}}`, which is what Razorpay Checkout needs. The amount is the server's (`KM_ADVANCE_PERCENT` of the order, at least ₹1) and nothing sent by the page changes it. `503 payments_unavailable` without keys, `409 no_advance`, `409 already_paid`, `502 payment_provider_error` (nothing is stored then), `403` for a demo account |
+| POST | `/orders/{id}/payments/verify` | buyer: `{razorpayOrderId, razorpayPaymentId, razorpaySignature}` as Checkout hands them to the page. Only a signature that checks out against the key secret counts → `{status: "paid" \| "already_paid", order}`; otherwise `400 invalid_signature` and nothing changes |
+| GET | `/orders/{id}/payments` | either party: `{payments: [{id, orderId, amount, currency, status: created\|paid\|failed\|expired, createdAt, paidAt}]}` |
+| POST | `/payments/razorpay/webhook` | **Razorpay → us, no sign-in.** The body is believed only if `X-Razorpay-Signature` is the HMAC-SHA256 of the exact bytes with `KM_RAZORPAY_WEBHOOK_SECRET` (`400 invalid_signature` otherwise; `503` when not set up). Each `X-Razorpay-Event-Id` is acted on once (a repeat answers `{ok: true, duplicate: true}`); `payment.captured` / `order.paid` record the advance when the amount matches, `payment.failed` notes why. An event for an order that is not ours is acknowledged and kept in `payment_events` |
+| GET | `/files/{id}?e=&s=` | **a stored picture** (lot photo, chat photo, crop-check thumbnail), no sign-in: the address itself carries a signature and an expiry (about an hour, stable within a slot so browsers can cache it) and comes with the response that mentions the picture. Anything else is `404`. KYC documents are never served here |
+| POST | `/orders/{id}/stage` | `{stage}` — must be exactly the next stage; **pickup (stage 1) waits for the advance** when the order has one: `409 advance_unpaid`; the other party is notified; the final stage closes the lot. **Only the farmer can confirm the last stage (payment received)**: a buyer gets `403 payment_confirmation` |
 | POST | `/orders/{id}/rating` | `{stars 1–5, paidOnTime?}` — one rating per person per **delivered** order, from the other party only (`409 already_rated`, `409 not_delivered`) |
 | GET | `/users/{id}/reputation` | `{ratings, average, paidOnTimePct, provisional}`; `provisional` while fewer than 3 ratings. Also attached to lots (`farmerReputation`) and bids (`buyerReputation`) |
 | GET/POST | `/demands` | **demand board.** Buyer posts `{crop, quantity, price (the most they will pay), grade?, neededBy?, note?}` (max 10 open, 30 days); farmers and FPO operators list open demands, farmers also get `myLots` that match. Posting notifies farmers growing the crop |
@@ -194,6 +199,8 @@ A buyer agrees today to buy a harvest to be delivered later. Only the two partie
 | GET | `/alerts/places` | market names, with approximate coordinates where known |
 | GET | `/push/key` | `{enabled, publicKey}` |
 | POST / DELETE | `/push/subscription` | the browser's `PushSubscription` JSON / `{endpoint}`. Only known push services are accepted (`invalid_endpoint`); max 5 browsers per user; not for demo accounts |
+| GET | `/admin/outbox` | admin: what the delivery queue holds — `{counts: {pending, sent, gone, dead}, oldestPending, dead: [{id, userId, channel, attempts, error, at}]}`. Never the message text |
+| POST | `/admin/outbox/{id}/retry` | admin: put a message the queue gave up on (`dead`) back for another go (`404` if it is not dead) |
 | GET | `/admin/ingestion?limit=` | admin: the latest price-ingestion runs (counts, newest price date, status, error) and whether prices are fresh: `{runs, prices: {newest, ageDays, fresh}, today, configured}` |
 | POST | `/admin/mandi-prices` | admin: `{records: [{crop, mandi, price, date?, state?}]}` → `{stored, skipped, triggered}`. A second way to feed prices, and how to try alerts without a data.gov.in key |
 
@@ -291,6 +298,15 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 | `KM_OTP_PER_PHONE_HOUR` / `KM_OTP_PER_IP_HOUR` | `5` / `20` | codes one number may ask for, and one address may ask for, per hour |
 | `KM_COOKIE_SECURE` | `0` | always add `Secure` to the session cookies (they get it anyway when the request came over HTTPS, or through a trusted proxy that says so) |
 | `KM_KYC_MAX_BYTES` | `1000000` | the largest KYC document (the file itself, before base64) |
+| `KM_S3_BUCKET` / `KM_S3_ACCESS_KEY` / `KM_S3_SECRET_KEY` | unset | object storage for pictures and KYC documents (any S3-compatible service). All three on = storage on (`features.storage`); the keys are secrets. Without them pictures stay in the database as before |
+| `KM_S3_ENDPOINT` / `KM_S3_REGION` | unset / `ap-south-1` | the service's address (empty = Amazon S3) and region |
+| `KM_FILE_URL_TTL` / `KM_FILE_ORPHAN_MINUTES` | `3600` / `60` | how long a picture address works / how long an unused stored file is kept before the cleanup removes it |
+| `KM_IMAGE_MAX_EDGE` / `KM_KYC_IMAGE_MAX_EDGE` | `1280` / `2000` | pictures are re-encoded as JPEG (camera data such as GPS position removed, turned upright) with the longest side at most this many pixels |
+| `KM_OUTBOX_MAX_ATTEMPTS` | `6` | tries before a push message is given up on (waits of 1, 5, 30, 120 and 360 minutes between them) |
+| `KM_RAZORPAY_KEY_ID` / `KM_RAZORPAY_KEY_SECRET` | unset | Razorpay keys. Only `rzp_test_` keys are used unless `KM_RAZORPAY_LIVE=1`. **The Razorpay calls have never been run against the real service** |
+| `KM_RAZORPAY_WEBHOOK_SECRET` | unset | the secret set on the webhook in the Razorpay dashboard (a different value from the key secret) |
+| `KM_RAZORPAY_BASE_URL` / `KM_RAZORPAY_LIVE` | `https://api.razorpay.com` / `0` | where calls go (tests use a stand-in) / allow `rzp_live_` keys: read the legal note in [DEPLOY.md](DEPLOY.md) first |
+| `KM_ADVANCE_PERCENT` | `10` | the share of an accepted bid the buyer pays as an advance (0 = none) |
 | `KM_DEMO_MODE` | `1` | seeds demo accounts (password `demo123`) and enables grievance advancing. **Set `0` for any real deployment** |
 | `KM_ADMIN_KEY` | unset | lets scripts call `/admin/*` with `X-Admin-Key` (people use the admin role instead) |
 | `KM_CORS_ORIGIN` | unset | allow a browser app on another origin (e.g. GitHub Pages); set the front end's backend with `localStorage['kisanmitra:apiBase']` |
@@ -327,7 +343,7 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 - The session cookie is `HttpOnly` and `SameSite=Lax`; a write needs the CSRF token and a same-site `Origin`. Bearer tokens remain for scripts and for a page on
   another origin (they are readable by that page's scripts, which is why the app on its own origin does not use them).
 - KYC documents are in PostgreSQL (JPEG, PNG or PDF by their first bytes, at most `KM_KYC_MAX_BYTES`, 6 per account), readable only by their owner and by admins, never listed to anyone else.
-  They are not encrypted at rest and not scanned for malware; object storage with encryption is P7.
+  With object storage on they are kept in the bucket instead (still only readable through those routes). They are not scanned for malware, and encryption at rest is whatever the bucket is set to do.
 - Not included (deliberately out of scope so far): TLS (put it behind a reverse proxy), a CSP (the app loads Tailwind from a CDN), a second factor for admins, and real payment rails.
 
 ## Real-time, AI and operations (added)

@@ -3,7 +3,7 @@ forecasts, then tell the farmer in the app (SSE) and by Web Push.
 """
 from datetime import date, datetime, timedelta, timezone
 
-from . import forecasts, messages, places, webpush
+from . import forecasts, messages, places
 from .core import NOT_SUSPENDED, notify
 from .events import take_events
 from .util import now_ms
@@ -117,14 +117,14 @@ def _record(conn, alert, kind, mandi, price, price_date, dedupe, pct):
     params = {'crop': alert['crop'], 'mandi': mandi, 'price': messages.rupees(price), 'date': price_date,
               'target': messages.rupees(alert['target_price']) if alert['target_price'] else '', 'pct': pct}
     title, body = messages.msg(language, f'alert.{name}.title', **params), messages.msg(language, f'alert.{name}.body', **params)
-    notify(conn, alert['user_id'], 'alert', title, body, '#/alerts')
-    return alert['user_id'], {'title': title, 'body': body, 'url': './#/alerts', 'tag': f"alert-{alert['id']}-{kind}"}
+    notify(conn, alert['user_id'], 'alert', title, body, '#/alerts', tag=f"alert-{alert['id']}-{kind}")      # also writes the push into the outbox
+    return True
 
 
 def evaluate(app, *, alert_id=None, today=None):
     """Check active alerts. Returns the number of new alert events. Safe to call as often as you like."""
     today = today or today_ist()
-    pushes = []
+    fired = 0
     with app.db.transaction() as c:
         where, args = ("status = 'active' AND id = ?", (alert_id,)) if alert_id else ("status = 'active'", ())
         alerts = c.execute(f"SELECT * FROM price_alerts WHERE {where} AND {NOT_SUSPENDED.format('price_alerts.user_id')}", args).fetchall()
@@ -140,25 +140,14 @@ def evaluate(app, *, alert_id=None, today=None):
                 if reached and alert['armed']:
                     hit = _record(c, alert, 'price_reached', best['mandi'], best['price'], best['price_date'],
                                   f"price:{best['price_date']}:{best['mandi_key']}", None)
-                    pushes += [hit] if hit else []
+                    fired += 1 if hit else 0
                 # Say it once; speak again only after the price has dropped below the target and come back.
                 if bool(alert['armed']) == reached:
                     c.execute('UPDATE price_alerts SET armed = ? WHERE id = ?', (0 if reached else 1, alert['id']))
             for hit in _forecast_hits(c, app.cfg, alert, today, reached or not alert['armed']):
                 done = _record(c, alert, *hit)
-                pushes += [done] if done else []
-    send_pushes(app, pushes)
-    return len(pushes)
-
-
-def send_pushes(app, pushes):
-    """One queued job per subscription: a slow push service never holds up the request that found the price, and a
-    push service that is down is retried later (see jobs.send_push)."""
-    if not pushes or not webpush.enabled(app.cfg):
-        return
-    for user_id, message in pushes:
-        for sub in app.db.all('SELECT endpoint FROM push_subscriptions WHERE user_id = ?', (user_id,)):
-            app.enqueue('send_push', sub['endpoint'], message)
+                fired += 1 if done else 0
+    return fired
 
 
 # ------------------------------------------------------------------ background checking

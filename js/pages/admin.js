@@ -1,6 +1,6 @@
 // @ts-check
 // The admin panel. The server decides who may use it (every request here is checked there); this only draws it.
-import { api } from '../api.js';
+import { api, pictureSrc } from '../api.js';
 import { t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { isRemote } from '../remote.js';
@@ -162,7 +162,7 @@ export function transcriptHtml({ report, messages }) {
   const lines = messages.map((m) => `<li class="flex ${m.from === 'reported' ? 'justify-start' : 'justify-end'}">
     <div class="max-w-[85%] rounded-xl px-3 py-2 text-sm ${m.from === 'reported' ? 'bg-muted' : 'bg-primary/10'}">
       <div class="text-[10px] font-bold text-muted-foreground">${esc(m.from === 'reported' ? report.reported : report.reporter)} · ${esc(when(m.at))}</div>
-      ${m.image && m.image.startsWith('data:image/') ? `<img src="${esc(m.image)}" alt="${esc(t('Photo'))}" class="rounded-lg max-h-48 my-1" />` : ''}
+      ${pictureSrc(m.image) ? `<img src="${esc(pictureSrc(m.image))}" alt="${esc(t('Photo'))}" class="rounded-lg max-h-48 my-1" />` : ''}
       <div class="break-words">${esc(m.quick ? t({ price_final: 'Price is final', tomorrow: 'Can deliver tomorrow', send_photo: 'Send photo' }[m.quick] || m.quick) : m.body)}</div>
     </div></li>`).join('');
   return `<div class="p-5">

@@ -27,8 +27,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from legacy_sqlite_schema import SQLITE_SCHEMA  # noqa: E402
 SOFT_DELETED = {'users', 'lots', 'orders'}
-ADDED_LATER = {'ingestion_runs', 'forecast_runs', 'forecast_series', 'otp_codes', 'kyc_documents'}      # not in the SQLite schema: added by migrations 0002 and 0003
-ADDED_COLUMNS = {'users': {'phone_verified_at', 'onboarded_at'}}                                          # migration 0003
+ADDED_LATER = {'ingestion_runs', 'forecast_runs', 'forecast_series', 'otp_codes', 'kyc_documents', 'files', 'outbox', 'payments', 'payment_events'}      # not in the SQLite schema: added by migrations 0002 to 0004
+ADDED_COLUMNS = {'users': {'phone_verified_at', 'onboarded_at'},                                           # migration 0003
+                 'lots': {'photo_file_id'}, 'chat_messages': {'image_file_id'}, 'crop_checks': {'thumbnail_file_id'},          # migration 0004
+                 'orders': {'advance_paise', 'advance_paid_at'}}
 MONEY = {
     'lots.asking_price', 'offers.price', 'offers.amount', 'orders.rate', 'orders.amount', 'demands.price',
     'pools.base_price', 'shared_trips.rate_per_km', 'shared_trips.solo_rate_per_km', 'trip_bookings.per_qtl',
@@ -153,6 +155,9 @@ class TypeAndRuleTests(unittest.TestCase):
             'uq_orders_live_per_lot': 'deleted_at IS NULL',
             'uq_suspensions_open_per_user': 'lifted_at IS NULL',
             'uq_chat_reports_open_per_reporter': 'reviewed_at IS NULL',
+            'uq_outbox_dedupe': 'dedupe_key IS NOT NULL',
+            'uq_payments_one_paid_per_order': "status = 'paid'",
+            'uq_payments_provider_payment': 'provider_payment_id IS NOT NULL',
         })
 
     def test_allowed_values_match_the_application(self):

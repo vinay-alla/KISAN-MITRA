@@ -1,0 +1,2 @@
+# Only for running the tests: a local stand-in for S3 (server/tests/s3.py). Production uses a real bucket.
+moto[s3,server]>=5.1,<6

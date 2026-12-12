@@ -85,63 +85,6 @@ class Simple(JobCase):
         self.assertIsNotNone(self.app.db.one('SELECT id FROM users WHERE id = ?', (uid,)))
 
 
-class Pushes(JobCase):
-    ENDPOINT = 'https://fcm.googleapis.com/fcm/send/job-test'
-
-    def subscribe(self):
-        uid = self.user(4)
-        self.app.db.write('INSERT INTO push_subscriptions(endpoint, user_id, p256dh, auth, created_at) VALUES (?,?,?,?,?) ON CONFLICT (endpoint) DO NOTHING',
-                          (self.ENDPOINT, uid, 'k', 'a', now_ms()))
-
-    def count(self):
-        return self.app.db.one('SELECT COUNT(*) AS n FROM push_subscriptions WHERE endpoint = ?', (self.ENDPOINT,))['n']
-
-    def test_a_delivered_push_changes_nothing(self):
-        self.subscribe()
-        with mock.patch.object(jobs.webpush, 'enabled', return_value=True), mock.patch.object(jobs.webpush, 'send', return_value=201) as send:
-            self.assertEqual(jobs.send_push(self.ENDPOINT, {'title': 't'}, app=self.app), 'sent')
-        send.assert_called_once()
-        self.assertEqual(self.count(), 1)
-
-    def test_a_subscription_the_browser_dropped_is_removed(self):
-        self.subscribe()
-        with mock.patch.object(jobs.webpush, 'enabled', return_value=True), mock.patch.object(jobs.webpush, 'send', return_value=410):
-            self.assertEqual(jobs.send_push(self.ENDPOINT, {'title': 't'}, app=self.app), 'removed')
-        self.assertEqual(self.count(), 0)
-
-    def test_a_push_service_that_is_down_makes_the_job_fail_so_it_is_retried(self):
-        self.subscribe()
-        for status in (0, 429, 500, 503):
-            with mock.patch.object(jobs.webpush, 'enabled', return_value=True), mock.patch.object(jobs.webpush, 'send', return_value=status):
-                with self.assertRaises(jobs.PushNotDelivered):
-                    jobs.send_push(self.ENDPOINT, {'title': 't'}, app=self.app)
-        self.assertEqual(self.count(), 1, 'a temporary failure must not delete the subscription')
-
-    def test_a_subscription_that_no_longer_exists_is_skipped(self):
-        with mock.patch.object(jobs.webpush, 'enabled', return_value=True), mock.patch.object(jobs.webpush, 'send') as send:
-            self.assertEqual(jobs.send_push('https://fcm.googleapis.com/gone', {}, app=self.app), 'skipped')
-        send.assert_not_called()
-
-    def test_through_the_queue_a_failed_push_is_scheduled_for_another_try(self):
-        self.subscribe()
-        job = self.queue.enqueue(queueing.JOB_PATH + 'send_push', self.ENDPOINT, {'title': 't'}, retry=queueing.RETRY)
-        with mock.patch.object(jobs.webpush, 'enabled', return_value=True), mock.patch.object(jobs.webpush, 'send', return_value=503):
-            self.work()
-        job.refresh()
-        self.assertEqual(job.retries_left, queueing.RETRY.max - 1)
-        self.assertEqual(job.get_status(), JobStatus.SCHEDULED, 'it waits for its back-off, it is not lost and not failed yet')
-
-    def test_the_server_queues_one_job_per_subscription(self):
-        uid = self.user(5)
-        for i in range(2):
-            self.app.db.write('INSERT INTO push_subscriptions(endpoint, user_id, p256dh, auth, created_at) VALUES (?,?,?,?,?)',
-                              (f'https://fcm.googleapis.com/fcm/send/many-{uid}-{i}', uid, 'k', 'a', now_ms()))
-        from server import alerts
-        with mock.patch.object(alerts.webpush, 'enabled', return_value=True):
-            alerts.send_pushes(self.app, [(uid, {'title': 't'})])
-        self.assertEqual(self.queue.count, 2)
-
-
 class Scheduling(JobCase):
     cfg_overrides = {'price_check_minutes': 60, 'contract_sweep_minutes': 30}
 
@@ -156,7 +99,7 @@ class Scheduling(JobCase):
         queued = first.tick() + second.tick()
         self.assertEqual(sorted(queued), self.names())
         self.assertEqual(self.names(), sorted(set(self.names())), 'no job twice')
-        self.assertEqual(self.names(), ['clean_notifications', 'clean_sessions', 'contract_sweep', 'load_forecasts', 'price_check'])
+        self.assertEqual(self.names(), ['clean_notifications', 'clean_sessions', 'contract_sweep', 'deliver_outbox', 'load_forecasts', 'price_check'])
         self.assertEqual(first.tick(), [], 'a second look at the same slot queues nothing')
 
     def test_the_next_slot_queues_them_again(self):
@@ -172,7 +115,7 @@ class Scheduling(JobCase):
     def test_a_job_switched_off_is_not_queued(self):
         cfg = Config(**self.schema.config(), quiet=True, price_check_minutes=0, contract_sweep_minutes=0, demo_mode=False)
         sched = Scheduler(cfg, queue=self.queue)
-        self.assertEqual(sorted(sched.tick()), ['clean_notifications', 'clean_sessions', 'load_forecasts'])
+        self.assertEqual(sorted(sched.tick()), ['clean_notifications', 'clean_sessions', 'deliver_outbox', 'load_forecasts'])
 
     def test_the_demo_reset_is_scheduled_only_in_demo_mode(self):
         plain = [name for name, _p, every in jobs.schedule(Config(**self.schema.config(), demo_mode=False)) if every]
@@ -215,8 +158,8 @@ class Inline(JobCase):
     def test_enqueue_runs_the_job_now_and_a_failure_is_not_raised(self):
         inline = App(Config(**self.schema.config(jobs_inline=True), quiet=True, secret='s', demo_mode=False))
         try:
-            with mock.patch.object(jobs, 'send_push', side_effect=RuntimeError('boom')) as run:
-                inline.enqueue('send_push', 'https://fcm.googleapis.com/x', {})
+            with mock.patch.object(jobs, 'deliver_outbox', side_effect=RuntimeError('boom')) as run:
+                inline.enqueue('deliver_outbox')
             run.assert_called_once()
         finally:
             inline.close()

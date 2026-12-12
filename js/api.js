@@ -20,7 +20,7 @@ export class ApiError extends Error {
   }
 }
 
-const mode = { online: false, demoMode: false, liveMandi: false, ai: false, forecast: false, otp: false, otpRequired: false, cookieSessions: false };
+const mode = { online: false, demoMode: false, liveMandi: false, ai: false, forecast: false, otp: false, otpRequired: false, cookieSessions: false, payments: false, storage: false };
 let onUnauthorized = null;
 
 function safeGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -36,6 +36,21 @@ const base = () => (safeGet(BASE_KEY) || '').replace(/\/+$/, '');
 // Relative on purpose: works at a domain root and behind a reverse proxy under a sub-path.
 const url = (path) => (base() ? `${base()}/${path}` : `./${path}`);
 
+const DATA_IMAGE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
+const SERVED_PICTURE = /^api\/files\/[A-Za-z0-9_-]{1,64}\?e=\d{1,12}&s=[0-9a-f]{32}$/;
+/**
+ * What an <img> may load for a picture value from the server: an inline data URL (a server with no object storage, or the
+ * offline copy) or a signed address like `api/files/<id>?e=..&s=..` (made absolute against the API base, which may be another
+ * origin). Anything else is refused, so a value from the server can never point a page at some other address.
+ * @param {unknown} value
+ * @returns {string} '' when the value is not a picture we know how to show
+ */
+export function pictureSrc(value) {
+  if (typeof value !== 'string') return '';
+  if (DATA_IMAGE.test(value)) return value;
+  return SERVED_PICTURE.test(value) ? url(value) : '';
+}
+
 export const api = {
   get online() { return mode.online; },
   get demoMode() { return mode.demoMode; },
@@ -44,6 +59,8 @@ export const api = {
   get forecast() { return mode.forecast; },
   get otp() { return mode.otp; },                         // the server can send phone codes
   get otpRequired() { return mode.otpRequired; },         // and sign-up needs one
+  get payments() { return mode.payments; },               // buyers can pay the advance on an order online (Razorpay)
+  get storage() { return mode.storage; },                 // pictures are kept in object storage and served by signed address
   // A browser on the server's own origin keeps its session in an HttpOnly cookie. A page on another origin
   // (GitHub Pages pointed at a backend) and scripts use the signed token instead.
   get cookieSessions() { return mode.cookieSessions && !base(); },
@@ -71,6 +88,8 @@ export const api = {
       mode.otp = !!body?.features?.otp;
       mode.otpRequired = !!body?.features?.otpRequired;
       mode.cookieSessions = !!body?.features?.cookieSessions;
+      mode.payments = !!body?.features?.payments;
+      mode.storage = !!body?.features?.storage;
     } catch {
       mode.online = false;
     } finally {

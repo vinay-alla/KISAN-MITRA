@@ -11,7 +11,60 @@ The steps are described in [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md), section 8. 
 | P4 Redis, worker, scheduler | **Done on this machine** (commit "Redis for events, limits and jobs; worker and scheduler (P4)"). CI and Render not yet run |
 | P5 Real data only | **Done on this machine** (commit "Real data only: price ingestion, forecasts in the database, no sample data in production (P5)"). Ingestion **not run against the live data.gov.in API** (no key) |
 | P6 Phone codes, cookie sessions, KYC documents | **Done on this machine** (commit "Phone codes, cookie sessions, first-run screen, KYC documents (P6)"). **MSG91 never called for real**, see below |
-| P7 to P10 | Not started |
+| P7 Object storage, delivery queue, advance payments | **Done on this machine** (commit "Object storage, delivery queue, Razorpay test-mode advance (P7)"). **Razorpay never called for real; S3 only against a local stand-in** |
+| P8 to P10 | Not started |
+
+## P7: object storage, a delivery queue, advance payments in Razorpay test mode (12 December 2026)
+
+Decisions you made: S3-compatible storage (the MinIO image could not be downloaded, so the local stand-in is moto, a Python package for development only); no Razorpay keys yet, so the code is built against a local stand-in;
+the buyer pays an **advance** on an accepted bid; web push is the only delivery channel (no SMS or WhatsApp).
+
+### What was done
+
+- **Pictures and documents in object storage** (`server/files.py`, `routes_files.py`; table `files`): with `KM_S3_*` set, lot photos, chat photos, crop-check thumbnails and KYC documents go to a private bucket. Pictures are re-encoded as JPEG
+  (camera data such as GPS removed, turned upright, at most 1280 px), PDFs are kept as they are, and pictures are shown through short-lived signed addresses (`api/files/<id>?e=&s=`). KYC documents never get an address: only the owner and admins read them, as before.
+  Without the settings nothing changes (data URLs in rows) and `features.storage` is false. Old data-URL photos are moved by an hourly job (`migrate_files`, or `python -m server.files --migrate`); rows are changed only after the object is stored. A sweep removes unused files and unused bucket objects.
+- **Delivery queue** (`server/outbox.py`; table `outbox`): every notification writes one row per push subscription in the same transaction; the worker delivers with a lease, waits of 1, 5, 30, 120 and 360 minutes, and sets a message aside after 6 tries.
+  Gone subscriptions are removed. `GET /api/admin/outbox` and `POST /api/admin/outbox/{id}/retry` show and re-queue what is stuck (never the message text). Price-alert pushes now go through the same queue.
+- **Advance payments** (`server/payments.py`, `routes_payments.py`; tables `payments`, `payment_events`; columns `orders.advance_paise`, `advance_paid_at`): an accepted bid asks the buyer for `KM_ADVANCE_PERCENT` (10 %, at least ₹1) of the amount; **the stages were not renumbered**: "Picked Up" is refused with `409 advance_unpaid` until it is paid.
+  Money is recorded only after a checked signature: the one Razorpay Checkout gives the page (HMAC of `order_id|payment_id` with the key secret) or the webhook's (HMAC of the exact bytes, own secret). Each webhook event id is acted on once; amounts must match; two payments for one order cannot both be recorded (the second is marked for a manual refund);
+  a reconcile job asks Razorpay about payments whose webhook never came and closes unpaid ones after a day. Only `rzp_test_` keys are used unless `KM_RAZORPAY_LIVE=1`. No keys: no advance, no change to how orders work. Demo accounts and old orders never get one.
+- **Front end:** buyer sees "Pay advance ₹X" (Razorpay Checkout, loaded only then) and what is paid; the farmer sees the advance due or received and a disabled "Picked Up" meanwhile; picture values are accepted only as an inline image or one of our signed addresses (`pictureSrc`). Ten new strings in six languages. Service worker cache `v22`.
+- **Bug found and fixed on the way:** `POST /api/push/subscription` used SQLite-only SQL (`LIMIT -1 OFFSET ?`) and failed on PostgreSQL. It had been hidden because the push tests were skipped when the `cryptography` package was missing.
+  Also fixed: a variable in `tests/contract/run_local.py` that shadowed the test schema once `cryptography` was installed.
+- Migration `0004`; new settings in [API.md](API.md#configuration), [DEPLOY.md](DEPLOY.md) and `.env.example`; `requirements.txt` gained `boto3` and `Pillow`; `requirements-dev.txt` has `moto` (tests only).
+
+### API contract: what changed
+
+Additive only (checked by comparing the old and new `snapshots.json`: nothing removed or retyped except that each order now has an `advance` field, `null` when none is asked): new routes `GET /api/files/{id}`, `POST /api/orders/{id}/payments`, `POST /api/orders/{id}/payments/verify`,
+`GET /api/orders/{id}/payments`, `POST /api/payments/razorpay/webhook`, `GET /api/admin/outbox`, `POST /api/admin/outbox/{id}/retry`; `features.storage` and `features.payments`; `order.advance`. With payments on, `POST /api/orders/{id}/stage` to stage 1 can answer `409 advance_unpaid`.
+With storage on, a picture field holds `api/files/...` instead of a data URL (still a string). A fifth contract pass (payments and storage on, against stand-ins) records the success shapes.
+
+### Verified, and how (this machine; PostgreSQL 16 and Redis 7 in Docker)
+
+| Check | Result |
+|---|---|
+| Server (`unittest`) | 567 tests OK (5 failures from the first full run were stale expectations for the new tables, columns, features and the fuzz test's "feature off" answers; fixed and rerun) |
+| New: storage (`test_files.py`) | 28: re-encoding and GPS removal, signed addresses (expiry, tampering), KYC never served, orphan sweep, legacy migration, account deletion, against a moto S3 |
+| New: queue (`test_outbox.py`) | 21: transactional write, retry waits, lease, dead letters, gone subscriptions, admin view and retry; real encrypted web push to a stand-in push service |
+| New: payments (`test_payments.py`) | 39 against a local Razorpay stand-in: amounts, resume, wrong buyer, forged and missing signatures, replayed events, amount mismatch, parallel confirmations and webhooks, duplicate charge, reconcile, the pickup gate, payments off |
+| API contract (`run_local.py`, five passes) | 176 + 176 + 183 + 183 + 8 tests OK; snapshots re-recorded, changes additive |
+| Front end | 308 OK (7 new in `tests/payments.test.js`), typecheck clean, six-language coverage passes |
+| Browser (Playwright) | 23 pass. New: a buyer pays the advance through a faked Checkout signed with the stand-in's secret, the farmer's pickup button is disabled until then |
+
+### Not verified
+
+- **Razorpay has never been called.** The order call, the Checkout answer signature, the webhook signature and the payments-of-an-order call were written from Razorpay's public documentation and tested only against a stand-in written by the same author, so a misunderstanding would be in both. Create a test account, add the keys and the webhook, and pay once with a test card.
+  The real Checkout window was replaced by a fake in the browser test.
+- **S3 was run only against moto**, not a real bucket (permissions, regions, encryption, costs, latency).
+- **Money:** no refunds, no payouts to farmers, no settlement reports; a duplicate charge is only flagged. **Legal check not done:** taking payments for others may need a licensed payment aggregator, and terms, refund and grievance wording must say what happens to the money. Live keys are therefore refused.
+- Web push is the only channel; a phone with no push gets nothing outside the app. Delivery to real push services (FCM, Apple) has not been tried.
+- Razorpay's `checkout.js` is an external script, which the content-security policy planned for P8 must allow. KYC documents in the bucket depend on the bucket's own encryption setting.
+- Not run: CI, a different machine. Translations are AI-written.
+
+### Next
+
+P8: security hardening (CSP, headers, secrets, dependency audit).
 
 ## P6: phone codes, cookie sessions, first-run screen, KYC documents (12 December 2026)
 

@@ -57,6 +57,10 @@ ROUTES = {
     'POST /api/contracts/{id}/accept': FB, 'POST /api/contracts/{id}/counter': FB, 'POST /api/contracts/{id}/decline': FB,
     'POST /api/contracts/{id}/withdraw': FB, 'POST /api/contracts/{id}/cancel': FB,
     'POST /api/contracts/{id}/claim-default': FB, 'POST /api/contracts/{id}/dispute': FB,
+    # pictures, advance payments, delivery queue (P7)
+    'GET /api/files/{id}': 'public', 'POST /api/orders/{id}/payments': (B,), 'POST /api/orders/{id}/payments/verify': (B,),
+    'GET /api/orders/{id}/payments': FB, 'POST /api/payments/razorpay/webhook': 'public',
+    'GET /api/admin/outbox': 'admin', 'POST /api/admin/outbox/{id}/retry': 'admin',
     # earnings
     'GET /api/earnings': ROLES, 'PUT /api/earnings/fpo-share': (F,),
 }
