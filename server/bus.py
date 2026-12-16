@@ -169,13 +169,14 @@ class EventHub:
         self._tasks = [loop.create_task(self._read()), loop.create_task(self._beat())]
 
     async def stop(self):
+        # Python 3.11 can lose a cancellation that arrives just as a timed wait inside the task completes (fixed in 3.12), and the reader's loop
+        # would then run for ever with stop() waiting on it. So ask again until each task has really ended.
         for task in self._tasks:
-            task.cancel()
-        for task in self._tasks:
-            try:
-                await task
-            except (asyncio.CancelledError, Exception):
-                pass
+            while not task.done():
+                task.cancel()
+                await asyncio.wait([task], timeout=0.5)
+            if not task.cancelled():
+                task.exception()                # seen, so asyncio does not report it as never retrieved
         if self.aredis:
             await self.aredis.aclose()
             self.aredis = None

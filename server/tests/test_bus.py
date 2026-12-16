@@ -177,6 +177,32 @@ class Hub(unittest.TestCase):
                 await hub.stop()
         self.run_async(go())
 
+    def test_stopping_ends_a_task_that_lost_the_first_cancellation(self):
+        # Python 3.11 can swallow a cancellation that lands as a timed wait completes (fixed in 3.12); stop() must not wait for ever.
+        async def go():
+            async def stubborn():
+                lost = False
+                while True:
+                    try:
+                        await asyncio.sleep(3600)
+                    except asyncio.CancelledError:
+                        if lost:
+                            raise
+                        lost = True
+
+            hub = bus.EventHub(self.url, self.prefix, quiet=True)
+            task = asyncio.get_running_loop().create_task(stubborn())
+            hub._tasks = [task]
+            await asyncio.sleep(0.05)
+            stopping = asyncio.get_running_loop().create_task(hub.stop())
+            done, _ = await asyncio.wait([stopping], timeout=3)
+            finished = stopping in done
+            while not task.done():                  # clean up whatever happened, so a failure reports instead of hanging
+                task.cancel()
+                await asyncio.wait([task], timeout=0.2)
+            self.assertTrue(finished, 'stop() is still waiting after 3 seconds')
+        self.run_async(go())
+
     def test_too_much_missed_is_answered_with_a_resync_not_a_flood(self):
         async def go():
             hub = bus.EventHub(self.url, self.prefix, quiet=True)
