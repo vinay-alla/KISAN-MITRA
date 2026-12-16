@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { toast } from '../ui.js';
 import { esc } from '../util.js';
+import { mountDocuments } from './kyc-documents.js';
 import { card } from './shared.js';
 
 const FIELDS = {
@@ -46,6 +47,9 @@ export async function mountKyc(slot, role) {
   let application = null;
   function draw(editing = false) {
     slot.innerHTML = kycCardHtml(role, application, editing);
+    const docs = document.createElement('div');                       // the card is a string; the documents box has its own life
+    slot.appendChild(docs);
+    mountDocuments(docs, () => application?.status === 'approved');
     slot.querySelector('#kyc-edit')?.addEventListener('click', () => draw(true));
     slot.querySelector('#kyc-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();

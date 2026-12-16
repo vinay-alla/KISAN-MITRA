@@ -1,7 +1,7 @@
 """Keyword retrieval (BM25) over the plain-text scheme notes in server/knowledge/. Standard library only.
 
 Each note starts with "Title:", "Source:" and "Retrieved:" lines; the rest is split into paragraphs,
-which are what gets ranked. A "Keywords:" paragraph (Hindi and Marathi terms) is searched with every
+which are what gets ranked. A "Keywords:" paragraph (terms in the app's Indian languages) is searched with every
 paragraph of its note but never returned itself.
 """
 import math
@@ -14,10 +14,14 @@ NOTES_DIR = Path(__file__).with_name('knowledge')
 # Split on spaces and punctuation. (\w+ would break Devanagari words apart at their vowel signs.)
 _SPLIT = re.compile(r'[\s.,;:!?()\[\]{}"\'`|/\\<>=+*&%#@~^_\-–—।॥“”‘’₹]+')
 _STOP = {'the', 'a', 'an', 'of', 'to', 'and', 'or', 'for', 'in', 'on', 'is', 'are', 'be', 'by', 'with', 'what', 'which', 'how', 'do', 'i', 'my', 'me',
-         'का', 'की', 'के', 'है', 'हैं', 'में', 'से', 'को', 'और', 'क्या', 'मुझे', 'आहे', 'आणि', 'च्या', 'ला', 'मला', 'काय'}
+         'का', 'की', 'के', 'है', 'हैं', 'में', 'से', 'को', 'और', 'क्या', 'मुझे', 'आहे', 'आणि', 'च्या', 'ला', 'मला', 'काय',
+         'এর', 'কি', 'কী', 'আমি', 'আমার', 'এবং', 'জন্য', 'কীভাবে', 'నా', 'నాకు', 'ఏమిటి', 'మరియు', 'ఎలా', 'కోసం', 'గురించి',
+         'என்', 'எனக்கு', 'என்ன', 'மற்றும்', 'எப்படி', 'பற்றி'}
 
 
 def tokens(text):
+    # Invisible joiners vary between keyboards, so they must not make two spellings differ.
+    text = text.replace('‌', '').replace('‍', '')
     return [w for w in (t.lower() for t in _SPLIT.split(text)) if w and w not in _STOP]
 
 

@@ -20,7 +20,7 @@ function qualityFactorRowHtml(f) {
         <div class="w-8 h-8 rounded-full ${pass ? 'bg-primary/10 text-primary' : 'bg-accent/20 text-accent-foreground'} flex items-center justify-center shrink-0">${icon(f.icon, 'w-4 h-4')}</div>
         <div class="min-w-0">
           <div class="text-sm font-semibold">${t(f.label)}</div>
-          <div class="text-xs text-muted-foreground mt-0.5">${pass ? f.passNote : f.warnNote}</div>
+          <div class="text-xs text-muted-foreground mt-0.5">${t(pass ? f.passNote : f.warnNote)}</div>
         </div>
       </div>
       <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${pass ? 'bg-primary/10 text-primary' : 'bg-accent/20 text-accent-foreground'}">${icon(pass ? 'check' : 'alert', 'w-3 h-3')}${f.score}%</span>
@@ -31,14 +31,14 @@ export function renderQualityCheck() {
   const html = pageWrap(`
     ${sectionHead('Quality Grading', 'AI visual pre-grading across 6 compliance checks — colour, size, shape, defects, maturity &amp; disease/pest damage')}
     <div class="px-4 md:px-6" id="qc-upload-area">
-      ${uploadBox('qc-file', 'Upload Produce Image', 'Click to upload or take a photo — supports JPG, PNG up to 10MB')}
+      ${uploadBox('qc-file', t('Upload Produce Image'), t('Click to upload or take a photo — supports JPG, PNG up to 10MB'))}
     </div>
     <div class="px-4 md:px-6 mt-4" id="qc-result-area"></div>
     <div class="px-4 md:px-6 mt-6">
       ${card(`
-        <h3 class="font-bold mb-2">${icon('camera', 'w-4 h-4 inline mr-1')} Tips for Better Grading</h3>
+        <h3 class="font-bold mb-2">${icon('camera', 'w-4 h-4 inline mr-1')} ${t('Tips for Better Grading')}</h3>
         <ul class="space-y-1.5 text-sm text-muted-foreground">
-          ${D.PEST_TIPS.map((t) => `<li class="flex gap-2"><span class="text-primary">•</span>${t}</li>`).join('')}
+          ${D.PEST_TIPS.map((tip) => `<li class="flex gap-2"><span class="text-primary">•</span>${t(tip)}</li>`).join('')}
         </ul>
       `)}
     </div>

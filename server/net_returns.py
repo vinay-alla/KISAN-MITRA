@@ -16,7 +16,11 @@ def _leading_int(text, default):
     return int(m.group(1)) if m and int(m.group(1)) else default
 
 
-def options(crop: str, grade: str):
+def options(crop: str, grade: str, cfg):
+    """Ranked ways to sell, from the built-in sample prices and costs. Demo mode only: outside it there is no estimate
+    (an empty list), because these prices and costs are invented."""
+    if not cfg.demo_mode:
+        return []
     cat = catalogue()
     commodity = next((c for c in cat['commodities'] if c['name'].lower() == str(crop).lower()), None)
     if not commodity:

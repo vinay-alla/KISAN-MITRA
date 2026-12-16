@@ -11,14 +11,11 @@ and latency. Exit code is non-zero if anything is wrong.
 import argparse
 import json
 import random
-import sqlite3
 import statistics
-import tempfile
 import threading
 import time
 import urllib.error
 import urllib.request
-from pathlib import Path
 
 CROPS = ['Tomato', 'Onion', 'Wheat', 'Soybean', 'Cotton']
 
@@ -36,7 +33,7 @@ class Client:
             req.add_header('Authorization', f'Bearer {self.token}')
         t0 = time.time()
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with urllib.request.urlopen(req, timeout=30) as r:  # nosec B310
                 status, payload = r.status, r.read()
         except urllib.error.HTTPError as e:
             status, payload = e.code, e.read()
@@ -141,12 +138,10 @@ def buyer_session(base, stats, n, steps, rng):
         time.sleep(rng.random() * 0.02)
 
 
-def audit_database(db_path):
-    """Return a list of broken-invariant descriptions (empty = consistent)."""
-    db = sqlite3.connect(db_path)
-    db.row_factory = sqlite3.Row
+def audit_database(db):
+    """Return a list of broken-invariant descriptions (empty = consistent). `db` is a server.db.Database."""
     bad = []
-    q = lambda sql, *a: db.execute(sql, a).fetchall()
+    q = lambda sql, *a: db.all(sql, a)
     for p in q('SELECT p.id, p.target_qty, p.base_pooled_qty, COALESCE(SUM(c.qty),0) AS s FROM pools p LEFT JOIN pool_contributions c ON c.pool_id = p.id GROUP BY p.id'):
         if p['base_pooled_qty'] + p['s'] > p['target_qty'] + 1e-6:
             bad.append(f"pool {p['id']} overfilled: {p['base_pooled_qty'] + p['s']} > {p['target_qty']}")
@@ -158,7 +153,7 @@ def audit_database(db_path):
             bad.append(f"order {o['id']} amount {o['amount']} != {o['rate']} x {o['quantity']}")
         if not 0 <= o['stage'] <= 4:
             bad.append(f"order {o['id']} has stage {o['stage']}")
-    for r in q("SELECT lot_id, COUNT(*) AS n FROM offers WHERE status = 'Accepted' AND lot_id IS NOT NULL GROUP BY lot_id HAVING n > 1"):
+    for r in q("SELECT lot_id, COUNT(*) AS n FROM offers WHERE status = 'Accepted' AND lot_id IS NOT NULL GROUP BY lot_id HAVING COUNT(*) > 1"):
         bad.append(f"lot {r['lot_id']} has {r['n']} accepted offers")
     for r in q("SELECT l.id FROM lots l WHERE l.status = 'Offer Accepted' AND l.user_id NOT IN (SELECT id FROM users WHERE is_demo = 1) AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.lot_id = l.id)"):
         bad.append(f"lot {r['id']} is 'Offer Accepted' but has no order")
@@ -169,11 +164,13 @@ def audit_database(db_path):
     for r in q('SELECT COUNT(*) AS n FROM pool_contributions WHERE qty <= 0 UNION ALL SELECT COUNT(*) FROM trip_bookings WHERE qty <= 0'):
         if r['n']:
             bad.append('non-positive quantity stored')
-    db.close()
+    for r in q("SELECT lot_id, COUNT(*) AS n FROM orders WHERE deleted_at IS NULL GROUP BY lot_id HAVING COUNT(*) > 1"):
+        bad.append(f"lot {r['lot_id']} has {r['n']} live orders")
+    db.release()
     return bad
 
 
-def run(base, db_path, farmers=20, buyers=15, steps=30, seed=7):
+def run(base, db, farmers=20, buyers=15, steps=30, seed=7):
     stats = Stats()
     rng_master = random.Random(seed)
     threads = []
@@ -195,7 +192,7 @@ def run(base, db_path, farmers=20, buyers=15, steps=30, seed=7):
         'p95_ms': round(lat[int(len(lat) * 0.95) - 1] * 1000, 1) if lat else 0,
         'status_codes': dict(sorted(stats.codes.items())),
         'server_errors': [e for e in stats.server_errors if 'ai/chat' not in e or ' 503 ' not in e][:20],
-        'invariant_violations': audit_database(db_path),
+        'invariant_violations': audit_database(db),
     }
     return report
 
@@ -209,14 +206,17 @@ def main():
     args = ap.parse_args()
     from .app import create_server
     from .config import Config
-    with tempfile.TemporaryDirectory() as tmp:
-        db_path = Path(tmp) / 'sim.db'
-        httpd = create_server(Config(db_path=db_path, quiet=True, register_limit=10_000, demo_mode=False), port=0)
+    from .tests.testdb import TestSchema      # a private, empty set of tables in the PostgreSQL named by KM_TEST_DATABASE_URL
+    schema = TestSchema()
+    try:
+        httpd = create_server(Config(**schema.config(jobs_inline=True), quiet=True, register_limit=10_000, demo_mode=False, require_otp=False), port=0)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         base = f'http://127.0.0.1:{httpd.server_address[1]}'
-        report = run(base, db_path, args.farmers, args.buyers, args.steps, args.seed)
+        report = run(base, httpd.app.db, args.farmers, args.buyers, args.steps, args.seed)
         httpd.shutdown()
-        httpd.app.db.close()
+        httpd.app.close()
+    finally:
+        schema.drop()
     print(json.dumps(report, indent=2))
     ok = not report['server_errors'] and not report['invariant_violations']
     print('RESULT:', 'PASS' if ok else 'FAIL')

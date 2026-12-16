@@ -63,7 +63,6 @@ class Upstream:
         self.by_date.clear()
         self.fail_days.clear()
         self.ignore_date_filter = False
-        routes_mandi._cache.clear()
 
 
 up = Upstream()
@@ -74,6 +73,7 @@ class Trend(ApiTestCase):
 
     def setUp(self):
         up.reset()
+        self.httpd.app.cache.clear()
 
     def trend(self, crop='Onion', status=200, extra=''):
         s, d, _ = self.call('GET', f'/api/mandi/trend?commodity={crop}{extra}')
@@ -134,10 +134,15 @@ class Trend(ApiTestCase):
             self.assertEqual((s, d['error']['code']), (400, 'invalid_input'), q)
         self.assertEqual(up.calls, [])
 
-    def test_the_cache_does_not_grow_without_bound(self):
-        for i in range(routes_mandi.CACHE_MAX + 15):
-            self.call('GET', f'/api/mandi/trend?commodity=Onion&state=State{chr(97 + i % 26)}{chr(97 + i // 26)}')
-        self.assertLessEqual(len(routes_mandi._cache), routes_mandi.CACHE_MAX)
+    def test_cached_answers_expire_by_themselves(self):
+        # The cache lives in Redis with a time limit, so it cannot grow without bound however many states are asked about.
+        t = today()
+        up.by_date[fmt(t)] = [up.record(t, 1500)]
+        self.trend()
+        redis, prefix = self.httpd.app.hub.redis, self.httpd.app.cache.prefix
+        keys = redis.keys(prefix + 'trend:*')
+        self.assertEqual(len(keys), 1)
+        self.assertTrue(0 < redis.ttl(keys[0]) <= routes_mandi.CACHE_SECONDS)
 
 
 class TrendWithoutAKey(ApiTestCase):

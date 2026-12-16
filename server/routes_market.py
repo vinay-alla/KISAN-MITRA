@@ -1,11 +1,11 @@
 """Marketplace: lots, buyer demands, offers/bids and orders."""
 from datetime import date, timedelta
 
-from . import contracts, earnings
+from . import contracts, earnings, payments
 from .core import audit, lot_dict, no_ratings, notify, offer_dict, order_dict, reputations, route, require_role, NOT_SUSPENDED, refuse_suspended_party, suspension
 from .routes_auth import market_lot
-from .seed import catalogue
-from .util import ApiError, bad, client_id, conflict, display_date, forbidden, iso, new_id, not_found, now_ms, number, text
+from .seed import catalogue, catalogue_for
+from .util import ApiError, bad, check_total, client_id, conflict, display_date, forbidden, iso, new_id, not_found, now_ms, number, text
 
 GRADES = ('Premium Quality', 'Grade A', 'Grade B')
 LOT_STATUSES = ('Recommendation Ready', 'Offer Accepted', 'Pending Pickup', 'Payment Received', 'Sold')
@@ -19,8 +19,9 @@ def _crops():
     return {c['name'] for c in catalogue()['commodities']}
 
 
-def _own_lot(ctx, lot_id, conn):
-    row = conn.execute('SELECT * FROM lots WHERE id = ?', (lot_id,)).fetchone()
+def _own_lot(ctx, lot_id, conn, lock=False):
+    """The signed-in farmer's lot. lock=True (a change is coming) makes any other change to this lot wait its turn."""
+    row = conn.execute('SELECT * FROM lots WHERE id = ? AND deleted_at IS NULL' + (' FOR NO KEY UPDATE' if lock else ''), (lot_id,)).fetchone()
     if not row or row['user_id'] != ctx.user['id']:
         raise not_found('Lot')
     return row
@@ -61,16 +62,27 @@ def _parse_lot_fields(b, *, partial=False):
         out['asking_price'] = number(b['askingPrice'], 'Asking price', minimum=1, maximum=1_000_000)
     if 'photo' in b and b['photo']:
         photo = b['photo']
-        if not isinstance(photo, str) or not photo.startswith('data:image/') or len(photo) > MAX_PHOTO_CHARS:
+        if isinstance(photo, str) and 'api/files/' in photo[:200] and not photo.startswith('data:'):
+            pass          # the address of a picture this server already holds, sent back unchanged by an edit form: nothing to store
+        elif not isinstance(photo, str) or not photo.startswith('data:image/') or len(photo) > MAX_PHOTO_CHARS:
             raise bad('photo must be an image data URL under ~450 KB.', 'invalid_photo')
-        out['photo'] = photo
+        else:
+            out['photo'] = photo
     return out
+
+
+def _keep_photo(ctx, c, fields):
+    """With object storage the picture goes into the bucket (re-encoded, metadata removed) and the row keeps only its id."""
+    if fields.get('photo') and ctx.app.files:
+        fields['photo_file_id'] = ctx.app.files.save_data_url(c, ctx.user['id'], 'lot_photo', fields['photo'])
+        fields['photo'] = None
+    return fields
 
 
 @route('GET', '/api/lots', roles=('farmer',))
 def list_lots(ctx):
-    rows = ctx.db.all('SELECT * FROM lots WHERE user_id = ? ORDER BY created_at DESC', (ctx.user['id'],))
-    return {'lots': [lot_dict(r) for r in rows]}
+    rows = ctx.db.all('SELECT * FROM lots WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC', (ctx.user['id'],))
+    return {'lots': [lot_dict(r, file_url=ctx.file_url) for r in rows]}
 
 
 @route('POST', '/api/lots', roles=('farmer',))
@@ -83,33 +95,34 @@ def create_lot(ctx):
     now = now_ms()
     with ctx.db.transaction() as c:
         lot_id = _unique_id(c, 'lots', 'LOT', wanted)
+        f = _keep_photo(ctx, c, f)
         c.execute(
-            'INSERT INTO lots(id, user_id, crop, quantity, unit, grade, harvest_date, location, asking_price, photo, created_at, updated_at)'
-            " VALUES (?,?,?,?, 'Quintals', ?,?,?,?,?,?,?)",
+            'INSERT INTO lots(id, user_id, crop, quantity, unit, grade, harvest_date, location, asking_price, photo, photo_file_id, created_at, updated_at)'
+            " VALUES (?,?,?,?, 'Quintals', ?,?,?,?,?,?,?,?)",
             (lot_id, ctx.user['id'], f['crop'], f['quantity'], f['grade'], f.get('harvest_date', 'Not set'),
-             f.get('location') or ctx.user['location'], f.get('asking_price'), f.get('photo'), now, now))
+             f.get('location') or ctx.user['location'], f.get('asking_price'), f.get('photo'), f.get('photo_file_id'), now, now))
         # buyers who asked for this crop are told straight away
         since = now - DEMAND_DAYS * 86400 * 1000
         for buyer in c.execute("SELECT DISTINCT buyer_id FROM demands WHERE crop = ? AND status = 'Open' AND created_at >= ? LIMIT ?", (f['crop'], since, NOTIFY_LIMIT)).fetchall():
             notify(c, buyer['buyer_id'], 'demand', f"New {f['crop']} lot matches your demand", f"{f['quantity']:g} qtl, {f['grade']}.", '#/browse')
     audit(ctx, 'lot_create', 'lot', lot_id)
-    return 201, {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (lot_id,)))}
+    return 201, {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (lot_id,)), file_url=ctx.file_url)}
 
 
 @route('GET', '/api/lots/<lot_id>')
 def get_lot(ctx):
-    row = ctx.db.one('SELECT l.*, u.full_name AS owner_name, u.fpo AS owner_fpo FROM lots l JOIN users u ON u.id = l.user_id WHERE l.id = ?', (ctx.params['lot_id'],))
+    row = ctx.db.one('SELECT l.*, u.full_name AS owner_name, u.fpo AS owner_fpo FROM lots l JOIN users u ON u.id = l.user_id WHERE l.id = ? AND l.deleted_at IS NULL', (ctx.params['lot_id'],))
     if not row:
         raise not_found('Lot')
-    if row['user_id'] != ctx.user['id'] and row['status'] in CLOSED_STATUSES:
+    if row['user_id'] != ctx.user['id'] and (row['status'] in CLOSED_STATUSES or suspension(ctx.db.conn(), row['user_id'])):
         raise not_found('Lot')
-    return {'lot': lot_dict(row, owner={'full_name': row['owner_name'], 'fpo': row['owner_fpo']})}
+    return {'lot': lot_dict(row, owner={'full_name': row['owner_name'], 'fpo': row['owner_fpo']}, file_url=ctx.file_url)}
 
 
 @route('PATCH', '/api/lots/<lot_id>', roles=('farmer',))
 def update_lot(ctx):
     with ctx.db.transaction() as c:
-        lot = _own_lot(ctx, ctx.params['lot_id'], c)
+        lot = _own_lot(ctx, ctx.params['lot_id'], c, lock=True)
         if lot['status'] in ('Sold', 'Payment Received'):
             raise conflict('A completed lot cannot be edited.', 'lot_closed')
         f = _parse_lot_fields(ctx.body(), partial=True)
@@ -119,18 +132,22 @@ def update_lot(ctx):
             raise bad('Nothing to update.')
         if lot['status'] == 'Offer Accepted' and ('quantity' in f or 'crop' in f):
             raise conflict('Quantity and crop cannot change while an offer is accepted.', 'lot_locked')
+        f = _keep_photo(ctx, c, f)
         f['updated_at'] = now_ms()
         c.execute(f"UPDATE lots SET {', '.join(k + ' = ?' for k in f)} WHERE id = ?", (*f.values(), lot['id']))
-    return {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (ctx.params['lot_id'],)))}
+    return {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (ctx.params['lot_id'],)), file_url=ctx.file_url)}
 
 
 @route('DELETE', '/api/lots/<lot_id>', roles=('farmer',))
 def delete_lot(ctx):
     with ctx.db.transaction() as c:
-        lot = _own_lot(ctx, ctx.params['lot_id'], c)
+        lot = _own_lot(ctx, ctx.params['lot_id'], c, lock=True)
         if lot['status'] in ('Offer Accepted', 'Pending Pickup'):
             raise conflict('Cancel the accepted offer before deleting this lot.', 'lot_locked')
-        c.execute('DELETE FROM lots WHERE id = ?', (lot['id'],))
+        now = now_ms()
+        # The lot stays in the records (offers and orders point at it); it just stops being listed. Bids still waiting are closed.
+        c.execute("UPDATE offers SET status = 'Declined', updated_at = ? WHERE lot_id = ? AND status = 'Pending'", (now, lot['id']))
+        c.execute('UPDATE lots SET deleted_at = ?, updated_at = ? WHERE id = ?', (now, now, lot['id']))
     audit(ctx, 'lot_delete', 'lot', ctx.params['lot_id'])
     return {'ok': True}
 
@@ -147,7 +164,7 @@ def market_lots(ctx):
     limit, offset = ctx.q_int('limit', 50, 1, 100), ctx.q_int('offset', 0, 0, 10_000)
     page = rows[offset:offset + limit]
     reps = reputations(ctx.db, [r['user_id'] for r in page])
-    return {'lots': [market_lot(r, reps) for r in page], 'total': len(rows)}
+    return {'lots': [market_lot(r, reps, ctx.file_url) for r in page], 'total': len(rows)}
 
 
 # ------------------------------------------------------------------ buyer demands (the demand board)
@@ -201,13 +218,14 @@ def post_demand(ctx):
     note = text(b.get('note'), 'Note', max_len=200, required=False)
     now = now_ms()
     with ctx.db.transaction() as c:
+        c.execute('SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE', (ctx.user['id'],))      # the limit is checked and used under one lock
         if c.execute("SELECT COUNT(*) AS n FROM demands WHERE buyer_id = ? AND status = 'Open'", (ctx.user['id'],)).fetchone()['n'] >= 10:
             raise conflict('You already have 10 open demands. Close one first.', 'too_many_demands')
         did = _unique_id(c, 'demands', 'DEM', client_id(b.get('id'), 'DEM'))
         c.execute('INSERT INTO demands(id, buyer_id, crop, quantity, grade, price, needed_by, note, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
                   (did, ctx.user['id'], crop, quantity, grade, price, needed, note, now))
         name = ctx.user['company'] or ctx.user['full_name']
-        for f in c.execute("SELECT DISTINCT user_id FROM lots WHERE crop = ? AND status NOT IN ('Offer Accepted','Pending Pickup','Payment Received','Sold') AND user_id != ? LIMIT ?",
+        for f in c.execute("SELECT DISTINCT user_id FROM lots WHERE crop = ? AND deleted_at IS NULL AND status NOT IN ('Offer Accepted','Pending Pickup','Payment Received','Sold') AND user_id != ? LIMIT ?",
                            (crop, ctx.user['id'], NOTIFY_LIMIT)).fetchall():
             notify(c, f['user_id'], 'demand', f'A buyer wants {quantity:g} qtl of {crop}', f'{name} will pay up to ₹{price:g}/qtl.', '#/demands')
     audit(ctx, 'demand_post', 'demand', did)
@@ -231,7 +249,7 @@ def list_demands(ctx):
         if ctx.user['role'] == 'buyer':
             out.append(_demand_dict(r, reps, responses=counts.get(r['id'], 0)))
             continue
-        lots = ctx.db.all("SELECT id, quantity, unit, grade FROM lots WHERE user_id = ? AND crop = ? AND status NOT IN ('Offer Accepted','Pending Pickup','Payment Received','Sold') ORDER BY created_at DESC LIMIT 20",
+        lots = ctx.db.all("SELECT id, quantity, unit, grade FROM lots WHERE user_id = ? AND crop = ? AND deleted_at IS NULL AND status NOT IN ('Offer Accepted','Pending Pickup','Payment Received','Sold') ORDER BY created_at DESC LIMIT 20",
                           (ctx.user['id'], r['crop']))
         done = [x['lot_id'] for x in ctx.db.all('SELECT lot_id FROM demand_responses WHERE demand_id = ? AND farmer_id = ?', (r['id'], ctx.user['id']))]
         out.append(_demand_dict(r, reps, [{'id': l['id'], 'quantity': l['quantity'], 'unit': l['unit'], 'grade': l['grade']} for l in lots], done, counts.get(r['id'], 0)))
@@ -251,9 +269,9 @@ def respond_to_demand(ctx):
             raise conflict(f"This demand is for {d['crop']}, but that lot is {lot['crop']}.", 'wrong_crop')
         if lot['status'] in CLOSED_STATUSES:
             raise conflict('That lot is no longer open.', 'lot_closed')
-        if c.execute('SELECT 1 FROM demand_responses WHERE demand_id = ? AND lot_id = ?', (d['id'], lot['id'])).fetchone():
+        if not c.execute('INSERT INTO demand_responses(demand_id, lot_id, farmer_id, created_at) VALUES (?,?,?,?) ON CONFLICT DO NOTHING RETURNING demand_id',
+                         (d['id'], lot['id'], ctx.user['id'], now_ms())).fetchone():
             raise conflict('You already offered this lot for this demand.', 'already_responded')
-        c.execute('INSERT INTO demand_responses(demand_id, lot_id, farmer_id, created_at) VALUES (?,?,?,?)', (d['id'], lot['id'], ctx.user['id'], now_ms()))
         notify(c, d['buyer_id'], 'demand', f"A farmer can supply your {d['crop']} demand", f"{lot['quantity']:g} qtl, {lot['grade']}. Open Browse Lots to bid.", '#/browse')
     return 201, {'ok': True}
 
@@ -274,12 +292,15 @@ def create_offer(ctx):
     price = number(b.get('price'), 'Price', minimum=1, maximum=1_000_000)
     qty = number(b.get('quantity'), 'Quantity', minimum=1, maximum=MAX_QTY)
     listing_id = text(b.get('lotId'), 'lotId', min_len=3, max_len=24)
+    check_total(price, qty)
     farmer_lot_id = b.get('farmerLotId') or (listing_id if listing_id.startswith('LOT-') else None)
     wanted = client_id(b.get('id'), 'OFR')
     now = now_ms()
     with ctx.db.transaction() as c:
-        lot = c.execute('SELECT l.*, u.full_name AS owner_name FROM lots l JOIN users u ON u.id = l.user_id WHERE l.id = ?', (farmer_lot_id,)).fetchone() if farmer_lot_id else None
-        static = next((l for l in catalogue()['availableLots'] if l['id'] == listing_id), None)
+        lot = c.execute('SELECT l.*, u.full_name AS owner_name FROM lots l JOIN users u ON u.id = l.user_id WHERE l.id = ? AND l.deleted_at IS NULL FOR NO KEY UPDATE OF l', (farmer_lot_id,)).fetchone() if farmer_lot_id else None
+        static = next((l for l in catalogue_for(ctx.cfg)['availableLots'] if l['id'] == listing_id), None)
+        if not lot and not static and not ctx.cfg.demo_mode and any(l['id'] == listing_id for l in catalogue()['availableLots']):
+            raise ApiError(404, 'sample_listing', 'This is a sample listing shown for illustration. It cannot receive bids.')
         if lot and suspension(c, lot['user_id']):
             raise not_found('Lot')
         if lot:
@@ -296,16 +317,17 @@ def create_offer(ctx):
             crop, unit, farmer_name, farmer_id, lot_id = static['crop'], static['unit'], static['farmer'], None, None
         else:
             raise not_found('Lot')
-        dup = c.execute("SELECT 1 FROM offers WHERE buyer_id = ? AND listing_id = ? AND status = 'Pending'", (ctx.user['id'], listing_id)).fetchone()
-        if dup:
+        if c.execute("SELECT 1 FROM offers WHERE buyer_id = ? AND listing_id = ? AND status = 'Pending'", (ctx.user['id'], listing_id)).fetchone():
             raise conflict('You already have a pending offer on this lot. Withdraw it first.', 'duplicate_offer')
         offer_id = _unique_id(c, 'offers', 'OFR', wanted)
         buyer_name = ctx.user['company'] or ctx.user['full_name']
-        buyer_ref = next((x['id'] for x in catalogue()['buyers'] if x['name'] == buyer_name), None)
-        c.execute(
+        buyer_ref = next((x['id'] for x in catalogue_for(ctx.cfg)['buyers'] if x['name'] == buyer_name), None)
+        made = c.execute(      # the unique index (one pending bid per buyer and listing) is the real guard when two requests race
             'INSERT INTO offers(id, lot_id, static_lot_ref, listing_id, buyer_id, farmer_id, buyer_name, buyer_ref, farmer_name, crop, quantity, unit, price, amount, created_at, updated_at)'
-            ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-            (offer_id, lot_id, None if lot else listing_id, listing_id, ctx.user['id'], farmer_id, buyer_name, buyer_ref, farmer_name, crop, qty, unit, price, price * qty, now, now))
+            ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (buyer_id, listing_id) WHERE status = \'Pending\' DO NOTHING RETURNING id',
+            (offer_id, lot_id, None if lot else listing_id, listing_id, ctx.user['id'], farmer_id, buyer_name, buyer_ref, farmer_name, crop, qty, unit, price, price * qty, now, now)).fetchone()
+        if not made:
+            raise conflict('You already have a pending offer on this lot. Withdraw it first.', 'duplicate_offer')
         notify(c, farmer_id, 'offer', f'New bid on your {crop} lot', f'{buyer_name} bid ₹{price:g}/qtl for {qty:g} qtl.', f'#/lots/{lot_id}')
     audit(ctx, 'offer_create', 'offer', offer_id)
     return 201, {'offer': offer_dict(ctx.db.one('SELECT * FROM offers WHERE id = ?', (offer_id,)))}
@@ -322,7 +344,7 @@ def list_offers(ctx):
 @route('POST', '/api/offers/<offer_id>/withdraw', roles=('buyer',))
 def withdraw_offer(ctx):
     with ctx.db.transaction() as c:
-        o = c.execute('SELECT * FROM offers WHERE id = ? AND buyer_id = ?', (ctx.params['offer_id'], ctx.user['id'])).fetchone()
+        o = c.execute('SELECT * FROM offers WHERE id = ? AND buyer_id = ? FOR NO KEY UPDATE', (ctx.params['offer_id'], ctx.user['id'])).fetchone()
         if not o:
             raise not_found('Offer')
         if o['status'] != 'Pending':
@@ -334,7 +356,7 @@ def withdraw_offer(ctx):
 @route('POST', '/api/offers/<offer_id>/decline', roles=('farmer',))
 def decline_offer(ctx):
     with ctx.db.transaction() as c:
-        o = c.execute('SELECT * FROM offers WHERE id = ? AND farmer_id = ?', (ctx.params['offer_id'], ctx.user['id'])).fetchone()
+        o = c.execute('SELECT * FROM offers WHERE id = ? AND farmer_id = ? FOR NO KEY UPDATE', (ctx.params['offer_id'], ctx.user['id'])).fetchone()
         if not o:
             raise not_found('Offer')
         if o['status'] != 'Pending':
@@ -355,39 +377,45 @@ def accept_option(ctx):
     wanted_order = client_id(b.get('orderId'), 'ORD')
     now = now_ms()
     with ctx.db.transaction() as c:
-        lot = _own_lot(ctx, ctx.params['lot_id'], c)
+        lot = _own_lot(ctx, ctx.params['lot_id'], c, lock=True)
         if lot['status'] in CLOSED_STATUSES:
             raise conflict('An offer has already been accepted for this lot.', 'lot_closed')
         offer = None
         if b.get('offerId'):
-            offer = c.execute("SELECT * FROM offers WHERE id = ? AND lot_id = ? AND status = 'Pending'", (b['offerId'], lot['id'])).fetchone()
+            offer = c.execute("SELECT * FROM offers WHERE id = ? AND lot_id = ? AND status = 'Pending' FOR NO KEY UPDATE", (b['offerId'], lot['id'])).fetchone()
             if not offer:
                 raise not_found('Pending offer')
             refuse_suspended_party(c, offer['buyer_id'])
             buyer_name, rate, qty, buyer_id = offer['buyer_name'], offer['price'], min(offer['quantity'], lot['quantity']), offer['buyer_id']
         else:
+            if not ctx.cfg.demo_mode:      # the buyer and rate would come from the client, from sample prices: nothing real stands behind them
+                raise bad("Accept a buyer's bid (offerId). An order cannot be created from estimates.", 'offer_required')
             buyer_name = text(b.get('buyer'), 'Buyer', min_len=1, max_len=80)
             rate = number(b.get('rate'), 'Rate', minimum=1, maximum=1_000_000)
             qty, buyer_id = lot['quantity'], None
+            check_total(rate, qty)
         order_id = _unique_id(c, 'orders', 'ORD', wanted_order)
+        advance = None        # an advance is asked of a real buyer's bid, when online payment is on and neither side is a shared demo account
+        if offer and not ctx.user['is_demo'] and not c.execute('SELECT is_demo FROM users WHERE id = ?', (buyer_id,)).fetchone()['is_demo']:
+            advance = payments.advance_for(ctx.cfg, rate * qty)
         c.execute(
-            'INSERT INTO orders(id, lot_id, farmer_id, buyer_id, offer_id, crop, quantity, unit, buyer_name, rate, amount, stage, created_at, updated_at)'
-            ' VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,?)',
-            (order_id, lot['id'], ctx.user['id'], buyer_id, offer['id'] if offer else None, lot['crop'], qty, lot['unit'], buyer_name, rate, rate * qty, now, now))
+            'INSERT INTO orders(id, lot_id, farmer_id, buyer_id, offer_id, crop, quantity, unit, buyer_name, rate, amount, stage, advance_paise, created_at, updated_at)'
+            ' VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,?,?)',
+            (order_id, lot['id'], ctx.user['id'], buyer_id, offer['id'] if offer else None, lot['crop'], qty, lot['unit'], buyer_name, rate, rate * qty, advance, now, now))
         c.execute('INSERT INTO order_events(order_id, stage, at, user_id) VALUES (?,0,?,?)', (order_id, now, ctx.user['id']))
         if not offer:
-            earnings.record_choice(c, order_id, ctx.user['id'], lot['crop'], lot['grade'], option_id, qty)
+            earnings.record_choice(c, order_id, ctx.user['id'], lot['crop'], lot['grade'], option_id, qty, ctx.cfg)
         c.execute("UPDATE lots SET status = 'Offer Accepted', accepted_option = ?, accepted_at = ?, updated_at = ? WHERE id = ?", (option_id, now, now, lot['id']))
         if offer:
             c.execute("UPDATE offers SET status = 'Accepted', updated_at = ? WHERE id = ?", (now, offer['id']))
             losers = c.execute("SELECT id, buyer_id FROM offers WHERE lot_id = ? AND status = 'Pending' AND id != ?", (lot['id'], offer['id'])).fetchall()
             c.execute("UPDATE offers SET status = 'Declined', updated_at = ? WHERE lot_id = ? AND status = 'Pending'", (now, lot['id']))
-            notify(c, offer['buyer_id'], 'offer', f"Your bid on {lot['crop']} was accepted!", f'Order {order_id} is ready for pickup.', '#/offers')
+            notify(c, offer['buyer_id'], 'offer', f"Your bid on {lot['crop']} was accepted!", f'Order {order_id} is ready for pickup.' if not advance else f'Order {order_id}: pay the advance of ₹{advance / 100:,.2f} to start pickup.', '#/offers')
             for loser in losers:
                 notify(c, loser['buyer_id'], 'offer', f"Another buyer won the {lot['crop']} lot", 'Your bid was not selected.', '#/offers')
     audit(ctx, 'offer_accept', 'order', order_id)
     return 201, {'order': order_dict(ctx.db.one('SELECT * FROM orders WHERE id = ?', (order_id,))),
-                 'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (ctx.params['lot_id'],))), 'acceptedAt': now}
+                 'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (ctx.params['lot_id'],)), file_url=ctx.file_url), 'acceptedAt': now}
 
 
 @route('POST', '/api/lots/<lot_id>/cancel-accept', roles=('farmer',))
@@ -398,22 +426,22 @@ def cancel_accept(ctx):
     if revert in CLOSED_STATUSES:
         revert = 'Recommendation Ready'
     with ctx.db.transaction() as c:
-        lot = _own_lot(ctx, ctx.params['lot_id'], c)
+        lot = _own_lot(ctx, ctx.params['lot_id'], c, lock=True)
         if lot['status'] != 'Offer Accepted' or not lot['accepted_at']:
             raise conflict('There is no accepted offer to cancel on this lot.', 'nothing_to_cancel')
         if now_ms() - lot['accepted_at'] > CANCEL_WINDOW_MS:
             raise conflict('The 24-hour cancellation window has passed.', 'window_closed')
-        order = c.execute('SELECT * FROM orders WHERE lot_id = ? ORDER BY created_at DESC LIMIT 1', (lot['id'],)).fetchone()
+        order = c.execute('SELECT * FROM orders WHERE lot_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1', (lot['id'],)).fetchone()
         if order and order['stage'] > 0:
             raise conflict('Pickup has already started, so this order can no longer be cancelled.', 'pickup_started')
         if order:
-            c.execute('DELETE FROM orders WHERE id = ?', (order['id'],))
+            c.execute('UPDATE orders SET deleted_at = ?, updated_at = ? WHERE id = ?', (now_ms(), now_ms(), order['id']))
             if order['offer_id']:
                 c.execute("UPDATE offers SET status = 'Pending', updated_at = ? WHERE id = ?", (now_ms(), order['offer_id']))
                 notify(c, order['buyer_id'], 'offer', f"{lot['crop']} order cancelled", 'The farmer cancelled within the 24-hour window; your bid is open again.', '#/offers')
         c.execute('UPDATE lots SET status = ?, accepted_option = NULL, accepted_at = NULL, updated_at = ? WHERE id = ?', (revert, now_ms(), lot['id']))
     audit(ctx, 'offer_cancel', 'lot', ctx.params['lot_id'])
-    return {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (ctx.params['lot_id'],)))}
+    return {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (ctx.params['lot_id'],)), file_url=ctx.file_url)}
 
 
 # ------------------------------------------------------------------ ratings
@@ -439,10 +467,10 @@ def rate_order(ctx):
             raise conflict('This order was not placed through a registered buyer, so there is no one to rate.', 'no_counterparty')
         if on_time is not None and not (farmer_rating and o['stage'] == 4):
             raise conflict('"Paid on time" can only be answered by the farmer, after payment.', 'invalid_rating')
-        if c.execute('SELECT 1 FROM ratings WHERE order_id = ? AND rater_id = ?', (o['id'], ctx.user['id'])).fetchone():
+        if not c.execute('INSERT INTO ratings(order_id, rater_id, ratee_id, stars, paid_on_time, comment, created_at) VALUES (?,?,?,?,?,?,?)'
+                         ' ON CONFLICT(order_id, rater_id) DO NOTHING RETURNING id',
+                         (o['id'], ctx.user['id'], ratee, stars, None if on_time is None else int(on_time), comment, now_ms())).fetchone():
             raise conflict('You have already rated this order.', 'already_rated')
-        c.execute('INSERT INTO ratings(order_id, rater_id, ratee_id, stars, paid_on_time, comment, created_at) VALUES (?,?,?,?,?,?,?)',
-                  (o['id'], ctx.user['id'], ratee, stars, None if on_time is None else int(on_time), comment, now_ms()))
         notify(c, ratee, 'rating', f"New {stars}-star rating for order {o['id']}", comment[:120], '#/profile')
     audit(ctx, 'rating', 'order', ctx.params['order_id'])
     return 201, {'reputation': reputations(ctx.db, [ratee]).get(ratee)}
@@ -460,9 +488,9 @@ def get_reputation(ctx):
 # ------------------------------------------------------------------ orders
 
 def _order_for_party(ctx, order_id, conn=None):
-    sql = 'SELECT * FROM orders WHERE id = ? AND (farmer_id = ? OR buyer_id = ?)'
+    sql = 'SELECT * FROM orders WHERE id = ? AND (farmer_id = ? OR buyer_id = ?) AND deleted_at IS NULL'
     args = (order_id, ctx.user['id'], ctx.user['id'])
-    row = conn.execute(sql, args).fetchone() if conn else ctx.db.one(sql, args)
+    row = conn.execute(sql + ' FOR NO KEY UPDATE', args).fetchone() if conn else ctx.db.one(sql, args)    # inside a transaction: one change to an order at a time
     if not row:
         raise not_found('Order')
     return row
@@ -471,7 +499,7 @@ def _order_for_party(ctx, order_id, conn=None):
 @route('GET', '/api/orders', roles=('farmer', 'buyer'))
 def list_orders(ctx):
     col = 'farmer_id' if ctx.user['role'] == 'farmer' else 'buyer_id'
-    rows = ctx.db.all(f'SELECT * FROM orders WHERE {col} = ? ORDER BY created_at DESC LIMIT 200', (ctx.user['id'],))
+    rows = ctx.db.all(f'SELECT * FROM orders WHERE {col} = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 200', (ctx.user['id'],))
     return {'orders': [order_dict(r) for r in rows]}
 
 
@@ -493,6 +521,8 @@ def advance_order(ctx):
         if target == len(stages) - 1 and ctx.user['id'] != o['farmer_id']:
             # Only the person being paid can say the money arrived; otherwise a buyer could close the sale unpaid.
             raise ApiError(403, 'payment_confirmation', 'Only the farmer can confirm that payment was received.')
+        if target == 1 and o['advance_paise'] is not None and o['advance_paid_at'] is None:
+            raise conflict('The buyer has not paid the advance yet, so pickup cannot start.', 'advance_unpaid')
         if target != o['stage'] + 1:
             raise conflict(f"Order is at '{stages[o['stage']]}'; the next step is '{stages[min(o['stage'] + 1, len(stages) - 1)]}'.", 'invalid_stage')
         c.execute('UPDATE orders SET stage = ?, updated_at = ? WHERE id = ?', (target, now, o['id']))

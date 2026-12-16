@@ -1,15 +1,71 @@
 # One-click deploy on Render (https://render.com): New → Blueprint → pick this repo.
-# The disk keeps the SQLite database across deploys. Set ANTHROPIC_API_KEY etc. in the dashboard.
+# The data lives in a managed PostgreSQL 16 database; live events, rate limits and the job queue live in a Render Key Value
+# (Redis 7) instance. Three services run the same image: the web server (applies migrations when it starts), a worker for
+# background jobs and a scheduler that queues the periodic ones.
+# Set ANTHROPIC_API_KEY etc. in the dashboard. NOT yet tried on Render: check the plan names and the blueprint fields there.
+databases:
+  - name: kisan-db
+    postgresMajorVersion: "16"
+    plan: basic-256mb
+
 services:
+  - type: keyvalue
+    name: kisan-redis
+    plan: starter
+    maxmemoryPolicy: noeviction      # a full Redis must refuse writes, never silently drop queued jobs
+    ipAllowList: []                  # reachable from this blueprint's services only
+
+  - type: worker
+    name: kisan-mitra-worker
+    runtime: docker
+    plan: starter
+    envVars:
+      - key: KM_ROLE
+        value: worker
+      - key: KM_DATABASE_URL
+        fromDatabase:
+          name: kisan-db
+          property: connectionString
+      - key: KM_REDIS_URL
+        fromService:
+          type: keyvalue
+          name: kisan-redis
+          property: connectionString
+      - key: KM_DEMO_MODE
+        value: "1"
+      - key: DATA_GOV_IN_API_KEY
+        sync: false
+      - key: KM_VAPID_PUBLIC_KEY
+        sync: false
+      - key: KM_VAPID_PRIVATE_KEY
+        sync: false
+      - key: KM_VAPID_SUBJECT
+        sync: false
+
+  - type: worker
+    name: kisan-mitra-scheduler
+    runtime: docker
+    plan: starter
+    envVars:
+      - key: KM_ROLE
+        value: scheduler
+      - key: KM_DATABASE_URL
+        fromDatabase:
+          name: kisan-db
+          property: connectionString
+      - key: KM_REDIS_URL
+        fromService:
+          type: keyvalue
+          name: kisan-redis
+          property: connectionString
+      - key: KM_DEMO_MODE
+        value: "1"
+
   - type: web
     name: kisan-mitra
     runtime: docker
     plan: starter
     healthCheckPath: /api/health
-    disk:
-      name: kisan-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       # Demo accounts for visitors: locked against password change / deletion and reset every day.
       - key: KM_DEMO_MODE
@@ -18,8 +74,18 @@ services:
         value: "24"
       - key: KM_TRUST_PROXY
         value: "1"
-      - key: KM_DB_PATH
-        value: /data/kisanmitra.db
+      # Cloudflare, in front of Render, writes the caller's address here.
+      - key: KM_CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+      - key: KM_DATABASE_URL
+        fromDatabase:
+          name: kisan-db
+          property: connectionString
+      - key: KM_REDIS_URL
+        fromService:
+          type: keyvalue
+          name: kisan-redis
+          property: connectionString
       - key: KM_SECRET
         generateValue: true
       - key: KM_ADMIN_KEY

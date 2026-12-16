@@ -31,7 +31,8 @@ def _view(ctx, row, today):
 
 def _own(ctx):
     try:
-        row = ctx.db.one('SELECT * FROM price_alerts WHERE id = ? AND user_id = ?', (int(ctx.params['aid']), ctx.user['id']))
+        aid = int(ctx.params['aid'])
+        row = ctx.db.one('SELECT * FROM price_alerts WHERE id = ? AND user_id = ?', (aid, ctx.user['id'])) if 0 < aid < 2 ** 62 else None
     except (ValueError, OverflowError):
         row = None
     if not row:
@@ -44,7 +45,7 @@ def list_alerts(ctx):
     today = alerts.today_ist()
     rows = ctx.db.all('SELECT * FROM price_alerts WHERE user_id = ? ORDER BY id DESC', (ctx.user['id'],))
     history = ctx.db.all('SELECT * FROM alert_events WHERE user_id = ? ORDER BY id DESC LIMIT 50', (ctx.user['id'],))
-    snap = forecasts.snapshot(ctx.cfg)
+    snap = forecasts.snapshot(ctx.db.conn(), ctx.cfg)
     newest = ctx.db.one('SELECT MAX(price_date) AS d FROM mandi_prices')['d']
     return {'alerts': [_view(ctx, r, today) for r in rows],
             'history': [{'id': h['id'], 'alertId': h['alert_id'], 'kind': h['kind'], 'crop': h['crop'], 'mandi': h['mandi'], 'price': h['price'],
@@ -90,12 +91,13 @@ def create_alert(ctx):
             raise bad('No known market within that distance. Choose a larger distance or pick a market.', 'no_mandi_in_range')
     now = now_ms()
     with ctx.db.transaction() as c:
+        c.execute('SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE', (ctx.user['id'],))     # the limit is checked and used under one lock
         if c.execute('SELECT COUNT(*) AS n FROM price_alerts WHERE user_id = ?', (ctx.user['id'],)).fetchone()['n'] >= MAX_ALERTS:
             raise conflict(f'You can keep at most {MAX_ALERTS} alerts. Delete one first.', 'too_many_alerts')
         cur = c.execute('INSERT INTO price_alerts(user_id, crop, mandi, mandi_key, radius_km, lat, lon, near, target_price, watch_rise, created_at, updated_at)'
-                        ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+                        ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
                         (ctx.user['id'], b['crop'], mandi, key, radius, lat, lon, near, target, int(watch), now, now))
-        aid = cur.lastrowid
+        aid = cur.fetchone()['id']
     audit(ctx, 'alert_create', 'alert', str(aid))
     triggered = alerts.evaluate(ctx.app, alert_id=aid)      # the price may already be there
     row = ctx.db.one('SELECT * FROM price_alerts WHERE id = ?', (aid,))
@@ -152,7 +154,7 @@ def subscribe(ctx):
     with ctx.db.transaction() as c:
         # One row per browser: if someone else signs in on this phone, the old owner stops receiving here.
         c.execute('DELETE FROM push_subscriptions WHERE endpoint = ?', (endpoint,))
-        extra = c.execute('SELECT endpoint FROM push_subscriptions WHERE user_id = ? ORDER BY created_at DESC LIMIT -1 OFFSET ?',
+        extra = c.execute('SELECT endpoint FROM push_subscriptions WHERE user_id = ? ORDER BY created_at DESC OFFSET ?',
                           (ctx.user['id'], MAX_SUBSCRIPTIONS - 1)).fetchall()
         for old in extra:
             c.execute('DELETE FROM push_subscriptions WHERE endpoint = ?', (old['endpoint'],))

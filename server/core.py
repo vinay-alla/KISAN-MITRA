@@ -3,6 +3,8 @@ import hmac
 import re
 from dataclasses import dataclass, field
 
+from . import outbox
+from .payments import advance_dict
 from .db import loads
 from .events import queue_event
 from .util import ApiError, bad, display_date, iso, now_ms
@@ -22,6 +24,14 @@ class Ctx:
     session_id: str = ''
     _json: object = None
     admin_note: dict = field(default_factory=dict)      # what an admin route wants written in the audit entry
+    cookies: list = field(default_factory=list)         # Set-Cookie lines the route wants sent with its answer
+    secure: bool = False                                # the request came over HTTPS
+    via_cookie: bool = False                            # the session came from the cookie, not an Authorization header
+
+    def file_url(self, file_id):
+        """The short-lived address of a stored picture (None when there is none, or the server has no object storage)."""
+        files = getattr(self.app, 'files', None)
+        return files.url(file_id) if files and file_id else None
 
     @property
     def db(self):
@@ -58,10 +68,12 @@ class Ctx:
 class Router:
     def __init__(self):
         self.routes = []
+        self.patterns = []       # the pattern text of each route, in the same order (web.py turns them into FastAPI routes)
 
     def add(self, method, pattern, fn, auth, roles):
         regex = re.compile('^' + re.sub(r'<(\w+)>', r'(?P<\1>[^/]+)', pattern) + '$')
         self.routes.append((method, regex, fn, auth, roles))
+        self.patterns.append(pattern)
 
     def match(self, method, path):
         """Returns (route, params), or (None, allowed_methods) when only the method is wrong."""
@@ -120,7 +132,8 @@ def is_admin(conn, user_id) -> bool:
 
 def account(db, row) -> dict:
     """The signed-in person's own profile (user_public plus what only they need to know)."""
-    return {**user_public(row), 'isAdmin': is_admin(db.conn(), row['id'])}      # always sent: a removed role must not linger
+    return {**user_public(row), 'isAdmin': is_admin(db.conn(), row['id']),      # always sent: a removed role must not linger
+            'policyVersion': row['policy_version']}          # the privacy notice and terms they accepted, or null
 
 
 def audit(ctx: Ctx, action, entity=None, entity_id=None, user_id=None):
@@ -129,10 +142,13 @@ def audit(ctx: Ctx, action, entity=None, entity_id=None, user_id=None):
                           (now_ms(), uid, action, entity, entity_id, ctx.ip))
 
 
-def notify(conn, user_id, kind, title, body='', link=''):
+def notify(conn, user_id, kind, title, body='', link='', tag=None):
+    """An in-app notification, shown live over SSE, plus a web push (through the outbox) to each browser the person subscribed."""
     if user_id:
         conn.execute('INSERT INTO notifications(user_id, kind, title, body, link, created_at) VALUES (?,?,?,?,?,?)',
                      (user_id, kind, title, body, link, now_ms()))
+        push = {'title': title[:120], 'body': body[:300], 'url': './' + link if link.startswith('#') else './', 'tag': tag or kind}
+        outbox.enqueue_push(conn, user_id, push)
         # Delivered live over SSE once the request's transaction has committed (see events.py).
         queue_event('notification', {'kind': kind, 'title': title, 'body': body, 'link': link}, user_id=user_id)
 
@@ -148,7 +164,7 @@ def reputations(db, user_ids) -> dict:
     if not ids:
         return {}
     rows = db.all(
-        'SELECT ratee_id, COUNT(*) AS n, AVG(stars) AS a, SUM(paid_on_time = 1) AS ok, COUNT(paid_on_time) AS asked FROM ratings'
+        'SELECT ratee_id, COUNT(*) AS n, AVG(stars) AS a, COUNT(*) FILTER (WHERE paid_on_time = 1) AS ok, COUNT(paid_on_time) AS asked FROM ratings'
         f" WHERE ratee_id IN ({','.join('?' * len(ids))}) GROUP BY ratee_id", ids)
     out = {r['ratee_id']: {'count': r['n'], 'average': round(r['a'], 1), 'provisional': r['n'] < PROVISIONAL_BELOW,
                            'paidOnTimePct': round(100 * r['ok'] / r['asked']) if r['asked'] else None} for r in rows}
@@ -183,6 +199,7 @@ def user_public(row) -> dict:
     out = {
         'id': row['id'], 'role': row['role'], 'name': row['name'], 'fullName': row['full_name'],
         'phone': row['phone_display'], 'location': row['location'], 'language': row['language'],
+        'phoneVerified': row['phone_verified_at'] is not None, 'onboarded': row['onboarded_at'] is not None or bool(row['is_demo']),
     }
     if row['is_demo']:
         out['isDemo'] = True
@@ -194,15 +211,16 @@ def user_public(row) -> dict:
     return out
 
 
-def lot_dict(row, owner=None) -> dict:
+def lot_dict(row, owner=None, file_url=None) -> dict:
     out = {
         'id': row['id'], 'crop': row['crop'], 'quantity': row['quantity'], 'unit': row['unit'], 'grade': row['grade'],
         'harvestDate': row['harvest_date'], 'location': row['location'], 'status': row['status'],
     }
     if row['asking_price']:
         out['askingPrice'] = row['asking_price']
-    if row['photo']:
-        out['userPhoto'] = row['photo']
+    photo = (file_url(row['photo_file_id']) if file_url else None) or row['photo']        # a stored picture's address, else an old data URL
+    if photo:
+        out['userPhoto'] = photo
     if owner is not None:
         out['farmer'] = owner['full_name']
         out['fpo'] = owner['fpo']
@@ -222,7 +240,7 @@ def order_dict(row) -> dict:
     return {
         'id': row['id'], 'lotId': row['lot_id'], 'crop': row['crop'], 'quantity': row['quantity'], 'unit': row['unit'],
         'buyer': row['buyer_name'], 'rate': row['rate'], 'amount': row['amount'], 'stage': row['stage'],
-        'date': display_date(row['created_at']), 'offerId': row['offer_id'],
+        'date': display_date(row['created_at']), 'offerId': row['offer_id'], 'advance': advance_dict(row),
     }
 
 

@@ -5,7 +5,7 @@ entry before the handler runs. Handlers only add what happened to `ctx.admin_not
 """
 import re
 
-from . import admin, contracts, messages
+from . import admin, contracts, messages, outbox
 from .core import audit, grievance_dict, route, sensitive, suspension
 from .routes_chat import mask_phones
 from .routes_community import _advance
@@ -19,7 +19,7 @@ KYC_ROLES = ('buyer', 'fpo_operator')
 messages.add({
     'contract.claim_rejected': {'en': 'Support did not accept the default claim on the {crop} contract',
                                 'hi': '{crop} अनुबंध पर चूक का दावा सहायता टीम ने नहीं माना',
-                                'mr': '{crop} करारावरील कसुरीचा दावा सहाय्य टीमने मान्य केला नाही'},
+                                'mr': '{crop} करारावरील कसुरीचा दावा सहाय्य टीमने मान्य केला नाही', 'bn': '{crop} চুক্তি খেলাপের দাবি সহায়তা দল গ্রহণ করেনি', 'te': '{crop} ఒప్పంద ఉల్లంఘన ఆరోపణను సహాయ బృందం అంగీకరించలేదు', 'ta': '{crop} ஒப்பந்த மீறல் கோரிக்கையை உதவிக் குழு ஏற்கவில்லை'},
 })
 
 
@@ -97,10 +97,16 @@ def submit_kyc(ctx):
             raise conflict('Add your FPO name to your profile first.', 'no_fpo')
         fields['fpo'] = ctx.user['fpo']
         fields['registration'] = text(b.get('registration'), 'Registration number', min_len=5, max_len=40)
+    if not ctx.cfg.demo_mode and not ctx.db.one('SELECT 1 FROM kyc_documents WHERE user_id = ?', (ctx.user['id'],)):
+        raise conflict('Attach a photo or scan of your registration document first.', 'documents_required')
     with ctx.db.transaction() as c:
+        c.execute('SELECT pg_advisory_xact_lock(?)', (ctx.user['id'],))      # two submissions at once must not both read the same version
         old = c.execute('SELECT version FROM kyc_applications WHERE user_id = ?', (ctx.user['id'],)).fetchone()
-        c.execute('INSERT OR REPLACE INTO kyc_applications(user_id, kind, pan, gstin, fssai, fpo, registration, status, note, version, submitted_at)'
-                  " VALUES (?,?,?,?,?,?,?,'pending','',?,?)",
+        c.execute('INSERT INTO kyc_applications(user_id, kind, pan, gstin, fssai, fpo, registration, status, note, version, submitted_at)'
+                  " VALUES (?,?,?,?,?,?,?,'pending','',?,?)"
+                  ' ON CONFLICT(user_id) DO UPDATE SET kind = excluded.kind, pan = excluded.pan, gstin = excluded.gstin, fssai = excluded.fssai,'
+                  " fpo = excluded.fpo, registration = excluded.registration, status = 'pending', note = '', version = excluded.version,"
+                  ' submitted_at = excluded.submitted_at, reviewed_at = NULL, reviewed_by = NULL',
                   (ctx.user['id'], kind, *fields.values(), old['version'] + 1 if old else 1, now_ms()))
         c.execute('DELETE FROM fpo_verifications WHERE user_id = ?', (ctx.user['id'],))      # new details, new check
     audit(ctx, 'kyc_submit', 'user', str(ctx.user['id']))
@@ -116,10 +122,12 @@ def kyc_queue(ctx):
     if status not in ('pending', 'approved', 'rejected'):
         raise bad('status must be pending, approved or rejected.')
     rows = ctx.db.all(
-        'SELECT k.*, u.full_name, u.company, u.phone_display, u.location, u.role FROM kyc_applications k JOIN users u ON u.id = k.user_id'
+        'SELECT k.*, u.full_name, u.company, u.phone_display, u.location, u.role, u.phone_verified_at,'
+        ' (SELECT COUNT(*) FROM kyc_documents d WHERE d.user_id = k.user_id) AS documents FROM kyc_applications k JOIN users u ON u.id = k.user_id'
         ' WHERE k.status = ? ORDER BY k.submitted_at LIMIT 200', (status,))
     return {'applications': [{**_kyc_dict(r), 'userId': r['user_id'], 'name': r['full_name'], 'company': r['company'],
-                              'phone': r['phone_display'], 'location': r['location'], 'role': r['role']} for r in rows]}
+                              'phone': r['phone_display'], 'location': r['location'], 'role': r['role'], 'documents': r['documents'],
+                              'phoneVerified': r['phone_verified_at'] is not None} for r in rows]}
 
 
 @route('POST', '/api/admin/kyc/<uid>/decision', auth='admin')
@@ -194,7 +202,7 @@ def _open_grievance(ctx, conn):
 
 
 def _staff(conn, gid):
-    conn.execute('INSERT OR IGNORE INTO grievance_staff(grievance_id) VALUES (?)', (gid,))
+    conn.execute('INSERT INTO grievance_staff(grievance_id) VALUES (?) ON CONFLICT DO NOTHING', (gid,))
 
 
 @route('POST', '/api/admin/grievances/<gid>/assign', auth='admin')
@@ -272,7 +280,7 @@ def claim_queue(ctx):
     for r in admin.open_claims(ctx.db):
         accused = r['buyer_id'] if r['claim_by'] == r['farmer_id'] else r['farmer_id']
         answer = ctx.db.one('SELECT description FROM grievances WHERE id = ?', (r['claim_grievance'],)) if r['claim_grievance'] else None
-        order = ctx.db.one('SELECT stage FROM orders WHERE id = ?', (r['order_id'],)) if r['order_id'] else None
+        order = ctx.db.one('SELECT stage FROM orders WHERE id = ? AND deleted_at IS NULL', (r['order_id'],)) if r['order_id'] else None
         out.append({'id': r['id'], 'crop': r['crop'], 'quantity': r['quantity'], 'windowStart': r['window_start'], 'windowEnd': r['window_end'],
                     'orderId': r['order_id'], 'orderStage': order['stage'] if order else None,
                     'claimant': _name(ctx.db, r['claim_by']), 'claimantSide': 'farmer' if r['claim_by'] == r['farmer_id'] else 'buyer',
@@ -351,7 +359,7 @@ def read_report(ctx):
     messages_ = ctx.db.all('SELECT * FROM chat_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 200', (row['conversation_id'],))
     return {'report': _report_dict(ctx.db, row),
             'messages': [{'from': 'reporter' if m['sender_id'] == row['reporter_id'] else 'reported', 'body': mask_phones(m['body'])[0],
-                          'quick': m['quick'], 'image': m['image'], 'at': iso(m['created_at'])} for m in reversed(messages_)]}
+                          'quick': m['quick'], 'image': ctx.file_url(m['image_file_id']) or m['image'], 'at': iso(m['created_at'])} for m in reversed(messages_)]}
 
 
 @route('POST', '/api/admin/chat-reports/<rid>/review', auth='admin')
@@ -384,11 +392,11 @@ def review_report(ctx):
 @sensitive
 def user_list(ctx):
     q = (ctx.q('q') or '').strip()[:60]
-    where, args = '', ()
+    where, args = 'WHERE u.deleted_at IS NULL', ()
     if q:
         like = '%' + q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
-        where = ("WHERE u.full_name LIKE ? ESCAPE '\\' OR u.phone_display LIKE ? ESCAPE '\\' OR u.company LIKE ? ESCAPE '\\'"
-                 " OR u.fpo LIKE ? ESCAPE '\\'")
+        where += (" AND (u.full_name ILIKE ? ESCAPE '\\' OR u.phone_display ILIKE ? ESCAPE '\\' OR u.company ILIKE ? ESCAPE '\\'"
+                  " OR u.fpo ILIKE ? ESCAPE '\\')")
         args = (like,) * 4
     rows = ctx.db.all(
         'SELECT u.id, u.phone_display, u.role, u.full_name, u.company, u.created_at, u.last_login_at, u.is_demo, a.user_id AS admin_id,'
@@ -436,3 +444,25 @@ def read_audit(ctx):
     return {'entries': [{'id': r['id'], 'at': iso(r['at']), 'adminId': r['admin_id'], 'admin': r['admin_name'], 'action': r['action'],
                          'method': r['method'], 'path': r['path'], 'entity': r['entity'], 'entityId': r['entity_id'], 'note': r['note'],
                          'outcome': r['outcome'], 'ip': r['ip']} for r in rows]}
+
+
+# ------------------------------------------------------------------ admin: messages that could not be delivered
+
+@route('GET', '/api/admin/outbox', auth='admin')
+def read_outbox(ctx):
+    """What is waiting to be delivered, and the messages that were given up on (no message text: only who, how many tries, why)."""
+    dead = ctx.db.all("SELECT id, user_id, channel, attempts, last_error, created_at FROM outbox WHERE status = 'dead' ORDER BY id DESC LIMIT 50")
+    s = outbox.summary(ctx.db)
+    return {'counts': s['counts'], 'oldestPending': iso(s['oldestPending']) if s['oldestPending'] else None,
+            'dead': [{'id': r['id'], 'userId': r['user_id'], 'channel': r['channel'], 'attempts': r['attempts'], 'error': r['last_error'], 'at': iso(r['created_at'])} for r in dead]}
+
+
+@route('POST', '/api/admin/outbox/<oid>/retry', auth='admin')
+def retry_outbox(ctx):
+    oid = _int_param(ctx, 'oid', 'Message')
+    ctx.admin_note = {'entity': 'outbox', 'entity_id': str(oid), 'note': 'put back for another try'}
+    done = ctx.db.write("UPDATE outbox SET status = 'pending', attempts = 0, next_attempt_at = ?, last_error = NULL WHERE id = ? AND status = 'dead'", (now_ms(), oid)).rowcount
+    if not done:
+        raise not_found('Message')
+    ctx.app.enqueue('deliver_outbox')
+    return {'ok': True}

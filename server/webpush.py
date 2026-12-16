@@ -1,6 +1,6 @@
 """Web Push: VAPID (RFC 8292) and encrypted payloads (RFC 8291, aes128gcm).
 
-The rest of the server is standard library only. Elliptic-curve and AES-GCM code is not something to write
+Elliptic-curve and AES-GCM code is not something to write
 by hand, so push alone needs the `cryptography` package (requirements-push.txt). Without it, or without
 the three KM_VAPID_* settings, push is simply switched off and everything else works.
 """

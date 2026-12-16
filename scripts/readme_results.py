@@ -6,7 +6,7 @@
 
 Forecast figures come from ml/results.json (python -m ml.evaluate), load figures from
 docs/PERFORMANCE.json (python -m server.loadtest --write docs/PERFORMANCE.md), test counts from running
-the suites, and languages from js/store.js. Needs Node, Python and `npm install` (to list browser tests).
+the suites, and languages from js/langs.js. Needs Node, Python and `npm install` (to list browser tests).
 """
 import argparse
 import json
@@ -59,7 +59,7 @@ def existing_counts(text):
 def section(tests):
     res = json.loads((ROOT / 'ml' / 'results.json').read_text(encoding='utf-8'))
     perf = json.loads((ROOT / 'docs' / 'PERFORMANCE.json').read_text(encoding='utf-8'))
-    langs = re.findall(r"'([^']+)'", re.search(r'LANGUAGES = \[([^\]]+)\]', (ROOT / 'js' / 'store.js').read_text(encoding='utf-8')).group(1))
+    langs = re.findall(r"name: '([^']+)'", (ROOT / 'js' / 'langs.js').read_text(encoding='utf-8'))
     run_ = res['run']
     columns = [('naive', 'Last price'), ('ma7', '7-day average'), ('seasonal', 'Same weekday last week'), ('model', 'LightGBM'), ('gated', 'Used by the app')]
     lines = [START, '', f"### Price forecasting — {res['overall']['n']:,} out-of-sample forecasts", '',

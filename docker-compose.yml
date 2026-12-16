@@ -1,16 +1,101 @@
-# docker compose up -d      → http://localhost:8800  (put a TLS proxy in front for the internet)
-# Copy .env.example to .env and fill in the secrets first.
+# docker compose up -d      -> http://localhost:8800  (put a TLS proxy in front for the internet)
+# Copy .env.example to .env and fill in the secrets first (POSTGRES_PASSWORD is required).
+# `docker compose up -d db redis` starts only the database and Redis, which is all the tests need.
+# Five kinds of container: db (PostgreSQL), redis, migrate (runs once), kisan-mitra (the web server; a second copy can run behind
+# a proxy, they share everything through PostgreSQL and Redis), worker (background jobs) and scheduler (queues the periodic jobs).
 services:
-  kisan-mitra:
-    build: .
+  db:
+    image: postgres:16
     restart: unless-stopped
+    environment:
+      POSTGRES_USER: km
+      POSTGRES_DB: kisan_mitra
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     ports:
-      - "8800:8800"
+      - "127.0.0.1:5432:5432"      # this machine only; the app reaches it as db:5432 on the compose network
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U km -d kisan_mitra"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    # Append-only file: queued jobs survive a restart. The password is required; use a URL-safe value (letters, digits, - and _).
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"]
+    ports:
+      - "127.0.0.1:6379:6379"      # this machine only; the app reaches it as redis:6379 on the compose network
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+  migrate:
+    build: .
+    image: kisan-mitra
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment: &km-env
+      KM_DATABASE_URL: postgresql+psycopg://km:${POSTGRES_PASSWORD}@db:5432/kisan_mitra
+      KM_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      KM_ROLE: migrate
+
+  kisan-mitra:
+    image: kisan-mitra
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    ports:
+      - "${KM_BIND:-0.0.0.0}:8800:8800"
     env_file: .env
     environment:
-      KM_DB_PATH: /data/kisanmitra.db
-    volumes:
-      - kisan-data:/data
+      <<: *km-env
+      KM_ROLE: server
+      KM_SKIP_MIGRATIONS: "1"
+
+  worker:
+    image: kisan-mitra
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      <<: *km-env
+      KM_ROLE: worker
+    healthcheck:
+      disable: true
+
+  scheduler:
+    image: kisan-mitra
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      <<: *km-env
+      KM_ROLE: scheduler
+    healthcheck:
+      disable: true
 
   # Optional: automatic HTTPS. Set DOMAIN in .env, then `docker compose --profile tls up -d`.
   caddy:
@@ -29,5 +114,6 @@ services:
       - kisan-mitra
 
 volumes:
-  kisan-data:
+  pgdata:
+  redisdata:
   caddy-data:

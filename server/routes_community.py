@@ -7,7 +7,8 @@ import urllib.request
 
 from .core import admin_ok, audit, grievance_dict, notify, route, require_role
 from .db import loads
-from .seed import catalogue
+from .ingest import recent_prices
+from .seed import catalogue, catalogue_for
 from .util import ApiError, bad, client_id, conflict, forbidden, iso, new_id, not_found, now_ms, number, text
 
 GRIEVANCE_TYPES = ('Quality dispute', 'Payment delay', 'Logistics issue', 'Buyer unreachable', 'Other')
@@ -123,11 +124,11 @@ def set_contribution(ctx):
     qty = number(ctx.body().get('qty'), 'qty', minimum=1, maximum=100_000)
     now = now_ms()
     with ctx.db.transaction() as c:
-        pool = c.execute('SELECT * FROM pools WHERE id = ?', (ctx.params['pid'],)).fetchone()
+        pool = c.execute('SELECT * FROM pools WHERE id = ? FOR NO KEY UPDATE', (ctx.params['pid'],)).fetchone()    # one change to a pool at a time: the room left is read under this lock
         if not pool:
             raise not_found('Pool')
         have = c.execute(
-            f"SELECT COALESCE(SUM(quantity), 0) AS q FROM lots WHERE user_id = ? AND crop = ? AND status NOT IN {CLOSED_LOT_STATUSES!r}",
+            f"SELECT COALESCE(SUM(quantity), 0) AS q FROM lots WHERE user_id = ? AND crop = ? AND deleted_at IS NULL AND status NOT IN {CLOSED_LOT_STATUSES!r}",
             (ctx.user['id'], pool['crop'])).fetchone()['q']
         if qty > have:
             raise conflict(f"You only have {have:g} qtl of {pool['crop']} available to pool.", 'insufficient_stock')
@@ -183,7 +184,7 @@ def book_trip(ctx):
     qty = number(ctx.body().get('qty'), 'qty', minimum=1, maximum=100_000)
     now = now_ms()
     with ctx.db.transaction() as c:
-        trip = c.execute('SELECT * FROM shared_trips WHERE id = ?', (ctx.params['tid'],)).fetchone()
+        trip = c.execute('SELECT * FROM shared_trips WHERE id = ? FOR NO KEY UPDATE', (ctx.params['tid'],)).fetchone()    # one booking at a time: the seats left are read under this lock
         if not trip:
             raise not_found('Trip')
         if c.execute('SELECT 1 FROM trip_bookings WHERE trip_id = ? AND user_id = ?', (trip['id'], ctx.user['id'])).fetchone():
@@ -194,7 +195,7 @@ def book_trip(ctx):
             raise conflict(f'Only {max(left, 0):g} qtl of space is left on this trip.' if left > 0 else 'This trip is full.', 'trip_full')
         q = trip_quote(trip, others, qty)
         c.execute('INSERT INTO trip_bookings(trip_id, user_id, qty, per_qtl, my_cost, created_at) VALUES (?,?,?,?,?,?)',
-                  (trip['id'], ctx.user['id'], qty, q['perQtl'], q['myCost'], now))
+                  (trip['id'], ctx.user['id'], qty, round(q['perQtl'], 2), round(q['myCost'], 2), now))    # stored to the paise
     audit(ctx, 'trip_book', 'trip', ctx.params['tid'])
     return 201, {'trip': _trip_view(ctx, ctx.db.one('SELECT * FROM shared_trips WHERE id = ?', (ctx.params['tid'],)), ctx.user['id'])}
 
@@ -214,7 +215,7 @@ def cancel_trip(ctx):
 def create_booking(ctx):
     b = ctx.body()
     kind = b.get('type')
-    cat = catalogue()
+    cat = catalogue_for(ctx.cfg)
     pools = {'transport': cat['transportProviders'], 'storage': cat['storageFacilities']}
     if not isinstance(kind, str) or kind not in pools:   # (a list/dict would be unhashable)
         raise bad("type must be 'transport' or 'storage'.")
@@ -223,10 +224,12 @@ def create_booking(ctx):
         raise not_found('Provider')
     now = now_ms()
     with ctx.db.transaction() as c:
-        if c.execute('SELECT 1 FROM bookings WHERE user_id = ? AND type = ? AND name = ?', (ctx.user['id'], kind, item['name'])).fetchone():
+        made = c.execute('INSERT INTO bookings(user_id, type, name, ref_id, created_at) VALUES (?,?,?,?,?)'
+                         ' ON CONFLICT(user_id, type, name) DO NOTHING RETURNING id', (ctx.user['id'], kind, item['name'], item['id'], now)).fetchone()
+        if not made:
             raise conflict('Already booked.', 'already_booked')
-        cur = c.execute('INSERT INTO bookings(user_id, type, name, ref_id, created_at) VALUES (?,?,?,?,?)', (ctx.user['id'], kind, item['name'], item['id'], now))
-    return 201, {'booking': {'id': cur.lastrowid, 'type': kind, 'name': item['name'], 'date': now}}
+        booking_id = made['id']
+    return 201, {'booking': {'id': booking_id, 'type': kind, 'name': item['name'], 'date': now}}
 
 
 @route('GET', '/api/bookings')
@@ -237,8 +240,9 @@ def list_bookings(ctx):
 
 @route('DELETE', '/api/bookings/<bid>')
 def delete_booking(ctx):
-    cur = ctx.db.write('DELETE FROM bookings WHERE id = ? AND user_id = ?', (ctx.params['bid'], ctx.user['id']))
-    if cur.rowcount == 0:
+    bid = ctx.params['bid']
+    cur = ctx.db.write('DELETE FROM bookings WHERE id = ? AND user_id = ?', (int(bid), ctx.user['id'])) if bid.isdecimal() and len(bid) < 15 else None
+    if not cur or cur.rowcount == 0:
         raise not_found('Booking')
     return {'ok': True}
 
@@ -280,14 +284,20 @@ REPORTS_PER_DAY = 10
 MIN_RELIABLE = 3          # a market-wide figure needs at least this many different reporters
 
 
-def _reference_price(db, crop):
-    """What a plausible price looks like right now: recent reports, else the built-in sample prices."""
+def _reference_price(db, cfg, crop):
+    """What a plausible price looks like right now: recent reports, else the newest stored market prices, else (demo mode
+    only) the built-in sample prices. None when there is nothing real to compare with: the check is then skipped."""
     since = (date.today() - timedelta(days=14)).isoformat()
     rows = db.all('SELECT price FROM price_reports WHERE crop = ? AND report_day >= ?', (crop, since))
     if len(rows) >= MIN_RELIABLE:
         return statistics.median(r['price'] for r in rows)
-    commodity = next((c for c in catalogue()['commodities'] if c['name'] == crop), None)
-    return max(m['price'] for m in commodity['mandis']) if commodity else None
+    recent = recent_prices(db, cfg, crop)
+    if recent:
+        return max(m['price'] for m in recent)
+    if cfg.demo_mode:
+        commodity = next((c for c in catalogue()['commodities'] if c['name'] == crop), None)
+        return max(m['price'] for m in commodity['mandis']) if commodity else None
+    return None
 
 
 @route('POST', '/api/price-reports', roles=('farmer', 'fpo_operator'))
@@ -307,7 +317,7 @@ def report_price(ctx):
     wait = ctx.app.limiter.blocked_for(f"reports|{ctx.user['id']}", REPORTS_PER_DAY, 86400)
     if wait:
         raise ApiError(429, 'rate_limited', 'You have reported enough prices for today. Thank you!', headers={'Retry-After': str(wait)})
-    ref = _reference_price(ctx.db, crop)
+    ref = _reference_price(ctx.db, ctx.cfg, crop)
     if ref and not 0.4 * ref <= price <= 2.5 * ref:
         raise ApiError(422, 'implausible', f'That price is far from the {crop} prices we know (about ₹{ref:,.0f} per quintal). Please check it is per quintal.')
     ctx.app.limiter.hit(f"reports|{ctx.user['id']}", 86400)
@@ -366,7 +376,7 @@ def send_feedback(ctx):
 # ------------------------------------------------------------------ live mandi prices (proxy, cached)
 
 MANDI_RESOURCE = '9ef84268-d588-465a-a308-a864a43d0070'
-_mandi_cache: dict[str, tuple[float, bytes]] = {}
+MANDI_CACHE_SECONDS = 300
 
 
 @route('GET', '/api/mandi', auth='none')
@@ -376,20 +386,20 @@ def mandi_proxy(ctx):
     commodity, state = ctx.q('commodity', ''), ctx.q('state', '')
     if len(commodity) > 40 or len(state) > 40:
         raise bad('commodity/state too long.')
-    key = f'{commodity}|{state}'
-    hit = _mandi_cache.get(key)
-    if hit and time.time() - hit[0] < 300:
-        return ('raw', hit[1])
+    key = f'mandi:{commodity}|{state}'
+    hit = ctx.app.cache.get(key)
+    if hit:
+        return ('raw', hit.encode())
     params = {'api-key': ctx.cfg.mandi_api_key, 'format': 'json', 'limit': '12', 'filters[commodity]': commodity}
     if state:
         params['filters[state]'] = state
     url = f'{ctx.cfg.mandi_base_url}/resource/{MANDI_RESOURCE}?' + urllib.parse.urlencode(params)
     try:
-        with urllib.request.urlopen(url, timeout=5) as resp:
+        with urllib.request.urlopen(url, timeout=5) as resp:  # nosec B310
             body = resp.read()
     except Exception as e:   # network error, bad key, rate limit: the UI falls back to sample data
         raise ApiError(502, 'upstream_error', f'Mandi feed unavailable: {e}')
-    _mandi_cache[key] = (time.time(), body)
+    ctx.app.cache.set(key, body.decode('utf-8', 'replace'), MANDI_CACHE_SECONDS)
     return ('raw', body)
 
 
@@ -399,10 +409,10 @@ def mandi_proxy(ctx):
 def admin_stats(ctx):
     one = lambda sql: ctx.db.one(sql)['n']
     return {
-        'users': {r['role']: r['n'] for r in ctx.db.all('SELECT role, COUNT(*) AS n FROM users GROUP BY role')},
-        'lots': one('SELECT COUNT(*) AS n FROM lots'), 'offers': one('SELECT COUNT(*) AS n FROM offers'),
-        'orders': one('SELECT COUNT(*) AS n FROM orders'),
-        'orderValue': ctx.db.one('SELECT COALESCE(SUM(amount),0) AS n FROM orders')['n'],
+        'users': {r['role']: r['n'] for r in ctx.db.all('SELECT role, COUNT(*) AS n FROM users WHERE deleted_at IS NULL GROUP BY role')},
+        'lots': one('SELECT COUNT(*) AS n FROM lots WHERE deleted_at IS NULL'), 'offers': one('SELECT COUNT(*) AS n FROM offers'),
+        'orders': one('SELECT COUNT(*) AS n FROM orders WHERE deleted_at IS NULL'),
+        'orderValue': ctx.db.one('SELECT COALESCE(SUM(amount),0) AS n FROM orders WHERE deleted_at IS NULL')['n'],
         'openGrievances': one("SELECT COUNT(*) AS n FROM grievances WHERE status != 'Resolved'"),
         'activeSessions': ctx.db.one('SELECT COUNT(*) AS n FROM sessions WHERE revoked = 0 AND expires_at > ?', (now_ms(),))['n'],
     }

@@ -208,6 +208,15 @@ class Trading(ApiTestCase):
         self.assertEqual(o['buyer'], 'Test Traders')
         self.err('POST', '/api/offers', {'lotId': self.lot['id'], 'farmerLotId': self.lot['id'], 'price': 1, 'quantity': 1}, self.buyer, status=409, code='duplicate_offer')
 
+    def test_a_total_too_big_for_the_database_is_refused_not_a_server_error(self):
+        big = self.ok('POST', '/api/lots', {'crop': 'Tomato', 'quantity': 100_000, 'grade': 'Grade A'}, self.farmer, status=201)['lot']['id']
+        too_big = {'lotId': big, 'farmerLotId': big, 'price': 1_000_000, 'quantity': 100_000}
+        self.err('POST', '/api/offers', too_big, self.buyer, code='total_too_large')
+        self.err('POST', f'/api/lots/{big}/accept', {'optionId': 'x', 'buyer': 'Big Buyer', 'rate': 1_000_000}, self.farmer, code='total_too_large')
+        just_under = self.ok('POST', '/api/offers', {**too_big, 'price': 99_999, 'quantity': 99_999}, self.buyer, status=201)['offer']
+        self.assertEqual(just_under['amount'], 99_999 * 99_999)
+        self.err('POST', '/api/offers', {**too_big, 'price': 100_000, 'quantity': 100_000}, self.buyer, code='total_too_large')
+
     def test_bid_on_builtin_sample_listing(self):
         o = self.ok('POST', '/api/offers', {'lotId': 'LOT-2201', 'price': 1600, 'quantity': 10}, self.buyer, status=201)['offer']
         self.assertEqual(o['farmer'], 'Suresh Jadhav')
@@ -551,7 +560,8 @@ class Community(ApiTestCase):
         self.assertAlmostEqual(bk['myCost'], 440, places=4)
         self.err('POST', '/api/trips/ST2/book', {'qty': 5}, a, status=409, code='already_booked')
         self.err('POST', '/api/trips/ST2/book', {'qty': 9}, b, status=409, code='trip_full')   # only 8 left now
-        self.ok('POST', '/api/trips/ST2/book', {'qty': 8}, b, status=201)
+        second = self.ok('POST', '/api/trips/ST2/book', {'qty': 8}, b, status=201)['trip']['myBooking']
+        self.assertEqual((second['perQtl'], second['myCost']), (32.27, 258.13))              # 968 / 30 = 32.2666..., kept to the paise
         self.ok('DELETE', '/api/trips/ST2/book', token=a)
         self.assertEqual({x['id']: x for x in self.ok('GET', '/api/trips', token=b)['trips']}['ST2']['seatsLeft'], 10)
         self.ok('DELETE', '/api/trips/ST2/book', token=b)
@@ -665,12 +675,12 @@ class SharedDemoAccounts(ApiTestCase):
 
     def test_health_lists_live_features(self):
         f = self.ok('GET', '/api/health')['features']
-        self.assertEqual(set(f), {'ai', 'livePrices', 'forecast', 'realtime', 'demoAccounts'})
+        self.assertEqual(set(f), {'ai', 'livePrices', 'forecast', 'realtime', 'demoAccounts', 'otp', 'otpRequired', 'cookieSessions', 'storage', 'payments'})
         self.assertTrue(f['demoAccounts'] and f['realtime'])
 
 
 class ProductionMode(ApiTestCase):
-    cfg_overrides = {'demo_mode': False}
+    cfg_overrides = {'demo_mode': False, 'require_otp': False}      # these tests are not about the phone code
 
     def test_demo_accounts_and_grievance_shortcut_disabled(self):
         self.err('POST', '/api/auth/login', {'phone': '9876543210', 'password': 'demo123'}, status=401)

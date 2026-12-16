@@ -1,7 +1,7 @@
 // Kisan Mitra service worker — keeps the app shell usable on flaky/low-connectivity rural
 // networks: the UI, icons and photos load instantly from cache, while data-ish requests
 // (page navigation, live weather/geocoding) still prefer the network when it's available.
-const CACHE = 'kisan-mitra-v16';
+const CACHE = 'kisan-mitra-v24';
 
 // Relative URLs resolve against this file's location, so the app works both at a domain
 // root (python devserver) and under a sub-path (GitHub Pages project site: /<repo>/).
@@ -9,6 +9,7 @@ const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
+  './css/tailwind.css',
   './css/style.css',
   './js/api.js',
   './js/app.js',
@@ -18,7 +19,12 @@ const APP_SHELL = [
   './js/i18n.js',
   './js/icons.js',
   './js/logic.js',
+  './js/menu.js',
+  './js/langs.js', './js/speech.js', './js/assistant-replies.js', './js/lang/bn.js', './js/lang/te.js', './js/lang/ta.js',
   './js/pages.js',
+  './js/production.js',
+  './js/payments.js',
+  './js/register-sw.js',
   './js/push.js',
   './js/pages/alerts.js',
   './js/pages/demands.js',
@@ -29,7 +35,7 @@ const APP_SHELL = [
   './js/pages/buyer-suppliers.js',
   './js/pages/buyers.js',
   './js/pages/chats.js',
-  './js/pages/crop-health.js', './js/pages/contracts.js', './js/pages/earnings.js', './js/charts.js', './js/pages/admin.js', './js/pages/kyc.js',
+  './js/pages/crop-health.js', './js/pages/contracts.js', './js/pages/earnings.js', './js/charts.js', './js/pages/admin.js', './js/pages/kyc.js', './js/pages/kyc-documents.js', './js/pages/legal.js', './js/pages/privacy-panel.js',
   './js/pages/crop-suggestions.js',
   './js/pages/fpo-home.js',
   './js/pages/fpo-members.js',
@@ -38,6 +44,8 @@ const APP_SHELL = [
   './js/pages/history.js',
   './js/pages/home.js',
   './js/pages/login.js',
+  './js/pages/otp-flow.js',
+  './js/pages/welcome.js',
   './js/pages/logistics.js',
   './js/pages/lot-detail.js',
   './js/pages/lots.js',

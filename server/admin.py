@@ -17,12 +17,12 @@ _HOUR = 3_600_000
 _DAY = 24 * _HOUR
 
 messages.add({
-    'kyc.approved.title': {'en': 'Your details were approved', 'hi': 'आपका विवरण मंज़ूर हो गया', 'mr': 'तुमचा तपशील मंजूर झाला'},
-    'kyc.rejected.title': {'en': 'Your details were not approved', 'hi': 'आपका विवरण मंज़ूर नहीं हुआ', 'mr': 'तुमचा तपशील मंजूर झाला नाही'},
-    'grievance.review.title': {'en': 'Grievance {id}: Under Review', 'hi': 'शिकायत {id}: समीक्षा में', 'mr': 'तक्रार {id}: तपासणी सुरू'},
-    'grievance.escalated.title': {'en': 'Grievance {id}: escalated', 'hi': 'शिकायत {id}: आगे भेजी गई', 'mr': 'तक्रार {id}: वरिष्ठांकडे पाठवली'},
-    'grievance.resolved.title': {'en': 'Grievance {id}: Resolved', 'hi': 'शिकायत {id}: सुलझ गई', 'mr': 'तक्रार {id}: सोडवली'},
-    'chat.warning.title': {'en': 'Warning from support about a chat', 'hi': 'एक चैट के बारे में सहायता टीम की चेतावनी', 'mr': 'एका चॅटबद्दल सहाय्य टीमचा इशारा'},
+    'kyc.approved.title': {'en': 'Your details were approved', 'hi': 'आपका विवरण मंज़ूर हो गया', 'mr': 'तुमचा तपशील मंजूर झाला', 'bn': 'আপনার তথ্য অনুমোদিত হয়েছে', 'te': 'మీ వివరాలు ఆమోదించబడ్డాయి', 'ta': 'உங்கள் விவரங்கள் ஒப்புதல் பெற்றன'},
+    'kyc.rejected.title': {'en': 'Your details were not approved', 'hi': 'आपका विवरण मंज़ूर नहीं हुआ', 'mr': 'तुमचा तपशील मंजूर झाला नाही', 'bn': 'আপনার তথ্য অনুমোদিত হয়নি', 'te': 'మీ వివరాలు ఆమోదించబడలేదు', 'ta': 'உங்கள் விவரங்களுக்கு ஒப்புதல் கிடைக்கவில்லை'},
+    'grievance.review.title': {'en': 'Grievance {id}: Under Review', 'hi': 'शिकायत {id}: समीक्षा में', 'mr': 'तक्रार {id}: तपासणी सुरू', 'bn': 'অভিযোগ {id}: পর্যালোচনায়', 'te': 'ఫిర్యాదు {id}: పరిశీలనలో ఉంది', 'ta': 'புகார் {id}: பரிசீலனையில்'},
+    'grievance.escalated.title': {'en': 'Grievance {id}: escalated', 'hi': 'शिकायत {id}: आगे भेजी गई', 'mr': 'तक्रार {id}: वरिष्ठांकडे पाठवली', 'bn': 'অভিযোগ {id}: উপরে পাঠানো হয়েছে', 'te': 'ఫిర్యాదు {id}: పై స్థాయికి పంపబడింది', 'ta': 'புகார் {id}: மேல்நிலைக்கு அனுப்பப்பட்டது'},
+    'grievance.resolved.title': {'en': 'Grievance {id}: Resolved', 'hi': 'शिकायत {id}: सुलझ गई', 'mr': 'तक्रार {id}: सोडवली', 'bn': 'অভিযোগ {id}: মীমাংসিত', 'te': 'ఫిర్యాదు {id}: పరిష్కరించబడింది', 'ta': 'புகார் {id}: தீர்க்கப்பட்டது'},
+    'chat.warning.title': {'en': 'Warning from support about a chat', 'hi': 'एक चैट के बारे में सहायता टीम की चेतावनी', 'mr': 'एका चॅटबद्दल सहाय्य टीमचा इशारा', 'bn': 'একটি চ্যাট নিয়ে সহায়তা দলের সতর্কবার্তা', 'te': 'ఒక చాట్ గురించి సహాయ బృందం నుండి హెచ్చరిక', 'ta': 'ஒரு அரட்டை குறித்து உதவிக் குழுவின் எச்சரிக்கை'},
 })
 
 
@@ -40,9 +40,9 @@ def tell(conn, user_id, key, body='', link='', **params):
 def start_entry(ctx, action):
     user = ctx.user
     return ctx.db.write(
-        'INSERT INTO admin_audit(at, admin_id, admin_name, action, method, path, outcome, ip) VALUES (?,?,?,?,?,?,?,?)',
+        'INSERT INTO admin_audit(at, admin_id, admin_name, action, method, path, outcome, ip) VALUES (?,?,?,?,?,?,?,?) RETURNING id',
         (now_ms(), user['id'] if user else None, user['full_name'] if user else 'admin key', action, ctx.method,
-         ctx.path[:200], 'started', ctx.ip)).lastrowid
+         ctx.path[:200], 'started', ctx.ip)).fetchone()['id']
 
 
 def finish_entry(db, entry_id, ctx, outcome):
@@ -70,7 +70,7 @@ class ActivityLog:
                 self._day, self._seen = day, set()
             if user_id in self._seen:
                 return
-        self.db.write('INSERT OR IGNORE INTO user_activity(user_id, day) SELECT id, ? FROM users WHERE id = ?', (day, user_id))
+        self.db.write('INSERT INTO user_activity(user_id, day) SELECT id, ? FROM users WHERE id = ? ON CONFLICT DO NOTHING', (day, user_id))
         with self._lock:
             self._seen.add(user_id)
 
@@ -100,7 +100,7 @@ def suspend(conn, actor_id, user_id, reason):
     queue_event('close', {}, user_id=user_id)          # ends any live connection it has open
     queue_event('market', {}, role='buyer')            # its listings disappear
     from .earnings import paid_stage
-    orders = conn.execute('SELECT COUNT(*) AS n FROM orders WHERE (farmer_id = ? OR buyer_id = ?) AND stage < ?',
+    orders = conn.execute('SELECT COUNT(*) AS n FROM orders WHERE (farmer_id = ? OR buyer_id = ?) AND stage < ? AND deleted_at IS NULL',
                           (user_id, user_id, paid_stage())).fetchone()['n']
     binding = conn.execute("SELECT COUNT(*) AS n FROM contracts WHERE (farmer_id = ? OR buyer_id = ?) AND status IN ('accepted','active')",
                            (user_id, user_id)).fetchone()['n']
@@ -149,8 +149,8 @@ def close_grievance(conn, grievance_id, by, note):
 _GRIEVANCE_SQL = (
     'SELECT g.*, u.full_name AS who, u.role AS who_role, u.is_demo, s.assignee_id, s.escalated_at, s.escalation_note,'
     ' a.full_name AS assignee_name,'
-    " (SELECT MIN(at) FROM grievance_events e WHERE e.grievance_id = g.id AND e.status != 'Submitted' AND e.by_user IS NOT g.user_id) AS responded_at,"
-    " (SELECT MIN(at) FROM grievance_events e WHERE e.grievance_id = g.id AND e.status = 'Resolved' AND e.by_user IS NOT g.user_id) AS resolved_at"
+    " (SELECT MIN(at) FROM grievance_events e WHERE e.grievance_id = g.id AND e.status != 'Submitted' AND e.by_user IS DISTINCT FROM g.user_id) AS responded_at,"
+    " (SELECT MIN(at) FROM grievance_events e WHERE e.grievance_id = g.id AND e.status = 'Resolved' AND e.by_user IS DISTINCT FROM g.user_id) AS resolved_at"
     ' FROM grievances g JOIN users u ON u.id = g.user_id LEFT JOIN grievance_staff s ON s.grievance_id = g.id'
     ' LEFT JOIN users a ON a.id = s.assignee_id')
 
@@ -183,7 +183,7 @@ def response_summary(db, now=None):
 # ------------------------------------------------------------------ metrics
 
 def _counts(db, source, column, week, month):
-    row = db.one(f'SELECT COUNT(*) AS total, COALESCE(SUM({column} >= ?), 0) AS last7, COALESCE(SUM({column} >= ?), 0) AS last30 FROM {source}',
+    row = db.one(f'SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE {column} >= ?) AS last7, COUNT(*) FILTER (WHERE {column} >= ?) AS last30 FROM {source}',
                  (week, month))
     return {'total': row['total'], 'last7': row['last7'], 'last30': row['last30']}
 
@@ -196,15 +196,15 @@ def metrics(db, now=None, today=None):
         return db.one('SELECT COUNT(DISTINCT a.user_id) AS n FROM user_activity a JOIN users u ON u.id = a.user_id'
                       ' WHERE u.is_demo = 0 AND a.day >= ?', ((today - timedelta(days=days - 1)).isoformat(),))['n']
 
-    users = _counts(db, 'users WHERE is_demo = 0', 'created_at', week, month)
-    users['byRole'] = {r['role']: r['n'] for r in db.all('SELECT role, COUNT(*) AS n FROM users WHERE is_demo = 0 GROUP BY role')}
-    orders = _counts(db, 'orders o JOIN users u ON u.id = o.farmer_id WHERE u.is_demo = 0', 'o.created_at', week, month)
-    orders['value'] = db.one('SELECT COALESCE(SUM(o.amount), 0) AS n FROM orders o JOIN users u ON u.id = o.farmer_id WHERE u.is_demo = 0')['n']
+    users = _counts(db, 'users WHERE is_demo = 0 AND deleted_at IS NULL', 'created_at', week, month)
+    users['byRole'] = {r['role']: r['n'] for r in db.all('SELECT role, COUNT(*) AS n FROM users WHERE is_demo = 0 AND deleted_at IS NULL GROUP BY role')}
+    orders = _counts(db, 'orders o JOIN users u ON u.id = o.farmer_id WHERE u.is_demo = 0 AND o.deleted_at IS NULL', 'o.created_at', week, month)
+    orders['value'] = db.one('SELECT COALESCE(SUM(o.amount), 0) AS n FROM orders o JOIN users u ON u.id = o.farmer_id WHERE u.is_demo = 0 AND o.deleted_at IS NULL')['n']
     # Lots a forward contract created were never open to bids, so they are left out of the waiting time.
     waits = db.all(
         'SELECT l.created_at, (SELECT MIN(o.created_at) FROM offers o JOIN users b ON b.id = o.buyer_id'
         ' WHERE o.lot_id = l.id AND b.is_demo = 0) AS first_bid FROM lots l JOIN users u ON u.id = l.user_id'
-        ' WHERE u.is_demo = 0 AND l.id NOT IN (SELECT o.lot_id FROM orders o JOIN contracts c ON c.order_id = o.id WHERE o.lot_id IS NOT NULL)')
+        ' WHERE u.is_demo = 0 AND l.deleted_at IS NULL AND l.id NOT IN (SELECT o.lot_id FROM orders o JOIN contracts c ON c.order_id = o.id WHERE o.lot_id IS NOT NULL)')
     spans = sorted(max(0, r['first_bid'] - r['created_at']) for r in waits if r['first_bid'] is not None)
     median = None
     if spans:
@@ -217,7 +217,7 @@ def metrics(db, now=None, today=None):
     return {
         'users': users,
         'activeUsers': {'today': active(1), 'last7': active(7), 'last30': active(30), 'countedSince': first_day},
-        'lots': _counts(db, 'lots l JOIN users u ON u.id = l.user_id WHERE u.is_demo = 0', 'l.created_at', week, month),
+        'lots': _counts(db, 'lots l JOIN users u ON u.id = l.user_id WHERE u.is_demo = 0 AND l.deleted_at IS NULL', 'l.created_at', week, month),
         'bids': _counts(db, 'offers o JOIN users u ON u.id = o.buyer_id WHERE u.is_demo = 0', 'o.created_at', week, month),
         'orders': orders,
         'firstBid': {'lotsWithBids': len(spans), 'lotsWithoutBids': len(waits) - len(spans),

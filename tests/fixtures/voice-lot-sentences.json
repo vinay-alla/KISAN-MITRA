@@ -23,6 +23,24 @@
     { "lang": "mr", "say": "शंभर क्विंटल गहू ब ग्रेड १५ डिसेंबरला पुण्यात", "expect": { "crop": "Wheat", "quantity": 100, "unit": "quintal", "grade": "Grade B", "readyDate": "2026-12-15", "location": "Pune" } },
     { "lang": "mr", "say": "पाचशे किलो सोयाबीन आज तयार आहे लातूरमध्ये", "expect": { "crop": "Soybean", "quantity": 500, "unit": "kg", "grade": null, "readyDate": "2026-12-04", "location": "Latur" } },
     { "lang": "mr", "say": "दोन टन कापूस पुढच्या आठवड्यात अमरावतीहून", "expect": { "crop": "Cotton", "quantity": 2, "unit": "tonne", "grade": null, "readyDate": "2026-12-11", "location": "Amravati" } },
-    { "lang": "mr", "say": "पंचवीस क्विंटल कांदे प्रीमियम दर्जा परवा निफाड", "expect": { "crop": "Onion", "quantity": 25, "unit": "quintal", "grade": "Premium Quality", "readyDate": "2026-12-06", "location": "Niphad" } }
+    { "lang": "mr", "say": "पंचवीस क्विंटल कांदे प्रीमियम दर्जा परवा निफाड", "expect": { "crop": "Onion", "quantity": 25, "unit": "quintal", "grade": "Premium Quality", "readyDate": "2026-12-06", "location": "Niphad" } },
+    { "lang": "bn", "say": "আমার কাছে ৫০ কুইন্টাল পেঁয়াজ আছে, গ্রেড এ, সোমবার তৈরি হবে, লাসলগাঁও", "expect": { "crop": "Onion", "quantity": 50, "unit": "quintal", "grade": "Grade A", "readyDate": "2026-12-07", "location": "Lasalgaon" } },
+    { "lang": "bn", "say": "বিশ কুইন্টাল টমেটো প্রিমিয়াম মান কাল নাশিকে", "expect": { "crop": "Tomato", "quantity": 20, "unit": "quintal", "grade": "Premium Quality", "readyDate": "2026-12-05", "location": "Nashik" } },
+    { "lang": "bn", "say": "পাঁচশো কিলো গম গ্রেড বি ১৫ই ডিসেম্বর পুনে", "expect": { "crop": "Wheat", "quantity": 500, "unit": "kg", "grade": "Grade B", "readyDate": "2026-12-15", "location": "Pune" } },
+    { "lang": "bn", "say": "দুই টন তুলা পরের সপ্তাহে অমরাবতী থেকে", "expect": { "crop": "Cotton", "quantity": 2, "unit": "tonne", "grade": null, "readyDate": "2026-12-11", "location": "Amravati" } },
+    { "lang": "bn", "say": "ত্রিশ কুইন্টাল সয়াবিন পরশু লাতুরে", "expect": { "crop": "Soybean", "quantity": 30, "unit": "quintal", "grade": null, "readyDate": "2026-12-06", "location": "Latur" } },
+    { "lang": "bn", "say": "টমেটো ৪০ কুইন্টাল ৩ দিন পরে মালেগাঁও", "expect": { "crop": "Tomato", "quantity": 40, "unit": "quintal", "grade": null, "readyDate": "2026-12-07", "location": "Malegaon" } },
+    { "lang": "te", "say": "నా దగ్గర 50 క్వింటాళ్ల ఉల్లిపాయలు ఉన్నాయి, గ్రేడ్ ఏ, సోమవారం సిద్ధం, లాసల్‌గావ్", "expect": { "crop": "Onion", "quantity": 50, "unit": "quintal", "grade": "Grade A", "readyDate": "2026-12-07", "location": "Lasalgaon" } },
+    { "lang": "te", "say": "ఇరవై క్వింటాళ్ళు టమాటా ప్రీమియం నాణ్యత రేపు నాసిక్‌లో", "expect": { "crop": "Tomato", "quantity": 20, "unit": "quintal", "grade": "Premium Quality", "readyDate": "2026-12-05", "location": "Nashik" } },
+    { "lang": "te", "say": "ఐదు వందల కిలోల గోధుమలు గ్రేడ్ బి డిసెంబర్ 15 పూణే", "expect": { "crop": "Wheat", "quantity": 500, "unit": "kg", "grade": "Grade B", "readyDate": "2026-12-15", "location": "Pune" } },
+    { "lang": "te", "say": "రెండు టన్నుల పత్తి వచ్చే వారం అమరావతి నుండి", "expect": { "crop": "Cotton", "quantity": 2, "unit": "tonne", "grade": null, "readyDate": "2026-12-11", "location": "Amravati" } },
+    { "lang": "te", "say": "ముప్పై క్వింటాళ్ల సోయాబీన్ ఎల్లుండి లాతూర్", "expect": { "crop": "Soybean", "quantity": 30, "unit": "quintal", "grade": null, "readyDate": "2026-12-06", "location": "Latur" } },
+    { "lang": "te", "say": "టమాటాలు ౪౦ క్వింటాళ్లు 3 రోజుల్లో మాలేగావ్", "expect": { "crop": "Tomato", "quantity": 40, "unit": "quintal", "grade": null, "readyDate": "2026-12-07", "location": "Malegaon" } },
+    { "lang": "ta", "say": "என்னிடம் 50 குவிண்டால் வெங்காயம் உள்ளது, கிரேடு ஏ, திங்கட்கிழமை தயார், லாசல்காவ்", "expect": { "crop": "Onion", "quantity": 50, "unit": "quintal", "grade": "Grade A", "readyDate": "2026-12-07", "location": "Lasalgaon" } },
+    { "lang": "ta", "say": "இருபது குவிண்டால் தக்காளி பிரீமியம் தரம் நாளை நாசிக்கில்", "expect": { "crop": "Tomato", "quantity": 20, "unit": "quintal", "grade": "Premium Quality", "readyDate": "2026-12-05", "location": "Nashik" } },
+    { "lang": "ta", "say": "ஐநூறு கிலோ கோதுமை தரம் பி டிசம்பர் 15 புனேவில்", "expect": { "crop": "Wheat", "quantity": 500, "unit": "kg", "grade": "Grade B", "readyDate": "2026-12-15", "location": "Pune" } },
+    { "lang": "ta", "say": "இரண்டு டன் பருத்தி அடுத்த வாரம் அமராவதியில் இருந்து", "expect": { "crop": "Cotton", "quantity": 2, "unit": "tonne", "grade": null, "readyDate": "2026-12-11", "location": "Amravati" } },
+    { "lang": "ta", "say": "முப்பது குவிண்டால் சோயாபீன் நாளை மறுநாள் லாத்தூரில்", "expect": { "crop": "Soybean", "quantity": 30, "unit": "quintal", "grade": null, "readyDate": "2026-12-06", "location": "Latur" } },
+    { "lang": "ta", "say": "முப்பத்தி ஐந்து குவிண்டால் தக்காளி 3 நாட்களில் மாலேகாவ்", "expect": { "crop": "Tomato", "quantity": 35, "unit": "quintal", "grade": null, "readyDate": "2026-12-07", "location": "Malegaon" } }
   ]
 }

@@ -1,16 +1,17 @@
 // @ts-check
 // Tiny localStorage-backed store for persistence across page loads.
 import { phoneKey } from './util.js';
+import { LANGS } from './langs.js';
 
 export const STORAGE_KEY = 'kisanmitra:state:v3';
 const KEY = STORAGE_KEY;
 
 export const ROLES = ['farmer', 'buyer', 'fpo_operator'];
-export const LANGUAGES = ['English', 'हिंदी', 'मराठी'];
+export const LANGUAGES = LANGS.map((l) => l.name);
 
 export function defaultState() {
   return {
-    location: 'Rangareddy District, Telangana',
+    location: '',
     startedCrop: null,
     likedPosts: [],
     postLikes: {},

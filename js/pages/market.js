@@ -2,13 +2,14 @@
 // The market page.
 import { store } from '../store.js';
 import { isRemote } from '../remote.js';
+import { productionMode } from '../production.js';
 import { loadReports, reportsFor } from '../reports.js';
 import * as D from '../data.js';
 import { forecastFor, outdatedForecastFor } from '../forecast.js';
 import { t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { esc, inr, stateFromLocation } from '../util.js';
-import { cropBadge, cropThumb, currentFarmer, farmerReportsHtml, fetchLiveMandiPrices, fetchLiveTrend, mspLineHtml, openReportPriceModal, pageWrap, sellHoldCardHtml, sparkline, trendBadge } from './shared.js';
+import { cropBadge, cropThumb, currentFarmer, farmerReportsHtml, fetchLiveMandiPrices, fetchLiveTrend, fetchStoredPrices, mspLineHtml, openReportPriceModal, pageWrap, sellHoldCardHtml, sparkline, trendBadge } from './shared.js';
 
 /* ---------------- MARKET INTELLIGENCE ---------------- */
 
@@ -70,6 +71,7 @@ function forecastPanelHtml(commodity) {
   const f = forecastFor(commodity.name);
   if (!f) {
     const old = outdatedForecastFor(commodity.name);
+    if (productionMode()) return old ? outdatedPanelHtml(old) : '';     // the sample outlook text is not data
     return `
       <div class="bg-muted rounded-xl p-3 mt-5">
         <div class="flex items-center gap-1.5 text-xs font-bold text-muted-foreground mb-1">${icon('info', 'w-3.5 h-3.5')}${t('Sample outlook (not from a model)')}</div>
@@ -93,17 +95,18 @@ export function renderMarket(initialId) {
 
   function body(commodity) {
     const todayPrice = commodity.mandis.reduce((max, m) => Math.max(max, m.price), 0);
+    const real = productionMode();      // no sample figures at all: the lists below fill from stored prices or say "no recent data"
     return `
       <div class="flex items-center gap-2 mb-4">
         ${cropBadge(commodity.name, 'w-11 h-11', 'w-6 h-6')}
         <div>
-          <div class="font-extrabold text-lg">${esc(commodity.name)}</div>
-          <div class="text-xs text-muted-foreground">${t('Best price today:')} <b class="text-foreground" id="today-price">${inr(todayPrice)}</b>/${commodity.unit}</div>
+          <div class="font-extrabold text-lg">${esc(t(commodity.name))}</div>
+          <div class="text-xs text-muted-foreground">${t('Best price today:')} <b class="text-foreground" id="today-price">${real ? '—' : inr(todayPrice)}</b>/${commodity.unit}</div>
         </div>
         <div class="ml-auto">${forecastFor(commodity.name) ? '' : trendBadge(commodity.forecast)}</div>
       </div>
       <div id="trend-chart">${sparkline(commodity.trend, commodity.days)}</div>
-      <p id="trend-note" class="text-[10px] text-muted-foreground mt-1">${t('Sample 7-day prices (illustrative)')}</p>
+      <p id="trend-note" class="text-[10px] text-muted-foreground mt-1">${real ? '' : t('Sample 7-day prices (illustrative)')}</p>
       ${store.get().user?.role === 'farmer' ? `<a href="#/alerts" id="set-alert" class="mt-3 flex items-center justify-center gap-1.5 border border-primary text-primary text-sm font-bold py-2.5 rounded-lg hover:bg-primary-light transition">${icon('bell', 'w-4 h-4')}${t('Set a price alert')}</a>` : ''}
       ${forecastPanelHtml(commodity)}
       <div class="mt-3">${sellHoldCardHtml(commodity)}</div>
@@ -112,7 +115,7 @@ export function renderMarket(initialId) {
       <div class="flex items-center justify-between mt-6 mb-3">
         <h3 class="font-extrabold">${t('Mandi-wise Prices &amp; Arrivals')}</h3>
         <div class="flex items-center gap-1.5">
-          <span id="live-badge">${liveBadgeHtml('fallback')}</span>
+          <span id="live-badge">${real ? liveBadgeHtml('loading') : liveBadgeHtml('fallback')}</span>
           <button id="mandi-refresh" title="${esc(t('Refresh live prices'))}" aria-label="${esc(t('Refresh live prices'))}" class="w-6 h-6 rounded-full border border-border flex items-center justify-center hover:bg-muted transition">${icon('trending', 'w-3 h-3')}</button>
         </div>
       </div>
@@ -120,7 +123,7 @@ export function renderMarket(initialId) {
         ${[...commodity.mandis].sort((a, b) => b.price - a.price).map(mandiRowHtml).join('')}
       </div>
       <p id="live-note" class="text-[10px] text-muted-foreground mt-2"></p>
-      <a href="#/lots" id="create-lot-cta" class="mt-5 w-full inline-flex items-center justify-center gap-1.5 bg-primary text-primary-foreground font-bold py-3 rounded-xl hover:opacity-90 transition">${icon('plus', 'w-4 h-4')}Create Lot for ${esc(commodity.name)}</a>
+      <a href="#/lots" id="create-lot-cta" class="mt-5 w-full inline-flex items-center justify-center gap-1.5 bg-primary text-primary-foreground font-bold py-3 rounded-xl hover:opacity-90 transition">${icon('plus', 'w-4 h-4')}${tf('Create Lot for {crop}', { crop: esc(t(commodity.name)) })}</a>
     `;
   }
 
@@ -130,7 +133,7 @@ export function renderMarket(initialId) {
       <p class="text-white/90 mt-1 drop-shadow">${t('Mandi prices, price outlook &amp; the best time to sell')}</p>
     </div>
     <div class="px-4 md:px-6 flex gap-2 flex-wrap mb-4" id="commodity-chips">
-      ${D.COMMODITIES.map((c) => `<button data-c="${c.id}" class="commodity-btn inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border shadow-soft ${c.id === selected.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-white/95 backdrop-blur border-border text-muted-foreground'}">${cropThumb(c.name)}${esc(c.name)}</button>`).join('')}
+      ${D.COMMODITIES.map((c) => `<button data-c="${c.id}" class="commodity-btn inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border shadow-soft ${c.id === selected.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-white/95 backdrop-blur border-border text-muted-foreground'}">${cropThumb(c.name)}${esc(t(c.name))}</button>`).join('')}
     </div>
     <div class="px-4 md:px-6">
       <div class="card p-4" id="market-body">${body(selected)}</div>
@@ -146,6 +149,40 @@ export function renderMarket(initialId) {
       if (!(/** @type {Element} */ (e.target)).closest('#set-alert')) return;
       try { sessionStorage.setItem('km:alert-crop', current.name); } catch { /* storage blocked */ }
     });
+
+    // Real server, demo mode off: the prices the scheduled ingestion stored, or "no recent data". Nothing else is ever shown.
+    async function loadStored(commodity) {
+      const badge = bodyEl.querySelector('#live-badge');
+      const note = bodyEl.querySelector('#live-note');
+      const list = bodyEl.querySelector('#mandi-list');
+      const chart = bodyEl.querySelector('#trend-chart');
+      const trendNote = bodyEl.querySelector('#trend-note');
+      if (!badge || !list || !note || !chart || !trendNote) return;
+      const none = (newest) => {
+        list.innerHTML = `<div class="card p-4 text-sm text-muted-foreground" data-no-data>${t('No recent data')}${newest ? ` · ${tf('The latest price we have is from {date}.', { date: newest })}` : ''}</div>`;
+        badge.innerHTML = liveBadgeHtml('fallback');
+        chart.innerHTML = '';
+        trendNote.textContent = '';
+        note.textContent = '';
+      };
+      try {
+        const stored = await fetchStoredPrices(commodity.name);
+        if (current !== commodity) return;
+        if (!stored.available) return none(stored.newest);
+        list.innerHTML = stored.mandis.map(mandiRowHtml).join('');
+        badge.innerHTML = liveBadgeHtml('live');
+        const best = bodyEl.querySelector('#today-price');
+        if (best) best.textContent = inr(Math.max(...stored.mandis.map((m) => m.price)));
+        note.textContent = tf('Prices as of {date}. Source: Agmarknet via data.gov.in.', { date: stored.asOf });
+        if (stored.days.length >= 3) {
+          const today = new Date().toISOString().slice(0, 10);
+          chart.innerHTML = sparkline(stored.days.map((d) => d.price), stored.days.map((d) => (d.date === today ? 'Today' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(`${d.date}T12:00:00Z`).getUTCDay()])));
+          trendNote.textContent = tf('Median price per day across markets, up to {date}. Source: Agmarknet via data.gov.in.', { date: stored.days[stored.days.length - 1].date });
+        } else chart.innerHTML = '';
+      } catch {
+        if (current === commodity) none(null);
+      }
+    }
 
     // The 7-day chart: live when the server has a data.gov.in key, otherwise the labelled sample chart stays.
     async function loadTrend(commodity) {
@@ -181,7 +218,7 @@ export function renderMarket(initialId) {
       } catch (e) {
         if (current !== commodity) return;
         badge.innerHTML = liveBadgeHtml('fallback');
-        note.textContent = 'Live eNAM feed unavailable right now — showing recent mandi trend.';
+        note.textContent = t('Live eNAM feed unavailable right now — showing recent mandi trend.');
       }
     }
 
@@ -203,15 +240,14 @@ export function renderMarket(initialId) {
       current = c;
       root.querySelectorAll('.commodity-btn').forEach((x) => x.className = `commodity-btn inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border shadow-soft ${x === b ? 'bg-primary text-primary-foreground border-primary' : 'bg-white/95 backdrop-blur border-border text-muted-foreground'}`);
       bodyEl.innerHTML = body(c);
-      bodyEl.querySelector('#mandi-refresh').addEventListener('click', () => loadLive(current));
-      loadLive(c);
-      loadTrend(c);
+      bodyEl.querySelector('#mandi-refresh').addEventListener('click', () => reload(current));
+      reload(c);
       loadFarmerReports(c);
     }));
 
-    bodyEl.querySelector('#mandi-refresh').addEventListener('click', () => loadLive(current));
-    loadLive(current);
-    loadTrend(current);
+    const reload = (c) => { if (productionMode()) loadStored(c); else { loadLive(c); loadTrend(c); } };
+    bodyEl.querySelector('#mandi-refresh').addEventListener('click', () => reload(current));
+    reload(current);
     loadFarmerReports(current);
   }
 

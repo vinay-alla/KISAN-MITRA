@@ -1,10 +1,14 @@
 """Text the server itself writes to people (notifications and push messages), in the reader's language."""
 
 CROP_NAMES = {
-    'Tomato': {'hi': 'टमाटर', 'mr': 'टोमॅटो'}, 'Onion': {'hi': 'प्याज़', 'mr': 'कांदा'}, 'Wheat': {'hi': 'गेहूं', 'mr': 'गहू'},
-    'Cotton': {'hi': 'कपास', 'mr': 'कापूस'}, 'Soybean': {'hi': 'सोयाबीन', 'mr': 'सोयाबीन'},
+    'Tomato': {'hi': 'टमाटर', 'bn': 'টমেটো', 'mr': 'टोमॅटो', 'te': 'టమాటా', 'ta': 'தக்காளி'},
+    'Onion': {'hi': 'प्याज़', 'bn': 'পেঁয়াজ', 'mr': 'कांदा', 'te': 'ఉల్లిపాయ', 'ta': 'வெங்காயம்'},
+    'Wheat': {'hi': 'गेहूं', 'bn': 'গম', 'mr': 'गहू', 'te': 'గోధుమ', 'ta': 'கோதுமை'},
+    'Cotton': {'hi': 'कपास', 'bn': 'তুলা', 'mr': 'कापूस', 'te': 'పత్తి', 'ta': 'பருத்தி'},
+    'Soybean': {'hi': 'सोयाबीन', 'bn': 'সয়াবিন', 'mr': 'सोयाबीन', 'te': 'సోయాబీన్', 'ta': 'சோயாபீன்'},
 }
-_CODES = {'English': 'en', 'हिंदी': 'hi', 'मराठी': 'mr'}
+# The app stores a language as its own name; the same list as js/langs.js.
+LANGUAGE_CODES = {'English': 'en', 'हिंदी': 'hi', 'বাংলা': 'bn', 'मराठी': 'mr', 'తెలుగు': 'te', 'தமிழ்': 'ta'}
 
 MESSAGES: dict[str, dict[str, str]] = {}
 
@@ -15,7 +19,7 @@ def add(entries):
 
 
 def code(language):
-    return _CODES.get(language, 'en')
+    return LANGUAGE_CODES.get(language, 'en')
 
 
 def crop_name(language, crop):

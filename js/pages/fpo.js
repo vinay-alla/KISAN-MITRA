@@ -140,7 +140,7 @@ export function renderFPO() {
     <div class="px-4 md:px-6 mt-6">
       <h3 class="font-extrabold mb-3 text-white drop-shadow-md">${t('Why aggregate with an FPO?')}</h3>
       <div class="space-y-2">
-        ${F.benefits.map((b) => card(`<div class="flex gap-2 text-sm">${icon('check', 'w-4 h-4 text-primary shrink-0 mt-0.5')}${b}</div>`, 'p-3')).join('')}
+        ${F.benefits.map((b) => card(`<div class="flex gap-2 text-sm">${icon('check', 'w-4 h-4 text-primary shrink-0 mt-0.5')}${t(b)}</div>`, 'p-3')).join('')}
       </div>
     </div>
   `);

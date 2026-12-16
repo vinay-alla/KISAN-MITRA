@@ -4,9 +4,15 @@
 // missing, so untranslated copy never breaks — it just stays in English.
 import { store } from './store.js';
 import { esc } from './util.js';
+import { LANGS } from './langs.js';
+import BN from './lang/bn.js';
+import TE from './lang/te.js';
+import TA from './lang/ta.js';
 
-const LANG_CODE = { English: 'en', 'हिंदी': 'hi', 'मराठी': 'mr' };
+const LANG_CODE = Object.fromEntries(LANGS.map((l) => [l.name, l.code]));
 
+// Hindi and Marathi sit beside each English string here; the other languages are in js/lang/.
+/** @type {Record<string, Record<string, string>>} */
 export const DICT = {
   // nav
   'Home': { hi: 'होम', mr: 'मुख्यपृष्ठ' },
@@ -68,6 +74,77 @@ export const DICT = {
 
   'Forecast for {mandi}: about ₹{price} per quintal tomorrow ({change}% from the latest ₹{last}).': { hi: '{mandi} का पूर्वानुमान: कल लगभग ₹{price} प्रति क्विंटल (ताज़ा ₹{last} से {change}%)।', mr: '{mandi} चा अंदाज: उद्या सुमारे ₹{price} प्रति क्विंटल (ताज्या ₹{last} पेक्षा {change}%).' },
   'Sample 7-day prices (illustrative)': { hi: 'नमूना 7-दिन की कीमतें (उदाहरण के लिए)', mr: 'नमुना 7 दिवसांच्या किंमती (उदाहरणादाखल)' },
+  'Your data and privacy': { hi: 'आपका डेटा और गोपनीयता', mr: 'तुमचा डेटा आणि गोपनीयता' },
+  'Privacy notice': { hi: 'गोपनीयता सूचना', mr: 'गोपनीयता सूचना' },
+  'Terms of use': { hi: 'उपयोग की शर्तें', mr: 'वापराच्या अटी' },
+  'Download my data': { hi: 'मेरा डेटा डाउनलोड करें', mr: 'माझा डेटा डाउनलोड करा' },
+  'A copy of everything the app holds about you, as a file.': { hi: 'ऐप के पास आपके बारे में जो कुछ है, उसकी एक फ़ाइल प्रति।', mr: 'अॅपकडे तुमच्याबद्दल जे काही आहे त्याची एक फाइल प्रत.' },
+  'Delete my account': { hi: 'मेरा खाता हटाएँ', mr: 'माझे खाते हटवा' },
+  'This erases your name, number, password, documents, alerts and notifications. Orders and contracts the other side relies on stay, without your number.': { hi: 'इससे आपका नाम, नंबर, पासवर्ड, दस्तावेज़, अलर्ट और सूचनाएँ मिट जाती हैं। जिन ऑर्डर और कॉन्ट्रैक्ट पर दूसरा पक्ष निर्भर है वे आपके नंबर के बिना रहते हैं।', mr: 'यामुळे तुमचे नाव, नंबर, पासवर्ड, कागदपत्रे, अलर्ट आणि सूचना पुसल्या जातात. दुसरी बाजू ज्यांवर अवलंबून आहे ते ऑर्डर आणि करार तुमच्या नंबरशिवाय राहतात.' },
+  'Your data file was downloaded.': { hi: 'आपकी डेटा फ़ाइल डाउनलोड हो गई।', mr: 'तुमची डेटा फाइल डाउनलोड झाली.' },
+  'Enter your password to delete your account. This cannot be undone.': { hi: 'खाता हटाने के लिए अपना पासवर्ड डालें। इसे वापस नहीं किया जा सकता।', mr: 'खाते हटवण्यासाठी तुमचा पासवर्ड टाका. हे परत करता येणार नाही.' },
+  'Enter your password.': { hi: 'अपना पासवर्ड डालें।', mr: 'तुमचा पासवर्ड टाका.' },
+  'Your account was deleted.': { hi: 'आपका खाता हटा दिया गया।', mr: 'तुमचे खाते हटवले गेले.' },
+  'We updated our privacy notice and terms': { hi: 'हमने गोपनीयता सूचना और शर्तें बदली हैं', mr: 'आम्ही गोपनीयता सूचना आणि अटी बदलल्या आहेत' },
+  'Please read and accept them to keep using Kisan Mitra.': { hi: 'किसान मित्र का उपयोग जारी रखने के लिए कृपया इन्हें पढ़ें और स्वीकार करें।', mr: 'किसान मित्र वापरत राहण्यासाठी कृपया ते वाचा आणि स्वीकारा.' },
+  'I have read the': { hi: 'मैंने पढ़ा है:', mr: 'मी वाचले आहे:' },
+  'and the': { hi: 'और', mr: 'आणि' },
+  'Tick the box to accept the privacy notice and terms.': { hi: 'गोपनीयता सूचना और शर्तें स्वीकार करने के लिए बॉक्स पर टिक करें।', mr: 'गोपनीयता सूचना आणि अटी स्वीकारण्यासाठी चौकटीत खूण करा.' },
+  'Draft: written by the developers and not yet reviewed by a lawyer. The Hindi and Marathi texts are machine-assisted translations. Other languages show the English text.': { hi: 'मसौदा: डेवलपरों ने लिखा है, अभी किसी वकील ने नहीं देखा। हिंदी और मराठी पाठ मशीन-सहायता से अनुवादित हैं। अन्य भाषाओं में अंग्रेज़ी पाठ दिखता है।', mr: 'मसुदा: डेव्हलपरांनी लिहिला आहे, अजून कोणत्याही वकिलाने पाहिलेला नाही. हिंदी आणि मराठी मजकूर यंत्र-सहाय्याने भाषांतरित आहेत. इतर भाषांत इंग्रजी मजकूर दिसतो.' },
+  'Advance of {amount} paid': { hi: '{amount} का अग्रिम चुका दिया गया', mr: '{amount} चा आगाऊ भरणा झाला' },
+  'Advance of {amount} due from the buyer': { hi: 'खरीदार से {amount} का अग्रिम बाकी है', mr: 'खरेदीदाराकडून {amount} आगाऊ रक्कम बाकी आहे' },
+  'Pay advance {amount}': { hi: '{amount} अग्रिम चुकाएँ', mr: '{amount} आगाऊ भरा' },
+  'Advance of {amount} due: pay it to start pickup': { hi: '{amount} का अग्रिम बाकी है: उठान शुरू करने के लिए चुकाएँ', mr: '{amount} आगाऊ रक्कम बाकी आहे: उचल सुरू करण्यासाठी भरा' },
+  'Waiting for the buyer\'s advance': { hi: 'खरीदार के अग्रिम की प्रतीक्षा', mr: 'खरेदीदाराच्या आगाऊ रकमेची प्रतीक्षा' },
+  'Advance received. Pickup can start.': { hi: 'अग्रिम मिल गया। उठान शुरू हो सकता है।', mr: 'आगाऊ रक्कम मिळाली. उचल सुरू करता येईल.' },
+  'Payment received. Thank you.': { hi: 'भुगतान मिल गया। धन्यवाद।', mr: 'भरणा मिळाला. धन्यवाद.' },
+  'Payment window closed. You can pay again any time.': { hi: 'भुगतान विंडो बंद हो गई। आप कभी भी फिर चुका सकते हैं।', mr: 'भरणा विंडो बंद झाली. तुम्ही केव्हाही पुन्हा भरू शकता.' },
+  'Could not open the payment window. Check your connection and try again.': { hi: 'भुगतान विंडो नहीं खुल सकी। अपना कनेक्शन देखें और फिर कोशिश करें।', mr: 'भरणा विंडो उघडता आली नाही. कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.' },
+  'Pickup cannot start until the buyer pays the advance.': { hi: 'जब तक खरीदार अग्रिम नहीं चुकाता, उठान शुरू नहीं हो सकता।', mr: 'खरेदीदाराने आगाऊ रक्कम भरेपर्यंत उचल सुरू होऊ शकत नाही.' },
+  'Remove': { hi: 'हटाएँ', mr: 'काढा' },
+  'Documents': { hi: 'दस्तावेज़', mr: 'कागदपत्रे' },
+  'No documents attached yet.': { hi: 'अभी कोई दस्तावेज़ नहीं जोड़ा गया।', mr: 'अजून कोणतेही कागदपत्र जोडलेले नाही.' },
+  'Attach a clear photo or scan (JPEG, PNG or PDF, up to {kb} KB each). Only admins can see it.': { hi: 'साफ़ फ़ोटो या स्कैन जोड़ें (JPEG, PNG या PDF, प्रत्येक {kb} KB तक)। इसे केवल एडमिन देख सकते हैं।', mr: 'स्पष्ट फोटो किंवा स्कॅन जोडा (JPEG, PNG किंवा PDF, प्रत्येकी {kb} KB पर्यंत). फक्त अ‍ॅडमिन पाहू शकतात.' },
+  'Document type': { hi: 'दस्तावेज़ का प्रकार', mr: 'कागदपत्राचा प्रकार' },
+  'Attach a file': { hi: 'फ़ाइल जोड़ें', mr: 'फाइल जोडा' },
+  'This file is larger than {kb} KB. Scan it at a lower quality.': { hi: 'यह फ़ाइल {kb} KB से बड़ी है। इसे कम गुणवत्ता पर स्कैन करें।', mr: 'ही फाइल {kb} KB पेक्षा मोठी आहे. कमी गुणवत्तेवर स्कॅन करा.' },
+  'Document attached': { hi: 'दस्तावेज़ जुड़ गया', mr: 'कागदपत्र जोडले' },
+  'Download the PDF': { hi: 'PDF डाउनलोड करें', mr: 'PDF डाउनलोड करा' },
+  '{n} documents': { hi: '{n} दस्तावेज़', mr: '{n} कागदपत्रे' },
+  'Phone verified': { hi: 'फ़ोन सत्यापित', mr: 'फोन पडताळला' },
+  'Phone not verified': { hi: 'फ़ोन सत्यापित नहीं', mr: 'फोन पडताळलेला नाही' },
+  'View documents': { hi: 'दस्तावेज़ देखें', mr: 'कागदपत्रे पहा' },
+  'PAN card': { hi: 'पैन कार्ड', mr: 'पॅन कार्ड' },
+  'GST certificate': { hi: 'जीएसटी प्रमाणपत्र', mr: 'जीएसटी प्रमाणपत्र' },
+  'FSSAI licence': { hi: 'FSSAI लाइसेंस', mr: 'FSSAI परवाना' },
+  'FPO registration certificate': { hi: 'FPO पंजीकरण प्रमाणपत्र', mr: 'FPO नोंदणी प्रमाणपत्र' },
+  'Other document': { hi: 'अन्य दस्तावेज़', mr: 'इतर कागदपत्र' },
+  'We sent a 6-digit code to {phone}.': { hi: 'हमने {phone} पर 6 अंकों का कोड भेजा है।', mr: 'आम्ही {phone} वर 6 अंकी कोड पाठवला आहे.' },
+  'Enter the 6-digit code': { hi: '6 अंकों का कोड दर्ज करें', mr: '6 अंकी कोड टाका' },
+  'Change number': { hi: 'नंबर बदलें', mr: 'नंबर बदला' },
+  'Resend code in {s}s': { hi: '{s} सेकंड में कोड दोबारा भेजें', mr: '{s} सेकंदात कोड पुन्हा पाठवा' },
+  'Resend code': { hi: 'कोड दोबारा भेजें', mr: 'कोड पुन्हा पाठवा' },
+  'New password': { hi: 'नया पासवर्ड', mr: 'नवीन पासवर्ड' },
+  'Log in with a code instead': { hi: 'कोड से लॉग इन करें', mr: 'कोडने लॉग इन करा' },
+  'Forgot password?': { hi: 'पासवर्ड भूल गए?', mr: 'पासवर्ड विसरलात?' },
+  'Verify and continue': { hi: 'जाँचें और आगे बढ़ें', mr: 'तपासा आणि पुढे जा' },
+  'Set a new password': { hi: 'नया पासवर्ड सेट करें', mr: 'नवीन पासवर्ड ठेवा' },
+  'Password changed. Log in with your new password.': { hi: 'पासवर्ड बदल गया। अपने नए पासवर्ड से लॉग इन करें।', mr: 'पासवर्ड बदलला. नवीन पासवर्डने लॉग इन करा.' },
+  'Welcome to Kisan Mitra': { hi: 'किसान मित्र में आपका स्वागत है', mr: 'किसान मित्रमध्ये आपले स्वागत आहे' },
+  'Tell us where you are so we can show prices and buyers near you. You can change this later in your profile.': { hi: 'आप कहाँ हैं बताइए, ताकि हम आपके पास के भाव और खरीदार दिखा सकें। इसे बाद में प्रोफ़ाइल में बदल सकते हैं।', mr: 'तुम्ही कुठे आहात ते सांगा, म्हणजे आम्ही जवळचे भाव आणि खरेदीदार दाखवू. हे नंतर प्रोफाइलमध्ये बदलता येईल.' },
+  'Your FPO (if you are in one)': { hi: 'आपका FPO (यदि आप किसी में हैं)', mr: 'तुमचा FPO (असल्यास)' },
+  'Tell us where you are (village, district, state).': { hi: 'बताइए आप कहाँ हैं (गाँव, ज़िला, राज्य)।', mr: 'तुम्ही कुठे आहात ते सांगा (गाव, जिल्हा, राज्य).' },
+  'Enter your company or firm name.': { hi: 'अपनी कंपनी या फर्म का नाम दर्ज करें।', mr: 'तुमच्या कंपनी किंवा फर्मचे नाव टाका.' },
+  'Enter the name of your FPO.': { hi: 'अपने FPO का नाम दर्ज करें।', mr: 'तुमच्या FPO चे नाव टाका.' },
+  'You are all set': { hi: 'आप तैयार हैं', mr: 'तुम्ही तयार आहात' },
+  'Weather is shown for your location. Use the location button above to load it.': { hi: 'मौसम आपके स्थान के लिए दिखाया जाता है। उसे लोड करने के लिए ऊपर का लोकेशन बटन दबाएँ।', mr: 'हवामान तुमच्या ठिकाणासाठी दाखवले जाते. ते लोड करण्यासाठी वरील लोकेशन बटण दाबा.' },
+  'Could not load live weather.': { hi: 'लाइव मौसम लोड नहीं हो सका।', mr: 'थेट हवामान लोड करता आले नाही.' },
+  'No recent data': { hi: 'हाल का डेटा नहीं', mr: 'अलीकडील माहिती नाही' },
+  'The latest price we have is from {date}.': { hi: 'हमारे पास सबसे ताज़ा भाव {date} का है।', mr: 'आमच्याकडे असलेला सर्वात ताजा भाव {date} चा आहे.' },
+  'Prices as of {date}. Source: Agmarknet via data.gov.in.': { hi: '{date} तक के भाव। स्रोत: data.gov.in के ज़रिए एगमार्कनेट।', mr: '{date} पर्यंतचे भाव. स्रोत: data.gov.in द्वारे अ‍ॅगमार्कनेट.' },
+  'Median price per day across markets, up to {date}. Source: Agmarknet via data.gov.in.': { hi: 'सभी मंडियों में रोज़ का मध्य भाव, {date} तक। स्रोत: data.gov.in के ज़रिए एगमार्कनेट।', mr: 'सर्व बाजारांतील दररोजचा मध्य भाव, {date} पर्यंत. स्रोत: data.gov.in द्वारे अ‍ॅगमार्कनेट.' },
+  'No FPO added': { hi: 'कोई एफपीओ नहीं जोड़ा गया', mr: 'कोणताही एफपीओ जोडलेला नाही' },
+  'Market prices here come from public government data and can be a day or more old. Confirm a price with the buyer before you sell.': { hi: 'यहाँ के बाज़ार भाव सरकारी सार्वजनिक आँकड़ों से आते हैं और एक दिन या उससे ज़्यादा पुराने हो सकते हैं। बेचने से पहले खरीदार से भाव पक्का कर लें।', mr: 'येथील बाजारभाव सरकारी सार्वजनिक माहितीतून येतात आणि एक दिवस किंवा अधिक जुने असू शकतात. विकण्यापूर्वी खरेदीदाराकडून भाव निश्चित करा.' },
 
   // assistant tools
   'Checked prices': { hi: 'कीमतें जाँचीं', mr: 'किंमती तपासल्या' },
@@ -1072,7 +1149,60 @@ export const DICT = {
   'If one side says the other defaulted, the other has 7 days to dispute it. A disputed claim goes to support, who decide it; nothing happens automatically.': { hi: 'अगर एक पक्ष दूसरे पर चूक का दावा करे तो दूसरे के पास विवाद करने के लिए 7 दिन हैं। विवादित दावे पर सहायता टीम निर्णय लेती है; अपने-आप कुछ नहीं होता।', mr: 'एका पक्षाने दुसऱ्यावर कसुरीचा दावा केल्यास दुसऱ्याकडे हरकत घेण्यासाठी 7 दिवस असतात. विवादित दाव्यावर सहाय्य टीम निर्णय घेते; आपोआप काहीही होत नाही.' },
   'This account is suspended.': { hi: 'यह खाता निलंबित है।', mr: 'हे खाते निलंबित आहे.' },
   'This account has been suspended. Sign in to see the reason.': { hi: 'यह खाता निलंबित कर दिया गया है। कारण देखने के लिए साइन इन करें।', mr: 'हे खाते निलंबित केले आहे. कारण पाहण्यासाठी साइन इन करा.' },
+  'Buy & sell': { hi: 'खरीद और बिक्री', mr: 'खरेदी आणि विक्री' },
+  'Farm help': { hi: 'खेती में मदद', mr: 'शेतीसाठी मदत' },
+  'Delivery & money': { hi: 'ढुलाई और पैसा', mr: 'वाहतूक आणि पैसे' },
+  'Help & support': { hi: 'मदद और सहायता', mr: 'मदत आणि सहाय्य' },
+  'This browser cannot listen in this language. Type instead.': { hi: 'यह ब्राउज़र इस भाषा में सुन नहीं सकता। लिखकर पूछें।', mr: 'हा ब्राउझर या भाषेत ऐकू शकत नाही. टाइप करा.' },
+  'Voice recognition needs an internet connection.': { hi: 'आवाज़ पहचानने के लिए इंटरनेट चाहिए।', mr: 'आवाज ओळखण्यासाठी इंटरनेट लागते.' },
+  'No microphone was found.': { hi: 'कोई माइक्रोफ़ोन नहीं मिला।', mr: 'मायक्रोफोन सापडला नाही.' },
+  'This device has no {lang} voice, so replies are shown as text. You can add one in the text-to-speech settings.': { hi: 'इस डिवाइस में {lang} आवाज़ नहीं है, इसलिए जवाब लिखकर दिखेंगे। टेक्स्ट-टू-स्पीच सेटिंग में आवाज़ जोड़ सकते हैं।', mr: 'या डिव्हाइसमध्ये {lang} आवाज नाही, म्हणून उत्तरे मजकुरात दिसतील. टेक्स्ट-टू-स्पीच सेटिंगमध्ये आवाज जोडू शकता.' },
+
+  // fixed text on the quality, FPO, market and profile screens; chart days
+  'AI visual pre-grading across 6 compliance checks — colour, size, shape, defects, maturity &amp; disease/pest damage': { hi: 'फ़ोटो से एआई द्वारा 6 जाँचें — रंग, आकार, बनावट, खराबी, पकाव और रोग/कीट क्षति', mr: 'फोटोवरून एआयच्या 6 तपासण्या — रंग, आकार, घडण, दोष, पक्वता आणि रोग/कीड नुकसान' },
+  'Upload Produce Image': { hi: 'उपज की फ़ोटो अपलोड करें', mr: 'मालाचा फोटो अपलोड करा' },
+  'Click to upload or take a photo — supports JPG, PNG up to 10MB': { hi: 'अपलोड करने या फ़ोटो लेने के लिए दबाएँ — JPG, PNG, 10MB तक', mr: 'अपलोड करण्यासाठी किंवा फोटो काढण्यासाठी दाबा — JPG, PNG, 10MB पर्यंत' },
+  'Tips for Better Grading': { hi: 'बेहतर ग्रेडिंग के लिए सुझाव', mr: 'चांगल्या ग्रेडिंगसाठी सूचना' },
+  'Take clear, well-lit photos of the produce sample': { hi: 'उपज के नमूने की साफ़, अच्छी रोशनी वाली फ़ोटो लें', mr: 'मालाच्या नमुन्याचे स्पष्ट, चांगल्या प्रकाशातील फोटो काढा' },
+  'Include a representative scoop, not just the best-looking pieces': { hi: 'सिर्फ़ सबसे अच्छे दाने नहीं, पूरे माल जैसा नमूना रखें', mr: 'फक्त सर्वात चांगले नग नाही, एकूण मालासारखा नमुना घ्या' },
+  'Avoid blurry or dark images for accurate grading': { hi: 'सही ग्रेड के लिए धुंधली या अँधेरी फ़ोटो न लें', mr: 'अचूक ग्रेडसाठी अस्पष्ट किंवा काळोखातील फोटो टाळा' },
+  'Grading result determines which buyers/specs your lot matches': { hi: 'ग्रेड से तय होता है कि आपका लॉट किन खरीदारों की शर्तों से मेल खाता है', mr: 'ग्रेडवरून तुमचा लॉट कोणत्या खरेदीदारांच्या अटींशी जुळतो हे ठरते' },
+  'Uniform, deep colour typical of the variety at peak quality.': { hi: 'किस्म के अनुसार एक-सा, गहरा और बढ़िया रंग।', mr: 'वाणानुसार एकसारखा, गडद आणि उत्तम रंग.' },
+  'Some colour variation detected — within range for most buyers, but below premium spec.': { hi: 'रंग में कुछ अंतर दिखा — अधिकतर खरीदारों को चलेगा, पर प्रीमियम स्तर से कम।', mr: 'रंगात थोडा फरक आढळला — बहुतेक खरेदीदारांना चालेल, पण प्रीमियम दर्जापेक्षा कमी.' },
+  'Size falls within the standard grading bracket for this crop.': { hi: 'आकार इस फसल के मानक दायरे में है।', mr: 'आकार या पिकाच्या प्रमाणित मर्यादेत आहे.' },
+  'Noticeable size variation across the sample — may affect premium-grade pricing.': { hi: 'नमूने में आकार का साफ़ अंतर — प्रीमियम भाव पर असर पड़ सकता है।', mr: 'नमुन्यात आकारात लक्षणीय फरक — प्रीमियम भावावर परिणाम होऊ शकतो.' },
+  'Regular, well-formed shape with no notable irregularities.': { hi: 'नियमित, सुडौल आकृति; कोई खास गड़बड़ी नहीं।', mr: 'नियमित, सुबक घडण; विशेष अनियमितता नाही.' },
+  'Minor shape irregularities detected — cosmetic, unlikely to affect price much.': { hi: 'आकृति में थोड़ी गड़बड़ी — सिर्फ़ दिखावट की, भाव पर ज़्यादा असर नहीं।', mr: 'घडणीत किरकोळ अनियमितता — फक्त दिसण्यापुरती, भावावर फारसा परिणाम नाही.' },
+  'No visible cuts, bruising or blemishes detected.': { hi: 'कोई कट, चोट या दाग नहीं दिखा।', mr: 'काप, मार किंवा डाग आढळले नाहीत.' },
+  'Minor surface blemishes detected — worth a closer manual check before listing.': { hi: 'सतह पर हल्के दाग — लॉट डालने से पहले हाथ से जाँच लें।', mr: 'पृष्ठभागावर किरकोळ डाग — लॉट टाकण्यापूर्वी हाताने तपासा.' },
+  'Harvested at optimal maturity for transport and shelf life.': { hi: 'ढुलाई और टिकाऊपन के लिए सही पकाव पर तोड़ा गया।', mr: 'वाहतूक आणि टिकवणीसाठी योग्य पक्वतेवर काढणी.' },
+  'Slightly under- or over-ripe — still sellable, but sell sooner rather than hold.': { hi: 'थोड़ा कच्चा या ज़्यादा पका — बिक सकता है, पर रोकने के बजाय जल्दी बेचें।', mr: 'थोडे कच्चे किंवा जास्त पिकलेले — विकता येईल, पण साठवण्यापेक्षा लवकर विका.' },
+  'No signs of disease or pest damage detected.': { hi: 'रोग या कीट से नुकसान के कोई निशान नहीं।', mr: 'रोग किंवा किडीच्या नुकसानीची चिन्हे नाहीत.' },
+  'Possible early-stage pest or disease marks detected — inspect the full lot closely.': { hi: 'कीट या रोग के शुरुआती निशान हो सकते हैं — पूरे लॉट को ध्यान से देखें।', mr: 'कीड किंवा रोगाची सुरुवातीची चिन्हे असू शकतात — संपूर्ण लॉट नीट तपासा.' },
+  'Combine your lot with nearby farmers for stronger bargaining power': { hi: 'मोलभाव की ताकत बढ़ाने के लिए अपना लॉट आस-पास के किसानों के साथ मिलाएँ', mr: 'सौदेबाजीची ताकद वाढवण्यासाठी तुमचा लॉट जवळच्या शेतकऱ्यांसोबत एकत्र करा' },
+  'Access bulk buyers who need consistent volume & quality': { hi: 'एक-सी मात्रा और गुणवत्ता चाहने वाले थोक खरीदारों तक पहुँचें', mr: 'सातत्याने प्रमाण आणि दर्जा हवा असणाऱ्या घाऊक खरेदीदारांपर्यंत पोहोचा' },
+  'Shared logistics reduces per-farmer transport cost': { hi: 'साझा ढुलाई से हर किसान का भाड़ा घटता है', mr: 'सामायिक वाहतुकीमुळे प्रत्येक शेतकऱ्याचा खर्च कमी होतो' },
+  'FPO-verified quality records speed up buyer trust': { hi: 'एफपीओ से जाँचे गुणवत्ता रिकॉर्ड से खरीदार का भरोसा जल्दी बनता है', mr: 'एफपीओने तपासलेल्या दर्जा नोंदींमुळे खरेदीदाराचा विश्वास लवकर बसतो' },
+  'Create Lot for {crop}': { hi: '{crop} के लिए लॉट बनाएँ', mr: '{crop} साठी लॉट तयार करा' },
+  'Live eNAM feed unavailable right now — showing recent mandi trend.': { hi: 'लाइव eNAM भाव अभी उपलब्ध नहीं — हाल का मंडी रुझान दिखाया जा रहा है।', mr: 'लाइव्ह eNAM भाव सध्या उपलब्ध नाहीत — अलीकडचा बाजार कल दाखवत आहोत.' },
+  'Member since {date}': { hi: '{date} से सदस्य', mr: '{date} पासून सदस्य' },
+  'Avg. Gain': { hi: 'औसत लाभ', mr: 'सरासरी फायदा' },
+  'Members': { hi: 'सदस्य', mr: 'सदस्य' },
+  'Open menu': { hi: 'मेनू खोलें', mr: 'मेनू उघडा' },
+  'Close menu': { hi: 'मेनू बंद करें', mr: 'मेनू बंद करा' },
+  'Today': { hi: 'आज', mr: 'आज' },
+  'Mon': { hi: 'सोम', mr: 'सोम' },
+  'Tue': { hi: 'मंगल', mr: 'मंगळ' },
+  'Wed': { hi: 'बुध', mr: 'बुध' },
+  'Thu': { hi: 'गुरु', mr: 'गुरु' },
+  'Fri': { hi: 'शुक्र', mr: 'शुक्र' },
+  'Sat': { hi: 'शनि', mr: 'शनि' },
+  'Sun': { hi: 'रवि', mr: 'रवि' },
 };
+
+for (const [code, table] of Object.entries({ bn: BN, te: TE, ta: TA })) {
+  for (const [key, text] of Object.entries(table)) if (DICT[key]) DICT[key][code] = text;
+}
 
 export function currentLangCode() {
   return LANG_CODE[store.get().language] || 'en';
@@ -1090,7 +1220,7 @@ export function tf(key, params = {}) {
   return t(key).replace(/\{(\w+)\}/g, (m, name) => (name in params ? String(params[name]) : m));
 }
 
-const GREETING = { en: 'Namaste', hi: 'नमस्ते', mr: 'नमस्कार' };
+const GREETING = Object.fromEntries(LANGS.map((l) => [l.code, l.greeting]));
 export function greet(name) {
   return `${GREETING[currentLangCode()]}, ${esc(name)}!`;
 }

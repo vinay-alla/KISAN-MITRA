@@ -1,5 +1,5 @@
 // Regenerates docs/screenshots/ from the running app:
-//   python devserver.py 8820        (in another terminal, with a fresh KM_DB_PATH)
+//   python devserver.py 8820        (in another terminal, with KM_DATABASE_URL pointing at an empty, migrated database)
 //   node scripts/screenshots.mjs http://127.0.0.1:8820/
 // Uses the installed Microsoft Edge unless PW_CHANNEL says otherwise.
 import { chromium } from '@playwright/test';

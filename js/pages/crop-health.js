@@ -1,6 +1,6 @@
 // @ts-check
 // Check crop health: send a leaf or plant photo, see what might be wrong and what to do first.
-import { api } from '../api.js';
+import { api, pictureSrc } from '../api.js';
 import * as D from '../data.js';
 import { t } from '../i18n.js';
 import { icon } from '../icons.js';
@@ -10,7 +10,6 @@ import { esc } from '../util.js';
 import { card, compactImageDataUrl, pageWrap, sectionHead, uploadBox, wireUpload } from './shared.js';
 
 const CROPS = D.COMMODITIES.map((c) => c.name);
-const IMAGE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
 const KCC_PHONE = '18001801551';               // Kisan Call Centre (toll free)
 const KVK_PORTAL = 'https://kvk.icar.gov.in/'; // ICAR directory of Krishi Vigyan Kendras
 const CONFIDENCE = { low: 'Low confidence', medium: 'Medium confidence', high: 'High confidence' };
@@ -59,7 +58,7 @@ export function resultHtml(check) {
 export function historyItemHtml(check) {
   return `<li class="border-b border-border last:border-0 py-2">
     <div class="flex items-center gap-3">
-      ${check.thumbnail && IMAGE.test(check.thumbnail) ? `<img src="${check.thumbnail}" alt="" class="w-12 h-12 rounded-lg object-cover shrink-0" />` : `<span class="w-12 h-12 rounded-lg bg-muted flex items-center justify-center shrink-0">${icon('leaf', 'w-5 h-5 text-muted-foreground')}</span>`}
+      ${pictureSrc(check.thumbnail) ? `<img src="${esc(pictureSrc(check.thumbnail))}" alt="" class="w-12 h-12 rounded-lg object-cover shrink-0" />` : `<span class="w-12 h-12 rounded-lg bg-muted flex items-center justify-center shrink-0">${icon('leaf', 'w-5 h-5 text-muted-foreground')}</span>`}
       <button type="button" data-open="${Number(check.id)}" class="flex-1 min-w-0 text-left">
         <div class="text-sm font-bold truncate">${esc(check.result?.issue)}</div>
         <div class="text-[10px] text-muted-foreground">${esc(t(check.crop))} · ${esc(day(check.at))}${check.source !== 'claude' ? ` · ${t('Demo')}` : ''}</div>

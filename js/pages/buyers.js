@@ -17,7 +17,7 @@ export function renderBuyers() {
       <p class="text-white/90 mt-1 drop-shadow">${t('Reliable buyers matched to your crops, with trust scores')}</p>
     </div>
     <div class="px-4 md:px-6 flex gap-2 flex-wrap mb-4">
-      ${crops.map((c, i) => `<button data-crop="${c}" class="crop-btn text-xs font-bold px-3 py-1.5 rounded-full border shadow-soft ${i === 0 ? 'bg-primary text-primary-foreground border-primary' : 'bg-white/95 backdrop-blur border-border text-muted-foreground'}">${c}</button>`).join('')}
+      ${crops.map((c, i) => `<button data-crop="${c}" class="crop-btn text-xs font-bold px-3 py-1.5 rounded-full border shadow-soft ${i === 0 ? 'bg-primary text-primary-foreground border-primary' : 'bg-white/95 backdrop-blur border-border text-muted-foreground'}">${t(c)}</button>`).join('')}
     </div>
     <div class="px-4 md:px-6 space-y-3" id="buyers-list"></div>
   `);

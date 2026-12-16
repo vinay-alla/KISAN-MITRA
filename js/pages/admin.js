@@ -1,11 +1,12 @@
 // @ts-check
 // The admin panel. The server decides who may use it (every request here is checked there); this only draws it.
-import { api } from '../api.js';
+import { api, pictureSrc } from '../api.js';
 import { t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { isRemote } from '../remote.js';
 import { closeModal, openModal, toast } from '../ui.js';
 import { esc, inr } from '../util.js';
+import { adminDocumentsHtml } from './kyc-documents.js';
 import { card, pageWrap, sectionHead } from './shared.js';
 
 export const SECTIONS = [
@@ -98,6 +99,11 @@ export function kycHtml(a, status) {
       ${detail('Note', a.note)}
     </div>
     <div class="text-[10px] text-muted-foreground mt-1">${esc(tf('Sent {date}', { date: when(a.submittedAt) }))}</div>
+    <div class="flex flex-wrap items-center gap-2 mt-2">
+      ${chip(tf('{n} documents', { n: Number(a.documents) || 0 }), a.documents ? GOOD : WARN)}
+      ${chip(t(a.phoneVerified ? 'Phone verified' : 'Phone not verified'), a.phoneVerified ? GOOD : WAIT)}
+      ${a.documents ? button('View documents', `data-docs="${Number(a.userId)}"`) : ''}
+    </div>
     ${status === 'pending' ? `<div class="flex gap-2 mt-3">${button('Approve', `data-kyc="approve" data-id="${Number(a.userId)}"`, primary)}${button('Reject', `data-kyc="reject" data-id="${Number(a.userId)}"`, danger)}</div>` : ''}`, 'mb-3');
 }
 
@@ -156,7 +162,7 @@ export function transcriptHtml({ report, messages }) {
   const lines = messages.map((m) => `<li class="flex ${m.from === 'reported' ? 'justify-start' : 'justify-end'}">
     <div class="max-w-[85%] rounded-xl px-3 py-2 text-sm ${m.from === 'reported' ? 'bg-muted' : 'bg-primary/10'}">
       <div class="text-[10px] font-bold text-muted-foreground">${esc(m.from === 'reported' ? report.reported : report.reporter)} · ${esc(when(m.at))}</div>
-      ${m.image && m.image.startsWith('data:image/') ? `<img src="${esc(m.image)}" alt="${esc(t('Photo'))}" class="rounded-lg max-h-48 my-1" />` : ''}
+      ${pictureSrc(m.image) ? `<img src="${esc(pictureSrc(m.image))}" alt="${esc(t('Photo'))}" class="rounded-lg max-h-48 my-1" />` : ''}
       <div class="break-words">${esc(m.quick ? t({ price_final: 'Price is final', tomorrow: 'Can deliver tomorrow', send_photo: 'Send photo' }[m.quick] || m.quick) : m.body)}</div>
     </div></li>`).join('');
   return `<div class="p-5">
@@ -235,6 +241,13 @@ const VIEWS = {
     box.innerHTML = `${filter('kyc', status, [['pending', 'Waiting for review'], ['approved', 'Approved'], ['rejected', 'Not approved']])}
       <p class="text-xs text-muted-foreground mb-3">${t('Only the format of these numbers has been checked. Verify them with the issuing authority before you approve.')}</p>
       ${applications.length ? applications.map((a) => kycHtml(a, status)).join('') : empty('Nothing here.')}`;
+    box.querySelectorAll('[data-docs]').forEach((b) => b.addEventListener('click', async () => {
+      try {
+        const body = await adminDocumentsHtml(b.dataset.docs);
+        openModal(`<div class="p-5"><h3 class="font-extrabold text-lg mb-3">${t('Documents')}</h3>${body}
+          <button type="button" data-close class="w-full border border-border rounded-xl py-2.5 font-semibold mt-4">${t('Close')}</button></div>`);
+      } catch (err) { failed(err); }
+    }));
     box.querySelectorAll('[data-kyc]').forEach((b) => b.addEventListener('click', () => {
       const approve = b.dataset.kyc === 'approve';
       const application = applications.find((a) => String(a.userId) === b.dataset.id);

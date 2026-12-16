@@ -21,7 +21,7 @@ export function renderBrowseLots() {
   const html = pageWrap(`
     ${sectionHead('Browse Lots', 'Produce lots available from verified farmers &amp; FPOs')}
     <div class="px-4 md:px-6 flex gap-2 flex-wrap mb-4">
-      ${crops.map((c, i) => `<button data-crop="${c}" class="crop-btn text-xs font-bold px-3 py-1.5 rounded-full border ${i === 0 ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground'}">${c}</button>`).join('')}
+      ${crops.map((c, i) => `<button data-crop="${c}" class="crop-btn text-xs font-bold px-3 py-1.5 rounded-full border ${i === 0 ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground'}">${t(c)}</button>`).join('')}
     </div>
     ${filterFarmer ? `<div class="px-4 md:px-6 mb-3"><span class="text-xs font-bold px-3 py-1.5 rounded-full bg-primary-light text-primary">Filtered by: ${filterFarmer} <button id="clear-farmer-filter" class="ml-1 font-bold">&times;</button></span></div>` : ''}
     <div class="px-4 md:px-6 space-y-3" id="lots-browse-list"></div>

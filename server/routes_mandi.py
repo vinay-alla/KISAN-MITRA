@@ -24,9 +24,7 @@ HISTORY_RESOURCE = '35985678-0d79-46b4-9ed6-6f13308a1d24'   # "Variety-wise Dail
 API_COMMODITY = {'Tomato': 'Tomato', 'Onion': 'Onion', 'Wheat': 'Wheat', 'Cotton': 'Cotton', 'Soybean': 'Soyabean'}
 DAYS = 7
 CACHE_SECONDS = 6 * 3600
-CACHE_MAX = 100
 PAGE = 200
-_cache: dict[tuple, tuple[float, dict]] = {}
 
 
 def _parse_date(value):
@@ -52,7 +50,7 @@ def _day_prices(cfg, commodity, state, day, timeout):
     params = {'api-key': cfg.mandi_api_key, 'format': 'json', 'limit': str(PAGE), 'filters[State]': state,
               'filters[Commodity]': commodity, 'filters[Arrival_Date]': day.strftime('%d/%m/%Y')}
     url = f'{cfg.mandi_base_url}/resource/{HISTORY_RESOURCE}?' + urllib.parse.urlencode(params)
-    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'kisan-mitra/1.0'}), timeout=timeout) as resp:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'kisan-mitra/1.0'}), timeout=timeout) as resp:  # nosec B310
         records = json.loads(resp.read()).get('records') or []
     prices = []
     for rec in records:
@@ -93,17 +91,15 @@ def mandi_trend(ctx):
         raise bad('commodity must be one of: ' + ', '.join(API_COMMODITY))
     if not re.fullmatch(r"[A-Za-z &.'-]{2,40}", state):
         raise bad('state is not valid.')
-    key = (commodity, state.lower(), date.today().isoformat())
-    hit = _cache.get(key)
-    if hit and time.time() - hit[0] < CACHE_SECONDS:
-        return hit[1]
+    key = f'trend:{commodity}|{state.lower()}|{date.today().isoformat()}'
+    hit = ctx.app.cache.get(key)
+    if hit:
+        return json.loads(hit)
     trend = build_trend(ctx.cfg, commodity, state)
     if trend['failed'] == DAYS:
         raise ApiError(502, 'upstream_error', 'The price service did not answer.')
     body = {'commodity': commodity, 'state': state, 'unit': 'rupees per quintal', 'days': trend['days'],
             'source': 'Agmarknet daily prices via data.gov.in', 'method': 'median of the modal prices reported that day'}
-    if len(_cache) >= CACHE_MAX:
-        _cache.pop(min(_cache, key=lambda k: _cache[k][0]))
     if trend['failed'] == 0:           # do not cache a partial answer for six hours
-        _cache[key] = (time.time(), body)
+        ctx.app.cache.set(key, json.dumps(body), CACHE_SECONDS)
     return body

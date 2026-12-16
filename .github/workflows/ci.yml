@@ -19,22 +19,63 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      # Zero dependencies: the suite uses Node's built-in test runner.
+      # The suite uses Node's built-in test runner; npm ci brings Tailwind, whose build is checked against the committed stylesheet.
+      - run: npm ci
       - run: node --test
 
   backend:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python: ['3.10', '3.12']
+        python: ['3.11', '3.12']
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres        # a throw-away database that exists only for this job; not a secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      KM_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+      KM_TEST_REDIS_URL: redis://localhost:6379/0
+      KM_TEST_HANG_DUMP: '600'     # a run still going after 10 minutes prints every thread's stack and fails (the suite takes about 4)
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      # The server is standard library only, except Web Push encryption.
-      - run: pip install -r requirements-push.txt
-      - run: python -m unittest discover -s server/tests -t .
+      # pg_dump and pg_restore of the same major version as the database service (16), taken from the same image: the runner's own client is newer,
+      # and a newer client writes settings an older server rejects. The backup tools only use stdin, stdout and PGPASSWORD, which the wrappers pass on.
+      - run: |
+          mkdir -p "$RUNNER_TEMP/pg16"
+          for tool in pg_dump pg_restore; do
+            printf '#!/bin/sh\nexec docker run --rm -i --network host -e PGPASSWORD postgres:16 %s "$@"\n' "$tool" > "$RUNNER_TEMP/pg16/$tool"
+            chmod +x "$RUNNER_TEMP/pg16/$tool"
+          done
+          echo "$RUNNER_TEMP/pg16" >> "$GITHUB_PATH"
+      # SQLAlchemy, Alembic and the PostgreSQL driver, then Web Push encryption.
+      - run: pip install -r requirements.txt -r requirements-push.txt -r requirements-dev.txt
+      # The server tests, including the 20-at-once tests and the two-server-instance tests, run against the PostgreSQL 16 and Redis 7 services above.
+      - run: python -m unittest discover -v -s server/tests -t .       # -v names each test, so the last line says where it stopped
+      # The same tables, built by the migration, must match the models (also tested above); try upgrade and downgrade once more from the CLI.
+      - run: |
+          export KM_DATABASE_URL=$KM_TEST_DATABASE_URL
+          alembic upgrade head && alembic downgrade base && alembic upgrade head
       # The data pipeline also runs without packages (LightGBM tests are skipped here).
       - run: python -m unittest discover -s ml/tests -t .
 
@@ -60,8 +101,67 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
 
+  contract:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres        # a throw-away database that exists only for this job; not a secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      KM_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+      KM_TEST_REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt -r requirements-push.txt -r requirements-dev.txt
+      # Starts the real server on a private schema and compares every response shape with tests/contract/snapshots.json.
+      - run: python tests/contract/run_local.py
+
   end-to-end:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres        # a throw-away database that exists only for this job; not a secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      KM_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+      KM_TEST_REDIS_URL: redis://localhost:6379/0
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -71,6 +171,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: pip install -r requirements.txt -r requirements-push.txt -r requirements-dev.txt
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
@@ -87,13 +188,39 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t kisan-mitra .
-      # The image must start, report healthy and include the forecast file.
+      # The image must migrate an empty database, start, report healthy and include the forecast file.
       - run: |
-          docker run -d --name km -p 8800:8800 kisan-mitra
+          docker network create km-net
+          docker run -d --name km-db --network km-net -e POSTGRES_PASSWORD=ci-only -e POSTGRES_USER=km -e POSTGRES_DB=kisan_mitra postgres:16
+          for i in $(seq 1 30); do docker exec km-db pg_isready -U km -d kisan_mitra && break; sleep 1; done
+          docker run -d --name km-redis --network km-net redis:7
+          env_args="-e KM_DATABASE_URL=postgresql+psycopg://km:ci-only@km-db:5432/kisan_mitra -e KM_REDIS_URL=redis://km-redis:6379/0"
+          docker run -d --name km --network km-net -p 8800:8800 $env_args kisan-mitra
+          docker run -d --name km-worker --network km-net $env_args -e KM_ROLE=worker kisan-mitra
+          docker run -d --name km-scheduler --network km-net $env_args -e KM_ROLE=scheduler kisan-mitra
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8800/api/health && break; sleep 1; done
+          curl -fs http://127.0.0.1:8800/readyz | grep -q '"status": "ready"'
+          # the scheduler queued the periodic jobs and the worker ran them
+          for i in $(seq 1 30); do docker logs km-worker 2>&1 | grep -q 'Job OK' && break; sleep 1; done
+          docker logs km-worker 2>&1 | grep -q 'Job OK'
           curl -fs http://127.0.0.1:8800/api/health | grep -q '"status": "ok"'
           curl -fs 'http://127.0.0.1:8800/api/forecast?crop=Onion' | grep -q '"series"'
           curl -fs http://127.0.0.1:8800/ | grep -q 'Kisan Mitra'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8800/server/app.py)" = 404
       - if: always()
-        run: docker logs km
+        run: docker logs km; docker logs km-worker; docker logs km-scheduler
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -r requirements.txt -r requirements-push.txt -r requirements-dev.txt pip-audit bandit
+      - run: npm ci
+      # Known-vulnerable dependencies, bandit HIGH findings, committed secrets (see docs/SECURITY.md).
+      - run: bash scripts/security_scan.sh

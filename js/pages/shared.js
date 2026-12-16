@@ -1,10 +1,13 @@
 // @ts-check
 // Helpers used by more than one page.
 import { loadReports } from '../reports.js';
-import { api } from '../api.js';
+import { api, pictureSrc } from '../api.js';
 import * as D from '../data.js';
 import { forecastFor } from '../forecast.js';
+import { productionMode } from '../production.js';
 import { currentLangCode, t, tf } from '../i18n.js';
+import { LANGS } from '../langs.js';
+import { SPEECH_LOCALE, listenError, sayAloud, stopSpeaking } from '../speech.js';
 import { icon } from '../icons.js';
 import { GRIEVANCE_TYPES, currentMsp, mspGap, priceCheck, sellOrHoldAnalysis, validateGrievance } from '../logic.js';
 import { allLots, allOrders, endSession, isRemote, pull as pullNow } from '../remote.js';
@@ -28,8 +31,8 @@ export function stars(rating) {
 // Styled crop badge (replaces emoji): a real produce photo when we have one (data.js's
 // CROP_STYLE), falling back to a tinted circle with a flat line-art icon otherwise.
 export function cropBadge(cropName, box = 'w-12 h-12', iconSize = 'w-6 h-6', userPhoto = null) {
-  if (userPhoto) {
-    return `<img src="${esc(userPhoto)}" alt="${esc(cropName)}" class="${box} rounded-xl object-cover shrink-0 ring-1 ring-black/5" />`;
+  if (pictureSrc(userPhoto)) {
+    return `<img src="${esc(pictureSrc(userPhoto))}" alt="${esc(cropName)}" class="${box} rounded-xl object-cover shrink-0 ring-1 ring-black/5" />`;
   }
   const s = D.cropStyle(cropName);
   if (s.photo) {
@@ -120,6 +123,7 @@ export async function compactImageDataUrl(file, maxDim = 800, quality = 0.8) {
 }
 
 export function sparkline(trend, days) {
+  if (!trend.length) return '';
   const min = Math.min(...trend), max = Math.max(...trend);
   const range = max - min || 1;
   return `<div class="flex items-end gap-2 h-24">
@@ -131,7 +135,7 @@ export function sparkline(trend, days) {
         : `height:${h}px;background-image:linear-gradient(180deg, hsl(142 45% 82%), hsl(142 40% 72%))`;
       return `<div class="flex-1 flex flex-col items-center gap-1.5">
         <div class="w-full rounded-t-md transition-all" style="${style}"></div>
-        <span class="text-[10px] font-semibold ${isLast ? 'text-primary' : 'text-muted-foreground'}">${days[i]}</span>
+        <span class="text-[10px] font-semibold ${isLast ? 'text-primary' : 'text-muted-foreground'}">${t(days[i])}</span>
       </div>`;
     }).join('')}
   </div>`;
@@ -164,12 +168,13 @@ export function currentFpoOperator() {
   return { ...D.DEFAULT_FPO_OPERATOR, ...(u && u.role === 'fpo_operator' ? u : {}) };
 }
 
-export const SPEECH_LOCALE = { en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' };
+export { SPEECH_LOCALE };
 
 export function speakOrToast(input) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toast('Voice input not supported in this browser — try Chrome on Android/desktop.', { tone: 'error', icon: 'mic' }); return; }
   try {
+    stopSpeaking();
     const rec = new SR();
     rec.lang = SPEECH_LOCALE[currentLangCode()] || 'en-IN';
     rec.interimResults = false;
@@ -180,28 +185,33 @@ export function speakOrToast(input) {
       input.value = text;
       toast(tf('Heard: "{text}"', { text }), { tone: 'success', icon: 'mic' });
     };
-    rec.onerror = () => toast('Could not hear you clearly. Try again.', { tone: 'error', icon: 'mic' });
+    rec.onerror = (e) => { const message = listenError(e?.error); if (message) toast(message, { tone: 'error', icon: 'mic' }); };
     rec.start();
   } catch (e) {
     toast('Voice input unavailable right now.', { tone: 'error', icon: 'mic' });
   }
 }
 
-// Text-to-speech for the assistant's replies — turns the chat from "type into a bot" into
-// an actual voice assistant that talks back, in the farmer/buyer's selected language.
-// Respects the same voiceEnabled preference set on the Profile page.
+// Spoken replies, in the language the reply is written in. Respects the preference set on the Profile page.
+// A device without a voice for that language is told once, rather than staying silent without a word.
+const voiceMissingTold = new Set();
 export function speak(text) {
   if (!window.speechSynthesis || store.get().voiceEnabled === false) return;
   try {
-    window.speechSynthesis.cancel();
-    const clean = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
-    if (!clean) return;
-    const utter = new SpeechSynthesisUtterance(clean);
-    utter.lang = SPEECH_LOCALE[currentLangCode()] || 'en-IN';
-    utter.rate = 0.98;
-    utter.pitch = 1;
-    window.speechSynthesis.speak(utter);
-  } catch (e) {}
+    sayAloud(text, {
+      appCode: currentLangCode(),
+      onNoVoice: (code) => {
+        if (voiceMissingTold.has(code)) return;
+        voiceMissingTold.add(code);
+        const name = LANGS.find((l) => l.code === code)?.name || code;
+        toast(tf('This device has no {lang} voice, so replies are shown as text. You can add one in the text-to-speech settings.', { lang: name }), { icon: 'volumeOff' });
+      },
+    });
+  } catch (e) { /* speaking is a convenience: the text is on screen */ }
+}
+
+export function languageButtonsHtml(current) {
+  return LANGS.map((l) => `<button data-lang="${l.name}" lang="${l.code}" aria-pressed="${current === l.name}" class="lang-btn text-sm font-bold py-2.5 rounded-xl border ${current === l.name ? 'bg-primary text-primary-foreground border-primary' : 'border-border'}">${l.name}</button>`).join('');
 }
 
 // Reads the device's real GPS position, reverse-geocodes it to a place name (OpenStreetMap
@@ -250,7 +260,7 @@ function weatherConditionFor(code) {
 
 // Live current conditions + 5-day forecast for the given coordinates (Open-Meteo, no API key).
 export async function fetchFullWeather(lat, lon) {
-  const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=5`);
+  const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=5`);
   if (!res.ok) throw new Error('Weather data unavailable right now.');
   const data = await res.json();
   const cur = data.current || {};
@@ -263,16 +273,19 @@ export async function fetchFullWeather(lat, lon) {
     rain: Math.round(daily.precipitation_probability_max?.[i] ?? 0),
   }));
   return {
-    temp: Math.round(cur.temperature_2m ?? 28),
+    // A value the service did not send stays null ("—" on screen): no made-up 28 °C or 60 %.
+    temp: rounded(cur.temperature_2m),
     condition: weatherConditionFor(cur.weather_code),
     conditionIcon: weatherIconFor(cur.weather_code),
-    humidity: Math.round(cur.relative_humidity_2m ?? 60),
-    wind: Math.round(cur.wind_speed_10m ?? 10),
-    rainChance: days[0]?.rain ?? 20,
-    feelsLike: Math.round(cur.temperature_2m ?? 28),
+    humidity: rounded(cur.relative_humidity_2m),
+    wind: rounded(cur.wind_speed_10m),
+    rainChance: days[0]?.rain ?? null,
+    feelsLike: rounded(cur.apparent_temperature ?? cur.temperature_2m),
     daily: days.length ? days : D.WEATHER_FALLBACK.daily,
   };
 }
+
+function rounded(v) { return typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null; }
 
 async function fetchLiveTemp(lat, lon) {
   const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m`);
@@ -350,6 +363,25 @@ export async function fetchLiveTrend(commodityName, stateName) {
   };
 }
 
+// The newest stored price per market for one crop (GET /api/prices: what the scheduled data.gov.in ingestion saved).
+// Resolves with `available: false` and the newest date we do have when nothing is recent enough: callers say
+// "no recent data" and show nothing else. Never a sample figure.
+export async function fetchStoredPrices(crop) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  try {
+    const res = await fetch(`./api/prices?crop=${encodeURIComponent(crop)}`, { signal: controller.signal });
+    if (!res.ok) throw new Error('Stored prices unavailable');
+    const data = await res.json();
+    const mandis = (Array.isArray(data?.mandis) ? data.mandis : []).filter((m) => Number(m?.price) > 0)
+      .map((m) => ({ name: String(m.name), price: Number(m.price), date: String(m.date || ''), arrivals: m.district ? `${m.district} dist.` : '—', distance: '—', trend: null }));
+    const days = (Array.isArray(data?.days) ? data.days : []).filter((d) => Number(d?.price) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(String(d?.date)));
+    return { available: !!data?.available && mandis.length > 0, mandis, days, asOf: data?.asOf || null, newest: data?.newestPriceDate || null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Wires a "use my location" button: shows a locating state, resolves real GPS + live
 // weather, and hands the result to onResolved (or shows a toast if the user declines/fails).
 export function wireLocateButton(btn, onResolved) {
@@ -372,6 +404,7 @@ export function wireLocateButton(btn, onResolved) {
 
 /* ---------------- AI SELL-OR-HOLD ADVISOR ---------------- */
 export function sellHoldCardHtml(commodity, lot) {
+  if (productionMode() && !forecastFor(commodity.name)) return '';      // the rule of thumb reads the sample prices: with no model forecast there is nothing real to suggest
   const a = sellOrHoldAnalysis(commodity, lot, forecastFor(commodity.name));
   const modelled = a.source === 'forecast';
   const selling = a.verdict !== 'HOLD';
@@ -557,6 +590,14 @@ export function openBuyerVerification(buyer) {
 /* ---------------- PROFILE ---------------- */
 
 export function prototypeDisclaimerHtml() {
+  if (productionMode()) return `
+    <div class="relative z-10 px-4 md:px-6 mt-5">
+      <div class="rounded-xl border border-dashed border-border bg-card/95 backdrop-blur p-3 flex items-start gap-2 shadow-soft">
+        ${icon('alert', 'w-4 h-4 text-muted-foreground shrink-0 mt-0.5')}
+        <p class="text-[11px] text-muted-foreground leading-relaxed">${t('Market prices here come from public government data and can be a day or more old. Confirm a price with the buyer before you sell.')}</p>
+      </div>
+      <button id="feedback-btn" class="mt-2 w-full inline-flex items-center justify-center gap-1.5 bg-card/95 backdrop-blur border border-border text-sm font-bold py-2.5 rounded-xl hover:bg-muted transition shadow-soft">${icon('message', 'w-4 h-4')}${t('Send feedback')}</button>
+    </div>`;
   return `
     <div class="relative z-10 px-4 md:px-6 mt-5">
       <div class="rounded-xl border border-dashed border-border bg-card/95 backdrop-blur p-3 flex items-start gap-2 shadow-soft">
@@ -637,7 +678,7 @@ export function renderFpoOperatorProfile() {
       <h3 class="font-extrabold mb-3 flex items-center gap-2 text-white drop-shadow-md">${icon('languages', 'w-4 h-4')}${t('Language')}</h3>
       ${card(`
         <div class="grid grid-cols-3 gap-2">
-          ${['English', 'हिंदी', 'मराठी'].map((l) => `<button data-lang="${l}" class="lang-btn text-sm font-bold py-2.5 rounded-xl border ${st.language === l ? 'bg-primary text-primary-foreground border-primary' : 'border-border'}">${l}</button>`).join('')}
+          ${languageButtonsHtml(st.language)}
         </div>
       `)}
     </div>
@@ -658,6 +699,7 @@ export function renderFpoOperatorProfile() {
     <div class="px-4 md:px-6 mt-6">
       <button id="logout-btn" class="w-full inline-flex items-center justify-center gap-2 border border-destructive/40 text-destructive font-bold py-3 rounded-xl hover:bg-destructive/10 transition">${icon('logout', 'w-4 h-4')}${t('Log Out')}</button>
     </div>
+    <div class="px-4 md:px-6 mt-5" id="privacy-slot"></div>
     ${prototypeDisclaimerHtml()}
   `);
 
@@ -754,7 +796,7 @@ export function renderBuyerProfile() {
       <h3 class="font-extrabold mb-3 flex items-center gap-2 text-white drop-shadow-md">${icon('languages', 'w-4 h-4')}${t('Language')}</h3>
       ${card(`
         <div class="grid grid-cols-3 gap-2">
-          ${['English', 'हिंदी', 'मराठी'].map((l) => `<button data-lang="${l}" class="lang-btn text-sm font-bold py-2.5 rounded-xl border ${st.language === l ? 'bg-primary text-primary-foreground border-primary' : 'border-border'}">${l}</button>`).join('')}
+          ${languageButtonsHtml(st.language)}
         </div>
       `)}
     </div>
@@ -773,6 +815,7 @@ export function renderBuyerProfile() {
     <div class="px-4 md:px-6 mt-6">
       <button id="logout-btn" class="w-full inline-flex items-center justify-center gap-2 border border-destructive/40 text-destructive font-bold py-3 rounded-xl hover:bg-destructive/10 transition">${icon('logout', 'w-4 h-4')}${t('Log Out')}</button>
     </div>
+    <div class="px-4 md:px-6 mt-5" id="privacy-slot"></div>
     ${prototypeDisclaimerHtml()}
   `);
 

@@ -22,7 +22,7 @@ export function renderBuyerHome() {
         <div class="text-xs text-white/80 font-semibold mt-0.5 drop-shadow">${esc(buyer.company)}</div>
       </div>
       <div class="text-right bg-white/85 backdrop-blur rounded-xl px-2.5 py-1.5 shadow-soft shrink-0">
-        <div class="text-xl font-extrabold text-primary">${buyer.weather}°C</div>
+        <div class="text-xl font-extrabold text-primary">${buyer.weather == null ? '—' : `${buyer.weather}°C`}</div>
         <div class="text-[10px] text-muted-foreground font-semibold">${t('Live')}</div>
       </div>
     </div>

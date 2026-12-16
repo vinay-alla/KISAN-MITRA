@@ -6,9 +6,9 @@ import './helpers/env.js';
 const { normalize, parseLot, toQuintals, wordsToDigits } = await import('../js/voice-lot.js');
 const fixture = JSON.parse(fs.readFileSync(new URL('./fixtures/voice-lot-sentences.json', import.meta.url), 'utf8'));
 
-test('there are 20 test sentences covering the three languages', () => {
-  assert.equal(fixture.sentences.length, 20);
-  for (const lang of ['en', 'hi', 'mr']) assert.ok(fixture.sentences.filter((s) => s.lang === lang).length >= 6, lang);
+test('there are test sentences for every language of the app', () => {
+  assert.equal(fixture.sentences.length, 38);
+  for (const lang of ['en', 'hi', 'bn', 'mr', 'te', 'ta']) assert.ok(fixture.sentences.filter((s) => s.lang === lang).length >= 6, lang);
 });
 
 for (const [index, s] of fixture.sentences.entries()) {
@@ -19,7 +19,7 @@ for (const [index, s] of fixture.sentences.entries()) {
 
 test('words nobody said are left empty rather than guessed', () => {
   const empty = { crop: null, quantity: null, unit: null, grade: null, readyDate: null, location: null };
-  for (const say of ['', 'hello how are you', 'मुझे मदद चाहिए', 'call me on 9876543210']) assert.deepEqual(parseLot(say, '2026-12-04'), empty, say);
+  for (const say of ['', 'hello how are you', 'मुझे मदद चाहिए', 'আমার সাহায্য দরকার', 'నాకు ఒక సహాయం కావాలి', 'எனக்கு ஒரு உதவி வேண்டும்', 'call me on 9876543210']) assert.deepEqual(parseLot(say, '2026-12-04'), empty, say);
   assert.equal(parseLot('onion 10 or 20', '2026-12-04').quantity, null, 'two numbers and no unit is ambiguous');
   assert.equal(parseLot('a good onion', '2026-12-04').grade, null, '"a" alone is not a grade');
   assert.equal(parseLot('999999 quintal onion', '2026-12-04').quantity, null, 'out of range');
@@ -38,6 +38,10 @@ test('number words, other digits and spellings are understood', () => {
   assert.equal(parseLot('डेढ़ टन प्याज', '2026-12-04').quantity, 1.5);
   assert.equal(parseLot('२,५०० किलो कांदा', '2026-12-04').quantity, 2500);
   assert.equal(parseLot('50qtl onion', '2026-12-04').quantity, 50);
+  assert.equal(parseLot('ஒரு டன் வெங்காயம்', '2026-12-04').quantity, 1);
+  assert.equal(parseLot('ఒక టన్ను ఉల్లి', '2026-12-04').quantity, 1);
+  assert.equal(parseLot('௨௫ குவிண்டால் வெங்காயம்', '2026-12-04').quantity, 25);
+  assert.equal(parseLot('পেয়াজ ২৫ কুইন্টাল', '2026-12-04').crop, 'Onion', 'with or without the chandrabindu');
 });
 
 test('kilograms and tonnes become quintals', () => {

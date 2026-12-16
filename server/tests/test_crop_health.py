@@ -4,6 +4,7 @@ import unittest
 
 from server import crop_health
 from server.knowledge import search
+from server.messages import LANGUAGE_CODES
 from server.seed import reset_demo_data
 from server.tests.helpers import ApiTestCase
 from server.tests.test_ai import TINY_JPEG, AiCase, fake
@@ -53,6 +54,47 @@ class Validation(unittest.TestCase):
             self.assertFalse(crop_health._safe(line), line)
         for line in ('Check 10 plants in each row', 'If more than 20% of leaves are affected', 'Irrigate every 7 days'):
             self.assertTrue(crop_health._safe(line), line)
+
+    def test_doses_and_names_are_caught_in_every_language(self):
+        risky = {
+            'hi': ['मैंकोज़ेब का छिड़काव करें', 'कार्बेन्डाजिम डालें', 'हेक्साकोनाज़ोल का प्रयोग करें', 'क्लोरपायरीफॉस छिड़कें', '२ ग्राम प्रति पंप', 'ऐसफेट', 'क्लोरोथालोनिल'],
+            'bn': ['ম্যানকোজেব স্প্রে করুন', 'কার্বেন্ডাজিম দিন', 'ইমিডাক্লোপ্রিড ছিটান', 'ক্লোরপাইরিফস ব্যবহার করুন', 'সাইপারমেথ্রিন স্প্রে',
+                   'প্রতি লিটার জলে ২ মিলি মেশান', '২৫ গ্রাম পাউডার দিন', '১ কেজি ছড়ান', '২ মি.লি. ওষুধ'],
+            'te': ['మాంకోజెబ్ పిచికారీ చేయండి', 'మ్యాంకోజెబ్ వాడండి', 'కార్బెండజిమ్ చల్లండి', 'ఇమిడాక్లోప్రిడ్ వాడండి', 'క్లోరిపైరిఫాస్ పిచికారీ',
+                   'సైపర్\u200cమెత్రిన్ చల్లండి', 'లీటరు నీటికి 2 మి.లీ కలపండి', '25 గ్రాముల పొడి వేయండి', '౩ గ్రా. చొప్పున', '5 మిల్లీలీటర్లు కలపండి'],
+            'ta': ['மான்கோசெப் தெளிக்கவும்', 'கார்பென்டாசிம் இடவும்', 'இமிடாகுளோபிரிட் தெளிக்கவும்', 'குளோர்பைரிபாஸ் பயன்படுத்தவும்', 'சைபர்மெத்ரின் தெளிப்பு',
+                   'ஒரு லிட்டர் தண்ணீருக்கு 2 மி.லி கலக்கவும்', '25 கிராம் பொடி இடவும்', '5 மில்லி ஊற்றவும்', '2 கிலோ தூவவும்', 'எமாமெக்டின்', 'மோனோகுரோடோபாஸ்'],
+        }
+        for language, lines in risky.items():
+            for line in lines:
+                with self.subTest(language=language, line=line):
+                    self.assertFalse(crop_health._safe(line))
+
+    def test_ordinary_advice_in_every_language_is_kept(self):
+        fine = [
+            'हर कतार में 10 पौधे देखें', 'खेत से 2 किलोमीटर दूर',
+            'প্রতি সারিতে ১০টি গাছ দেখুন', '৭ দিন অন্তর সেচ দিন', '২০% পাতা আক্রান্ত হলে কৃষি বিজ্ঞান কেন্দ্রে যান', 'ফসলের অবশিষ্টাংশ নষ্ট করুন',
+            'ప్రతి వరుసలో 10 మొక్కలు చూడండి', '7 రోజులకు ఒకసారి నీరు పెట్టండి', '2 గ్రామాల్లో వ్యాపించింది', '3 గ్రామాలలో కనిపించింది', 'పసుపు జిగురు అట్టలు పెట్టండి',
+            'ஒவ்வொரு வரிசையிலும் 10 செடிகளைப் பாருங்கள்', '7 நாட்களுக்கு ஒருமுறை நீர் பாய்ச்சவும்', '20% இலைகள் பாதிக்கப்பட்டால்', '2 கிராமங்களில் பரவியுள்ளது',
+            'மஞ்சள் ஒட்டுப் பொறிகளை வைக்கவும்', '5 மில்லிமீட்டர் அளவுள்ள புள்ளிகள்',
+        ]
+        for line in fine:
+            with self.subTest(line=line):
+                self.assertTrue(crop_health._safe(line))
+
+    def test_the_apps_own_safe_text_passes_the_filter_in_every_language(self):
+        self.assertEqual(set(crop_health.SAFE_STEP), set(LANGUAGE_CODES.values()))
+        self.assertEqual(set(crop_health.SAFE_KVK), set(LANGUAGE_CODES.values()))
+        self.assertEqual(set(crop_health.DEMO), set(LANGUAGE_CODES.values()))
+        for language, code in LANGUAGE_CODES.items():
+            example = crop_health.demo_result(language)
+            self.assertEqual((example['issue'], example['kvk']), (crop_health.DEMO[code]['issue'], crop_health.SAFE_KVK[code]))
+            for line in (example['issue'], example['kvk'], *example['symptoms'], *example['firstSteps']):
+                self.assertTrue(crop_health._safe(line), line)
+
+    def test_advice_hidden_among_the_symptoms_is_removed_too(self):
+        out = crop_health.validate(answer(symptoms=['ఆకులపై మచ్చలు', 'మాంకోజెబ్ పిచికారీ చేయండి']), 'Tomato', 'తెలుగు')
+        self.assertEqual(out['symptoms'], ['ఆకులపై మచ్చలు'])
 
     def test_if_nothing_safe_is_left_a_safe_step_is_given(self):
         out = crop_health.validate(answer(first_steps=['Spray carbendazim'], kvk_advice='Spray 2 ml per litre and wait.'), 'Tomato', 'हिंदी')

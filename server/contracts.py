@@ -13,8 +13,8 @@ from datetime import date, datetime, time, timedelta
 from . import messages, places
 from .alerts import IST, today_ist
 from .core import NOT_SUSPENDED, notify
-from .events import discard_events, queue_event, take_events
-from .util import ApiError, bad, conflict, display_date, new_id, now_ms, number, text
+from .events import queue_event
+from .util import ApiError, bad, check_total, conflict, display_date, new_id, now_ms, number, text
 
 GRADES = ('Premium Quality', 'Grade A', 'Grade B')
 CROPS = ('Tomato', 'Onion', 'Wheat', 'Cotton', 'Soybean')
@@ -33,18 +33,18 @@ MAX_OPEN_PER_BUYER = 20
 DELIVERED_STAGE = 3         # index into the catalogue's order stages
 
 messages.add({
-    'contract.offer': {'en': 'Forward contract offer for your {crop}', 'hi': 'आपकी {crop} के लिए अग्रिम सौदे का प्रस्ताव', 'mr': 'तुमच्या {crop} साठी आगाऊ कराराचा प्रस्ताव'},
-    'contract.counter': {'en': 'New terms proposed for the {crop} contract', 'hi': '{crop} सौदे के लिए नई शर्तें आईं', 'mr': '{crop} करारासाठी नव्या अटी आल्या'},
-    'contract.accepted': {'en': '{crop} contract accepted', 'hi': '{crop} का सौदा स्वीकार हुआ', 'mr': '{crop} करार स्वीकारला'},
-    'contract.declined': {'en': '{crop} contract offer declined', 'hi': '{crop} सौदे का प्रस्ताव अस्वीकार हुआ', 'mr': '{crop} कराराचा प्रस्ताव नाकारला'},
-    'contract.withdrawn': {'en': '{crop} contract offer withdrawn', 'hi': '{crop} सौदे का प्रस्ताव वापस लिया गया', 'mr': '{crop} कराराचा प्रस्ताव मागे घेतला'},
-    'contract.expired': {'en': '{crop} contract offer expired', 'hi': '{crop} सौदे का प्रस्ताव समाप्त हुआ', 'mr': '{crop} कराराच्या प्रस्तावाची मुदत संपली'},
-    'contract.opened': {'en': '{crop} delivery window is open: an order was created', 'hi': '{crop} की डिलीवरी अवधि शुरू: ऑर्डर बन गया', 'mr': '{crop} ची वितरण मुदत सुरू: ऑर्डर तयार झाली'},
-    'contract.cancelled': {'en': '{crop} contract cancelled', 'hi': '{crop} का सौदा रद्द हुआ', 'mr': '{crop} करार रद्द झाला'},
-    'contract.defaulted': {'en': '{crop} contract recorded as defaulted', 'hi': '{crop} सौदा चूक के रूप में दर्ज', 'mr': '{crop} करार कसूर म्हणून नोंदला'},
-    'contract.claim': {'en': 'You are said to have defaulted on the {crop} contract. Answer within {days} days.', 'hi': 'कहा गया है कि आपने {crop} सौदा पूरा नहीं किया। {days} दिन में जवाब दें।', 'mr': 'तुम्ही {crop} करार पूर्ण केला नाही असे म्हटले आहे. {days} दिवसांत उत्तर द्या.'},
-    'contract.disputed': {'en': '{crop} contract: the claim is disputed and will be reviewed', 'hi': '{crop} सौदा: दावे पर आपत्ति हुई, समीक्षा होगी', 'mr': '{crop} करार: दाव्यावर आक्षेप, तपासणी होईल'},
-    'contract.priced': {'en': '{crop} contract price fixed at {price}/qtl', 'hi': '{crop} सौदे का भाव {price}/क्विंटल तय हुआ', 'mr': '{crop} कराराचा भाव {price}/क्विंटल ठरला'},
+    'contract.offer': {'en': 'Forward contract offer for your {crop}', 'hi': 'आपकी {crop} के लिए अग्रिम सौदे का प्रस्ताव', 'mr': 'तुमच्या {crop} साठी आगाऊ कराराचा प्रस्ताव', 'bn': 'আপনার {crop}-এর জন্য আগাম চুক্তির প্রস্তাব', 'te': 'మీ {crop} కోసం ముందస్తు ఒప్పంద ప్రతిపాదన', 'ta': 'உங்கள் {crop}-க்கு முன்கூட்டிய ஒப்பந்த முன்மொழிவு'},
+    'contract.counter': {'en': 'New terms proposed for the {crop} contract', 'hi': '{crop} सौदे के लिए नई शर्तें आईं', 'mr': '{crop} करारासाठी नव्या अटी आल्या', 'bn': '{crop} চুক্তির নতুন শর্ত প্রস্তাব করা হয়েছে', 'te': '{crop} ఒప్పందానికి కొత్త షరతులు ప్రతిపాదించారు', 'ta': '{crop} ஒப்பந்தத்துக்கு புதிய நிபந்தனைகள் முன்மொழியப்பட்டன'},
+    'contract.accepted': {'en': '{crop} contract accepted', 'hi': '{crop} का सौदा स्वीकार हुआ', 'mr': '{crop} करार स्वीकारला', 'bn': '{crop} চুক্তি গৃহীত হয়েছে', 'te': '{crop} ఒప్పందం అంగీకరించబడింది', 'ta': '{crop} ஒப்பந்தம் ஏற்கப்பட்டது'},
+    'contract.declined': {'en': '{crop} contract offer declined', 'hi': '{crop} सौदे का प्रस्ताव अस्वीकार हुआ', 'mr': '{crop} कराराचा प्रस्ताव नाकारला', 'bn': '{crop} চুক্তির প্রস্তাব প্রত্যাখ্যাত', 'te': '{crop} ఒప్పంద ప్రతిపాదన తిరస్కరించబడింది', 'ta': '{crop} ஒப்பந்த முன்மொழிவு நிராகரிக்கப்பட்டது'},
+    'contract.withdrawn': {'en': '{crop} contract offer withdrawn', 'hi': '{crop} सौदे का प्रस्ताव वापस लिया गया', 'mr': '{crop} कराराचा प्रस्ताव मागे घेतला', 'bn': '{crop} চুক্তির প্রস্তাব তুলে নেওয়া হয়েছে', 'te': '{crop} ఒప్పంద ప్రతిపాదన ఉపసంహరించబడింది', 'ta': '{crop} ஒப்பந்த முன்மொழிவு திரும்பப் பெறப்பட்டது'},
+    'contract.expired': {'en': '{crop} contract offer expired', 'hi': '{crop} सौदे का प्रस्ताव समाप्त हुआ', 'mr': '{crop} कराराच्या प्रस्तावाची मुदत संपली', 'bn': '{crop} চুক্তির প্রস্তাবের মেয়াদ শেষ', 'te': '{crop} ఒప్పంద ప్రతిపాదన గడువు ముగిసింది', 'ta': '{crop} ஒப்பந்த முன்மொழிவின் காலம் முடிந்தது'},
+    'contract.opened': {'en': '{crop} delivery window is open: an order was created', 'hi': '{crop} की डिलीवरी अवधि शुरू: ऑर्डर बन गया', 'mr': '{crop} ची वितरण मुदत सुरू: ऑर्डर तयार झाली', 'bn': '{crop} সরবরাহের সময় শুরু: অর্ডার তৈরি হয়েছে', 'te': '{crop} డెలివరీ గడువు మొదలైంది: ఆర్డర్ సృష్టించబడింది', 'ta': '{crop} விநியோகக் காலம் தொடங்கியது: ஆர்டர் உருவாக்கப்பட்டது'},
+    'contract.cancelled': {'en': '{crop} contract cancelled', 'hi': '{crop} का सौदा रद्द हुआ', 'mr': '{crop} करार रद्द झाला', 'bn': '{crop} চুক্তি বাতিল হয়েছে', 'te': '{crop} ఒప్పందం రద్దయింది', 'ta': '{crop} ஒப்பந்தம் ரத்தானது'},
+    'contract.defaulted': {'en': '{crop} contract recorded as defaulted', 'hi': '{crop} सौदा चूक के रूप में दर्ज', 'mr': '{crop} करार कसूर म्हणून नोंदला', 'bn': '{crop} চুক্তি খেলাপ হিসেবে নথিভুক্ত', 'te': '{crop} ఒప్పందం ఉల్లంఘనగా నమోదైంది', 'ta': '{crop} ஒப்பந்தம் மீறலாகப் பதிவானது'},
+    'contract.claim': {'en': 'You are said to have defaulted on the {crop} contract. Answer within {days} days.', 'hi': 'कहा गया है कि आपने {crop} सौदा पूरा नहीं किया। {days} दिन में जवाब दें।', 'mr': 'तुम्ही {crop} करार पूर्ण केला नाही असे म्हटले आहे. {days} दिवसांत उत्तर द्या.', 'bn': 'অভিযোগ এসেছে যে আপনি {crop} চুক্তি পূরণ করেননি। {days} দিনের মধ্যে উত্তর দিন।', 'te': 'మీరు {crop} ఒప్పందాన్ని నెరవేర్చలేదని ఆరోపణ వచ్చింది. {days} రోజుల్లో జవాబు ఇవ్వండి.', 'ta': 'நீங்கள் {crop} ஒப்பந்தத்தை நிறைவேற்றவில்லை எனக் கூறப்பட்டுள்ளது. {days} நாட்களுக்குள் பதிலளியுங்கள்.'},
+    'contract.disputed': {'en': '{crop} contract: the claim is disputed and will be reviewed', 'hi': '{crop} सौदा: दावे पर आपत्ति हुई, समीक्षा होगी', 'mr': '{crop} करार: दाव्यावर आक्षेप, तपासणी होईल', 'bn': '{crop} চুক্তি: দাবিতে আপত্তি জানানো হয়েছে, পর্যালোচনা হবে', 'te': '{crop} ఒప్పందం: ఆరోపణపై అభ్యంతరం వచ్చింది, పరిశీలిస్తారు', 'ta': '{crop} ஒப்பந்தம்: கோரிக்கைக்கு ஆட்சேபம், பரிசீலிக்கப்படும்'},
+    'contract.priced': {'en': '{crop} contract price fixed at {price}/qtl', 'hi': '{crop} सौदे का भाव {price}/क्विंटल तय हुआ', 'mr': '{crop} कराराचा भाव {price}/क्विंटल ठरला', 'bn': '{crop} চুক্তির দাম {price}/কুইন্টাল ঠিক হয়েছে', 'te': '{crop} ఒప్పంద ధర {price}/క్వింటాల్‌గా నిర్ణయమైంది', 'ta': '{crop} ஒப்பந்த விலை {price}/குவிண்டால் என நிர்ணயமானது'},
 })
 
 
@@ -83,6 +83,7 @@ def parse_terms(conn, b, crop, today):
     out.update(price_type=kind, price=None, formula_mandi=None, formula_mandi_key=None, formula_pct=None)
     if kind == 'fixed':
         out['price'] = number(b.get('price'), 'Price', minimum=1, maximum=1_000_000)
+        check_total(out['price'], out['quantity'])
     elif kind == 'formula':
         key = places.key(text(b.get('mandi'), 'Market', min_len=2, max_len=60))
         row = mandi_price(conn, crop, key)
@@ -213,10 +214,11 @@ def on_order_stage(conn, order_id, stage, final_stage):
 
 def default(conn, row, who, actor, reason):
     """`who` defaulted. Their profile will show it."""
-    order = conn.execute('SELECT * FROM orders WHERE id = ?', (row['order_id'],)).fetchone() if row['order_id'] else None
+    order = conn.execute('SELECT * FROM orders WHERE id = ? AND deleted_at IS NULL', (row['order_id'],)).fetchone() if row['order_id'] else None
     if order and order['stage'] == 0:            # nothing moved: no order left hanging
-        conn.execute('DELETE FROM orders WHERE id = ?', (order['id'],))
-        conn.execute('DELETE FROM lots WHERE id = ?', (order['lot_id'],))
+        now = now_ms()
+        conn.execute('UPDATE orders SET deleted_at = ?, updated_at = ? WHERE id = ?', (now, now, order['id']))
+        conn.execute('UPDATE lots SET deleted_at = ?, updated_at = ? WHERE id = ?', (now, now, order['lot_id']))
     row = update(conn, row, status='defaulted', defaulted_by=who)
     record(conn, row['id'], actor, 'defaulted', {'by': 'farmer' if who == row['farmer_id'] else 'buyer', 'reason': reason})
     for uid in (row['farmer_id'], row['buyer_id']):
@@ -226,13 +228,14 @@ def default(conn, row, who, actor, reason):
 
 def drop_order(conn, row):
     """Remove the order and lot a cancelled contract created, if nothing has been picked up."""
-    order = conn.execute('SELECT * FROM orders WHERE id = ?', (row['order_id'],)).fetchone() if row['order_id'] else None
+    order = conn.execute('SELECT * FROM orders WHERE id = ? AND deleted_at IS NULL', (row['order_id'],)).fetchone() if row['order_id'] else None
     if not order:
         return
     if order['stage'] > 0:
         raise conflict('Pickup has already started, so this contract can no longer be cancelled. Raise a grievance instead.', 'pickup_started')
-    conn.execute('DELETE FROM orders WHERE id = ?', (order['id'],))
-    conn.execute('DELETE FROM lots WHERE id = ?', (order['lot_id'],))
+    now = now_ms()
+    conn.execute('UPDATE orders SET deleted_at = ?, updated_at = ? WHERE id = ?', (now, now, order['id']))
+    conn.execute('UPDATE lots SET deleted_at = ?, updated_at = ? WHERE id = ?', (now, now, order['lot_id']))
 
 
 def sweep(db, today=None, now=None):
@@ -249,7 +252,7 @@ def sweep(db, today=None, now=None):
     moved = 0
     for item in due:
         with db.transaction() as c:                       # one at a time, re-read inside the transaction
-            row = c.execute('SELECT * FROM contracts WHERE id = ?', (item['id'],)).fetchone()
+            row = c.execute('SELECT * FROM contracts WHERE id = ? FOR NO KEY UPDATE', (item['id'],)).fetchone()    # waits if someone is answering it right now
             if not row:
                 continue
             if row['status'] in NEGOTIATING and (row['expires_at'] <= now or row['window_start'] <= stamp):
@@ -272,24 +275,6 @@ def sweep(db, today=None, now=None):
     return moved
 
 
-def sweep_forever(app, stop):
-    """Background loop (see app.py). Events queued here have no request to flush them, so publish them ourselves."""
-    wait = 5
-    while not stop.wait(wait):
-        wait = app.cfg.contract_sweep_minutes * 60
-        try:
-            sweep(app.db)
-            for event in take_events():
-                app.hub.publish(*event)
-        except Exception:                      # try again next time; never take the server down
-            discard_events()
-            if not app.cfg.quiet:
-                import traceback
-                traceback.print_exc()
-        finally:
-            app.db.release()
-
-
 def outcomes(db, user_ids):
     """{user id: (completed, defaulted)} for the reputation shown on profiles."""
     ids = list(user_ids)
@@ -298,7 +283,7 @@ def outcomes(db, user_ids):
     marks = ','.join('?' * len(ids))
     out = {}
     for column in ('farmer_id', 'buyer_id'):
-        for r in db.all(f"SELECT {column} AS uid, SUM(status = 'completed') AS done, SUM(status = 'defaulted' AND defaulted_by = {column}) AS bad"
+        for r in db.all(f"SELECT {column} AS uid, COUNT(*) FILTER (WHERE status = 'completed') AS done, COUNT(*) FILTER (WHERE status = 'defaulted' AND defaulted_by = {column}) AS bad"
                         f" FROM contracts WHERE {column} IN ({marks}) AND status IN ('completed','defaulted') GROUP BY {column}", ids):
             done, failed = out.get(r['uid'], (0, 0))
             out[r['uid']] = (done + (r['done'] or 0), failed + (r['bad'] or 0))

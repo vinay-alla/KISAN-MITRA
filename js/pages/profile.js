@@ -6,25 +6,35 @@ import { allLots, allOrders, endSession } from '../remote.js';
 import { store } from '../store.js';
 import { toast } from '../ui.js';
 import { esc, initials } from '../util.js';
+import { api } from '../api.js';
 import { mountKyc } from './kyc.js';
-import { card, currentFarmer, navigateTo, openEditProfileModal, pageWrap, prototypeDisclaimerHtml, renderBuyerProfile, renderFpoOperatorProfile } from './shared.js';
+import { mountPrivacy } from './privacy-panel.js';
+import { card, currentFarmer, languageButtonsHtml, navigateTo, openEditProfileModal, pageWrap, prototypeDisclaimerHtml, renderBuyerProfile, renderFpoOperatorProfile } from './shared.js';
 
 export function renderProfile() {
   const role = store.get().user?.role;
-  if (role === 'buyer') return withKyc(renderBuyerProfile(), role);
-  if (role === 'fpo_operator') return withKyc(renderFpoOperatorProfile(), role);
-  return renderFarmerProfile();
+  if (role === 'buyer') return withExtras(renderBuyerProfile(), role);
+  if (role === 'fpo_operator') return withExtras(renderFpoOperatorProfile(), role);
+  return withExtras(renderFarmerProfile(), role);
 }
 
-function withKyc(page, role) {
+// Under the verification form (buyers, FPO operators) and above the disclaimer: the privacy box, when there is a server.
+function withExtras(page, role) {
   return {
     html: page.html,
     mount(root) {
       page.mount(root);
       const slot = root.querySelector('#kyc-slot');
       if (slot) mountKyc(slot, role);
+      const privacy = root.querySelector('#privacy-slot');
+      if (privacy && api.online && !store.get().user?.isDemo) mountPrivacy(privacy);
+      else if (privacy) privacy.innerHTML = legalLinksHtml();
     },
   };
+}
+
+function legalLinksHtml() {
+  return `<p class="text-xs text-center text-muted-foreground"><a href="#/privacy" class="font-bold text-primary">${t('Privacy notice')}</a> · <a href="#/terms" class="font-bold text-primary">${t('Terms of use')}</a></p>`;
 }
 
 function renderFarmerProfile() {
@@ -42,7 +52,7 @@ function renderFarmerProfile() {
           <div class="flex-1 min-w-0">
             <div class="font-extrabold text-lg">${esc(F.fullName)}</div>
             <div class="text-xs text-muted-foreground">${esc(F.phone)}</div>
-            <div class="text-xs text-muted-foreground">${esc(F.location)} · Member since ${esc(F.memberSince)}</div>
+            <div class="text-xs text-muted-foreground">${esc(F.location)} · ${tf('Member since {date}', { date: esc(F.memberSince) })}</div>
           </div>
           <button id="edit-profile-btn" class="text-xs font-bold text-primary shrink-0 inline-flex items-center gap-1">${icon('edit', 'w-3.5 h-3.5')}${t('Edit Profile')}</button>
         </div>
@@ -57,7 +67,7 @@ function renderFarmerProfile() {
       <h3 class="font-extrabold mb-3 flex items-center gap-2 text-white drop-shadow-md">${icon('languages', 'w-4 h-4')}${t('Language')}</h3>
       ${card(`
         <div class="grid grid-cols-3 gap-2" id="lang-options">
-          ${['English', 'हिंदी', 'मराठी'].map((l) => `<button data-lang="${l}" class="lang-btn text-sm font-bold py-2.5 rounded-xl border ${st.language === l ? 'bg-primary text-primary-foreground border-primary' : 'border-border'}">${l}</button>`).join('')}
+          ${languageButtonsHtml(st.language)}
         </div>
       `)}
     </div>
@@ -78,7 +88,7 @@ function renderFarmerProfile() {
         <div class="flex items-center gap-3 mb-3">
           ${icon('users', 'w-5 h-5 text-primary')}
           <div>
-            <div class="font-bold text-sm">${esc(F.fpo)}</div>
+            <div class="font-bold text-sm">${F.fpo ? esc(F.fpo) : t('No FPO added')}</div>
             <div class="text-xs text-muted-foreground">${t(st.fpoJoined !== false ? 'Active member' : 'Not a member')}</div>
           </div>
           <a href="#/fpo" class="ml-auto text-xs font-bold text-primary">${t('Manage')}</a>
@@ -89,6 +99,7 @@ function renderFarmerProfile() {
     <div class="px-4 md:px-6 mt-6">
       <button id="logout-btn" class="w-full inline-flex items-center justify-center gap-2 border border-destructive/40 text-destructive font-bold py-3 rounded-xl hover:bg-destructive/10 transition">${icon('logout', 'w-4 h-4')}${t('Log Out')}</button>
     </div>
+    <div class="px-4 md:px-6 mt-5" id="privacy-slot"></div>
     ${prototypeDisclaimerHtml()}
   `);
 

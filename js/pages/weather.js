@@ -3,6 +3,7 @@
 import * as D from '../data.js';
 import { t } from '../i18n.js';
 import { icon } from '../icons.js';
+import { productionMode } from '../production.js';
 import { toast } from '../ui.js';
 import { badgeTone, card, fetchFullWeather, pageWrap, sectionHead, wireLocateButton } from './shared.js';
 
@@ -17,21 +18,23 @@ export function renderWeather() {
     <div class="px-4 md:px-6" id="weather-body"></div>
   `);
 
+  const num = (v, unit) => (v == null ? '—' : `${v}${unit}`);
+
   function body(w) {
     return `
       ${card(`
         <div class="flex items-center justify-between">
           <div>
-            <div class="text-4xl font-extrabold text-gradient-primary font-display">${w.temp}°C</div>
+            <div class="text-4xl font-extrabold text-gradient-primary font-display">${num(w.temp, '°C')}</div>
             <div class="text-sm font-semibold text-muted-foreground mt-1">${w.condition}</div>
-            <div class="text-xs text-muted-foreground mt-0.5">Feels like ${w.feelsLike}°C</div>
+            <div class="text-xs text-muted-foreground mt-0.5">Feels like ${num(w.feelsLike, '°C')}</div>
           </div>
           <div class="text-primary">${icon(w.conditionIcon, 'w-16 h-16')}</div>
         </div>
         <div class="grid grid-cols-3 gap-2 mt-4">
-          <div class="bg-muted rounded-xl p-2.5 text-center"><div class="text-[10px] text-muted-foreground font-semibold">${t('Humidity')}</div><div class="font-bold text-sm mt-0.5">${w.humidity}%</div></div>
-          <div class="bg-muted rounded-xl p-2.5 text-center"><div class="text-[10px] text-muted-foreground font-semibold">${t('Wind')}</div><div class="font-bold text-sm mt-0.5">${w.wind} km/h</div></div>
-          <div class="bg-sky-light rounded-xl p-2.5 text-center"><div class="text-[10px] text-sky font-semibold">${t('Rain Chance')}</div><div class="font-bold text-sm mt-0.5 text-sky">${w.rainChance}%</div></div>
+          <div class="bg-muted rounded-xl p-2.5 text-center"><div class="text-[10px] text-muted-foreground font-semibold">${t('Humidity')}</div><div class="font-bold text-sm mt-0.5">${num(w.humidity, '%')}</div></div>
+          <div class="bg-muted rounded-xl p-2.5 text-center"><div class="text-[10px] text-muted-foreground font-semibold">${t('Wind')}</div><div class="font-bold text-sm mt-0.5">${num(w.wind, ' km/h')}</div></div>
+          <div class="bg-sky-light rounded-xl p-2.5 text-center"><div class="text-[10px] text-sky font-semibold">${t('Rain Chance')}</div><div class="font-bold text-sm mt-0.5 text-sky">${num(w.rainChance, '%')}</div></div>
         </div>
       `)}
 
@@ -39,7 +42,7 @@ export function renderWeather() {
       <div class="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 md:mx-0 md:px-0">
         ${w.daily.map((d) => `
           <div class="card p-3 text-center shrink-0 w-[92px]">
-            <div class="text-xs font-bold">${d.day}</div>
+            <div class="text-xs font-bold">${t(d.day)}</div>
             <div class="text-primary flex justify-center my-1.5">${icon(d.icon, 'w-6 h-6')}</div>
             <div class="text-sm font-extrabold">${d.max}°</div>
             <div class="text-xs text-muted-foreground">${d.min}°</div>
@@ -47,7 +50,7 @@ export function renderWeather() {
           </div>`).join('')}
       </div>
 
-      <h3 class="font-extrabold mt-6 mb-3">${t('Weather Alerts')}</h3>
+      ${(w.alerts || D.WEATHER_FALLBACK.alerts).length ? `<h3 class="font-extrabold mt-6 mb-3">${t('Weather Alerts')}</h3>` : ''}
       <div class="space-y-2">
         ${(w.alerts || D.WEATHER_FALLBACK.alerts).map((a) => card(`
           <div class="flex items-start gap-2.5">
@@ -59,7 +62,7 @@ export function renderWeather() {
           </div>`, 'p-3')).join('')}
       </div>
 
-      <h3 class="font-extrabold mt-6 mb-3">${t('🌾 Farming Tips')}</h3>
+      ${D.WEATHER_FALLBACK.tips.length ? `<h3 class="font-extrabold mt-6 mb-3">${t('🌾 Farming Tips')}</h3>` : ''}
       <div class="space-y-2">
         ${D.WEATHER_FALLBACK.tips.map((tp) => card(`
           <div class="flex items-start gap-3">
@@ -72,13 +75,16 @@ export function renderWeather() {
 
   function mount(root) {
     const bodyEl = root.querySelector('#weather-body');
-    bodyEl.innerHTML = body(D.WEATHER_FALLBACK);
+    // Real server, demo mode off: no sample forecast. The page stays empty until a real one is loaded for the farmer's location.
+    bodyEl.innerHTML = productionMode()
+      ? `<div class="card p-4 text-sm text-muted-foreground" data-no-data>${t('Weather is shown for your location. Use the location button above to load it.')}</div>`
+      : body(D.WEATHER_FALLBACK);
     wireLocateButton(root.querySelector('#weather-locate'), async ({ lat, lon, location }) => {
       try {
         const w = await fetchFullWeather(lat, lon);
         bodyEl.innerHTML = body({ ...w, alerts: D.WEATHER_FALLBACK.alerts });
       } catch (e) {
-        toast('Could not load live weather — showing default forecast.', { tone: 'error', icon: 'cloud' });
+        toast(productionMode() ? 'Could not load live weather.' : 'Could not load live weather — showing default forecast.', { tone: 'error', icon: 'cloud' });
       }
     });
   }

@@ -1,567 +1,230 @@
-"""SQLite storage: schema, per-thread connections and a transaction helper."""
+"""PostgreSQL storage: pooled per-thread connections, typed parameters and a transaction helper.
+
+The tables are defined in server/schema.py and created by Alembic (server/migrations). The code in the routes
+still writes plain SQL with ? placeholders; this module runs it through SQLAlchemy's connection pool and keeps
+what the rest of the program sees the same as before the move from SQLite:
+
+  * a row can be read as row['name'] or row[0], like sqlite3.Row;
+  * a TIMESTAMPTZ column comes back as epoch milliseconds, a DATE as 'YYYY-MM-DD', NUMERIC as a number;
+  * a number given for a TIMESTAMPTZ placeholder is read as epoch milliseconds. PostgreSQL itself reports the
+    type of every placeholder (a PREPARE answers that), so no call site has to say which ones are times.
+"""
+import datetime
 import json
-import queue
-import sqlite3
 import threading
 from contextlib import contextmanager
-from pathlib import Path
+from decimal import Decimal
 
-SCHEMA_VERSION = 1
+import psycopg
+from psycopg import pq
+from psycopg import errors as pg_errors
+from sqlalchemy import create_engine, exc as sa_exc, pool as sa_pool
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+from .util import ApiError
 
-CREATE TABLE IF NOT EXISTS users (
-  id            INTEGER PRIMARY KEY AUTOINCREMENT,
-  phone         TEXT NOT NULL UNIQUE,            -- canonical 10-digit key
-  phone_display TEXT NOT NULL,
-  role          TEXT NOT NULL CHECK (role IN ('farmer','buyer','fpo_operator')),
-  full_name     TEXT NOT NULL,
-  name          TEXT NOT NULL,
-  password_hash TEXT NOT NULL,
-  location      TEXT NOT NULL DEFAULT '',
-  company       TEXT,
-  fpo           TEXT,
-  language      TEXT NOT NULL DEFAULT 'English',
-  profile_json  TEXT NOT NULL DEFAULT '{}',      -- verified, reliability, memberSince, weather, ...
-  is_demo       INTEGER NOT NULL DEFAULT 0,
-  created_at    INTEGER NOT NULL,
-  last_login_at INTEGER
-);
+SCHEMA_VERSION = 2   # 1 = the old SQLite file; 2 = PostgreSQL
 
-CREATE TABLE IF NOT EXISTS sessions (
-  id         TEXT PRIMARY KEY,
-  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  created_at INTEGER NOT NULL,
-  expires_at INTEGER NOT NULL,
-  revoked    INTEGER NOT NULL DEFAULT 0,
-  ip         TEXT,
-  user_agent TEXT
-);
-CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+_EPOCH = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
+_MS = datetime.timedelta(milliseconds=1)
 
-CREATE TABLE IF NOT EXISTS lots (
-  id              TEXT PRIMARY KEY,
-  user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  crop            TEXT NOT NULL,
-  quantity        REAL NOT NULL CHECK (quantity > 0),
-  unit            TEXT NOT NULL DEFAULT 'Quintals',
-  grade           TEXT NOT NULL,
-  harvest_date    TEXT NOT NULL DEFAULT 'Not set',
-  location        TEXT NOT NULL DEFAULT '',
-  status          TEXT NOT NULL DEFAULT 'Recommendation Ready',
-  asking_price    REAL,
-  photo           TEXT,
-  accepted_option TEXT,
-  accepted_at     INTEGER,
-  created_at      INTEGER NOT NULL,
-  updated_at      INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_lots_user ON lots(user_id);
-CREATE INDEX IF NOT EXISTS idx_lots_status ON lots(status);
+# PostgreSQL type numbers (pg_type.oid) that need a conversion before a value is sent.
+_TIMESTAMPTZ, _TIMESTAMP = 1184, 1114
+_BOOL = 16
+_TEXTS = {25, 1043, 1042}   # text, varchar, bpchar
 
-CREATE TABLE IF NOT EXISTS offers (
-  id             TEXT PRIMARY KEY,
-  lot_id         TEXT REFERENCES lots(id) ON DELETE CASCADE,   -- a real farmer lot, or ...
-  static_lot_ref TEXT,                                         -- ... a built-in sample listing
-  listing_id     TEXT,                                         -- id the buyer saw in the marketplace
-  buyer_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  farmer_id      INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  buyer_name     TEXT NOT NULL,
-  buyer_ref      TEXT,
-  farmer_name    TEXT NOT NULL,
-  crop           TEXT NOT NULL,
-  quantity       REAL NOT NULL CHECK (quantity > 0),
-  unit           TEXT NOT NULL,
-  price          REAL NOT NULL CHECK (price > 0),
-  amount         REAL NOT NULL,
-  status         TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending','Accepted','Declined','Withdrawn')),
-  created_at     INTEGER NOT NULL,
-  updated_at     INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_offers_lot ON offers(lot_id);
-CREATE INDEX IF NOT EXISTS idx_offers_buyer ON offers(buyer_id);
-CREATE INDEX IF NOT EXISTS idx_offers_farmer ON offers(farmer_id);
 
-CREATE TABLE IF NOT EXISTS orders (
-  id          TEXT PRIMARY KEY,
-  lot_id      TEXT NOT NULL REFERENCES lots(id) ON DELETE CASCADE,
-  farmer_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  buyer_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  offer_id    TEXT REFERENCES offers(id) ON DELETE SET NULL,
-  crop        TEXT NOT NULL,
-  quantity    REAL NOT NULL,
-  unit        TEXT NOT NULL,
-  buyer_name  TEXT NOT NULL,
-  rate        REAL NOT NULL,
-  amount      REAL NOT NULL,
-  stage       INTEGER NOT NULL DEFAULT 0,
-  created_at  INTEGER NOT NULL,
-  updated_at  INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_orders_farmer ON orders(farmer_id);
-CREATE INDEX IF NOT EXISTS idx_orders_buyer ON orders(buyer_id);
+class Row(tuple):
+    """What sqlite3.Row gave the callers: a tuple that can also be indexed by column name."""
+    def __new__(cls, index, values):
+        row = super().__new__(cls, values)
+        row._index = index
+        return row
 
-CREATE TABLE IF NOT EXISTS order_events (
-  id       INTEGER PRIMARY KEY AUTOINCREMENT,
-  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-  stage    INTEGER NOT NULL,
-  at       INTEGER NOT NULL,
-  user_id  INTEGER
-);
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            try:
+                return super().__getitem__(self._index[key])
+            except KeyError:
+                raise IndexError('No item with that key') from None
+        return super().__getitem__(key)
 
-CREATE TABLE IF NOT EXISTS grievances (
-  id          TEXT PRIMARY KEY,
-  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  type        TEXT NOT NULL,
-  description TEXT NOT NULL,
-  ref         TEXT NOT NULL DEFAULT '',
-  status      TEXT NOT NULL DEFAULT 'Submitted',
-  created_at  INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_grievances_user ON grievances(user_id);
+    def keys(self):
+        return list(self._index)
 
-CREATE TABLE IF NOT EXISTS grievance_events (
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  grievance_id TEXT NOT NULL REFERENCES grievances(id) ON DELETE CASCADE,
-  status       TEXT NOT NULL,
-  at           INTEGER NOT NULL,
-  by_user      INTEGER,
-  note         TEXT
-);
 
-CREATE TABLE IF NOT EXISTS pools (
-  id              TEXT PRIMARY KEY,
-  crop            TEXT NOT NULL,
-  grade           TEXT NOT NULL,
-  buyer_ref       TEXT,
-  buyer           TEXT NOT NULL,
-  base_price      REAL NOT NULL,
-  target_qty      REAL NOT NULL,
-  base_pooled_qty REAL NOT NULL,
-  closes          TEXT NOT NULL,
-  tiers_json      TEXT NOT NULL
-);
+def _from_db(value):
+    """The value as the API has always shown it."""
+    if isinstance(value, Decimal):
+        return int(value) if value.as_tuple().exponent >= 0 else float(value)   # SUM(int) is exact; money keeps its decimals
+    if isinstance(value, datetime.datetime):
+        return (value - _EPOCH) // _MS if value.tzinfo else (value.replace(tzinfo=datetime.timezone.utc) - _EPOCH) // _MS
+    if isinstance(value, datetime.date):
+        return value.isoformat()
+    return value
 
-CREATE TABLE IF NOT EXISTS pool_contributions (
-  pool_id    TEXT NOT NULL REFERENCES pools(id) ON DELETE CASCADE,
-  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  qty        REAL NOT NULL CHECK (qty > 0),
-  updated_at INTEGER NOT NULL,
-  PRIMARY KEY (pool_id, user_id)
-);
 
-CREATE TABLE IF NOT EXISTS shared_trips (
-  id                TEXT PRIMARY KEY,
-  route             TEXT NOT NULL,
-  when_text         TEXT NOT NULL,
-  provider_id       TEXT,
-  vehicle           TEXT NOT NULL,
-  capacity_qtl      REAL NOT NULL,
-  base_booked_qtl   REAL NOT NULL,
-  distance_km       REAL NOT NULL,
-  rate_per_km       REAL NOT NULL,
-  solo_vehicle      TEXT NOT NULL,
-  solo_rate_per_km  REAL NOT NULL,
-  solo_capacity_qtl REAL NOT NULL
-);
+def _to_db(oid, value):
+    if value is None:
+        return None
+    if oid in (_TIMESTAMPTZ, _TIMESTAMP) and isinstance(value, (int, float)) and not isinstance(value, bool):
+        return _EPOCH + datetime.timedelta(milliseconds=value)
+    if oid != _BOOL and isinstance(value, bool):
+        return int(value)
+    if oid in _TEXTS and isinstance(value, (int, float)):
+        return str(value)   # SQLite stored a number given to a text column as text; so does this
+    return value
 
-CREATE TABLE IF NOT EXISTS trip_bookings (
-  trip_id    TEXT NOT NULL REFERENCES shared_trips(id) ON DELETE CASCADE,
-  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  qty        REAL NOT NULL CHECK (qty > 0),
-  per_qtl    REAL NOT NULL,
-  my_cost    REAL NOT NULL,
-  created_at INTEGER NOT NULL,
-  PRIMARY KEY (trip_id, user_id)
-);
 
-CREATE TABLE IF NOT EXISTS bookings (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  type       TEXT NOT NULL CHECK (type IN ('transport','storage')),
-  name       TEXT NOT NULL,
-  ref_id     TEXT,
-  created_at INTEGER NOT NULL,
-  UNIQUE (user_id, type, name)
-);
+_SQL_CACHE: dict = {}
+_TYPE_CACHE: dict = {}
+_CACHE_LIMIT = 4000
+_cache_lock = threading.Lock()
 
-CREATE TABLE IF NOT EXISTS notifications (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  kind       TEXT NOT NULL,
-  title      TEXT NOT NULL,
-  body       TEXT NOT NULL DEFAULT '',
-  link       TEXT NOT NULL DEFAULT '',
-  created_at INTEGER NOT NULL,
-  read_at    INTEGER
-);
-CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read_at);
 
--- What buyers are looking for. Farmers see open demands for the crops they grow and are told when one is posted.
-CREATE TABLE IF NOT EXISTS demands (
-  id         TEXT PRIMARY KEY,
-  buyer_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  crop       TEXT NOT NULL,
-  quantity   REAL NOT NULL CHECK (quantity > 0),
-  grade      TEXT NOT NULL DEFAULT 'Any',
-  price      REAL NOT NULL CHECK (price > 0),       -- the most the buyer will pay per quintal
-  needed_by  TEXT,
-  note       TEXT NOT NULL DEFAULT '',
-  status     TEXT NOT NULL DEFAULT 'Open' CHECK (status IN ('Open','Closed')),
-  created_at INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_demands_open ON demands(crop, status, created_at);
+def _translate(sql):
+    """(sql for psycopg with %s, sql for PREPARE with $1.., number of placeholders). A ? inside a quoted string
+    is text, not a placeholder; a literal % is doubled for psycopg."""
+    hit = _SQL_CACHE.get(sql)
+    if hit:
+        return hit
+    pg, numbered, n, i, size = [], [], 0, 0, len(sql)
+    while i < size:
+        ch = sql[i]
+        if ch == "'":
+            j = i + 1
+            while j < size:
+                if sql[j] == "'":
+                    if sql[j + 1:j + 2] == "'":
+                        j += 2
+                        continue
+                    break
+                j += 1
+            quoted = sql[i:j + 1]
+            pg.append(quoted.replace('%', '%%'))
+            numbered.append(quoted)
+            i = j + 1
+            continue
+        if ch == '?':
+            n += 1
+            pg.append('%s')
+            numbered.append(f'${n}')
+        elif ch == '%':
+            pg.append('%%')
+            numbered.append('%')
+        else:
+            pg.append(ch)
+            numbered.append(ch)
+        i += 1
+    out = (''.join(pg), ''.join(numbered), n)
+    with _cache_lock:
+        if len(_SQL_CACHE) > _CACHE_LIMIT:
+            _SQL_CACHE.clear()
+        _SQL_CACHE[sql] = out
+    return out
 
-CREATE TABLE IF NOT EXISTS demand_responses (
-  demand_id  TEXT NOT NULL REFERENCES demands(id) ON DELETE CASCADE,
-  lot_id     TEXT NOT NULL REFERENCES lots(id) ON DELETE CASCADE,
-  farmer_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  created_at INTEGER NOT NULL,
-  PRIMARY KEY (demand_id, lot_id)
-);
 
--- One rating per person per order, written after delivery. This is where a buyer's or farmer's reputation
--- comes from: what real trading partners said, not a hand-entered score.
-CREATE TABLE IF NOT EXISTS ratings (
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  order_id     TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-  rater_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  ratee_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  stars        INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
-  paid_on_time INTEGER,                 -- only a farmer rating a buyer after payment: 1 yes, 0 no
-  comment      TEXT NOT NULL DEFAULT '',
-  created_at   INTEGER NOT NULL,
-  UNIQUE (order_id, rater_id)
-);
-CREATE INDEX IF NOT EXISTS idx_ratings_ratee ON ratings(ratee_id);
+class Cursor:
+    """The rows of one statement (read at once) and how many rows it changed."""
+    def __init__(self, rows, rowcount):
+        self._rows = rows
+        self._at = 0
+        self.rowcount = rowcount
 
--- Prices farmers say they actually got. One per person, crop, market and day (a new report replaces it).
-CREATE TABLE IF NOT EXISTS price_reports (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  crop       TEXT NOT NULL,
-  mandi      TEXT NOT NULL,
-  price      REAL NOT NULL CHECK (price > 0),
-  quantity   REAL,
-  report_day TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  UNIQUE (user_id, crop, mandi, report_day)
-);
-CREATE INDEX IF NOT EXISTS idx_price_reports_crop ON price_reports(crop, report_day);
+    def fetchone(self):
+        if self._at >= len(self._rows):
+            return None
+        self._at += 1
+        return self._rows[self._at - 1]
 
-CREATE TABLE IF NOT EXISTS feedback (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  role       TEXT,
-  rating     INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
-  category   TEXT NOT NULL,
-  message    TEXT NOT NULL,
-  page       TEXT,
-  user_agent TEXT,
-  created_at INTEGER NOT NULL
-);
+    def fetchall(self):
+        rows, self._at = self._rows[self._at:], len(self._rows)
+        return rows
 
--- Mandi prices as they arrive (data.gov.in poller or the admin feed). Alerts and earnings read these.
-CREATE TABLE IF NOT EXISTS mandi_prices (
-  crop       TEXT NOT NULL,
-  mandi_key  TEXT NOT NULL,
-  mandi      TEXT NOT NULL,
-  state      TEXT NOT NULL DEFAULT '',
-  price_date TEXT NOT NULL,
-  price      REAL NOT NULL CHECK (price > 0),
-  source     TEXT NOT NULL,
-  fetched_at INTEGER NOT NULL,
-  PRIMARY KEY (crop, mandi_key, price_date)
-);
-CREATE INDEX IF NOT EXISTS idx_mandi_prices_day ON mandi_prices(crop, price_date);
+    def __iter__(self):
+        return iter(self.fetchall())
 
-CREATE TABLE IF NOT EXISTS price_alerts (
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  crop         TEXT NOT NULL,
-  mandi        TEXT,                       -- one named market, or ...
-  mandi_key    TEXT,
-  radius_km    REAL,                       -- ... any market within this distance of lat/lon
-  lat          REAL,
-  lon          REAL,
-  near         TEXT NOT NULL DEFAULT '',
-  target_price REAL,
-  watch_rise   INTEGER NOT NULL DEFAULT 1,
-  armed        INTEGER NOT NULL DEFAULT 1,  -- 0 after the target was reached, until the price drops again
-  status       TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','paused')),
-  created_at   INTEGER NOT NULL,
-  updated_at   INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_price_alerts_user ON price_alerts(user_id);
+    def close(self):
+        pass
 
-CREATE TABLE IF NOT EXISTS alert_events (   -- history; deliberately kept when the alert is deleted
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  alert_id     INTEGER NOT NULL,
-  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  kind         TEXT NOT NULL CHECK (kind IN ('price_reached','forecast_target','forecast_rise')),
-  crop         TEXT NOT NULL,
-  mandi        TEXT NOT NULL,
-  price        REAL NOT NULL,
-  price_date   TEXT NOT NULL,
-  target_price REAL,
-  rise_pct     REAL,
-  dedupe_key   TEXT NOT NULL,
-  at           INTEGER NOT NULL,
-  UNIQUE (alert_id, kind, dedupe_key)
-);
-CREATE INDEX IF NOT EXISTS idx_alert_events_user ON alert_events(user_id);
 
-CREATE TABLE IF NOT EXISTS push_subscriptions (
-  endpoint   TEXT PRIMARY KEY,
-  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  p256dh     TEXT NOT NULL,
-  auth       TEXT NOT NULL,
-  created_at INTEGER NOT NULL
-);
+class Connection:
+    """One pooled PostgreSQL connection, in autocommit mode: a statement outside Database.transaction() commits
+    at once, exactly as with the SQLite connections this replaces."""
+    def __init__(self, sa_conn):
+        self._sa = sa_conn
 
--- One chat per farmer, buyer and thing being discussed (a lot or an order).
-CREATE TABLE IF NOT EXISTS conversations (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  farmer_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  buyer_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  kind       TEXT NOT NULL CHECK (kind IN ('lot','order')),
-  ref        TEXT NOT NULL,
-  crop       TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  last_at    INTEGER NOT NULL,
-  UNIQUE (farmer_id, buyer_id, kind, ref)
-);
-CREATE INDEX IF NOT EXISTS idx_conversations_buyer ON conversations(buyer_id);
+    @property
+    def _raw(self):
+        return self._sa.connection.driver_connection
 
-CREATE TABLE IF NOT EXISTS chat_messages (
-  id              INTEGER PRIMARY KEY AUTOINCREMENT,
-  conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-  sender_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  body            TEXT NOT NULL DEFAULT '',
-  quick           TEXT,
-  image           TEXT,
-  client_id       TEXT NOT NULL,           -- minted by the sender's phone so a retry cannot send twice
-  created_at      INTEGER NOT NULL,
-  read_at         INTEGER,
-  UNIQUE (sender_id, client_id)
-);
-CREATE INDEX IF NOT EXISTS idx_chat_messages ON chat_messages(conversation_id, id);
+    @property
+    def in_transaction(self):
+        return self._raw.pgconn.transaction_status != pq.TransactionStatus.IDLE
 
-CREATE TABLE IF NOT EXISTS chat_blocks (
-  blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  created_at INTEGER NOT NULL,
-  PRIMARY KEY (blocker_id, blocked_id)
-);
+    def _types(self, numbered, n):
+        """The PostgreSQL type of each ? in the statement, asked of the server once per distinct statement."""
+        if not n:
+            return ()
+        oids = _TYPE_CACHE.get(numbered)
+        if oids is None:
+            pgconn = self._raw.pgconn
+            res = pgconn.prepare(b'', numbered.encode())
+            if res.status != pq.ExecStatus.COMMAND_OK:
+                raise psycopg.ProgrammingError((res.error_message or b'').decode('utf8', 'replace').strip())
+            described = pgconn.describe_prepared(b'')
+            oids = tuple(described.param_type(i) for i in range(described.nparams))
+            with _cache_lock:
+                if len(_TYPE_CACHE) > _CACHE_LIMIT:
+                    _TYPE_CACHE.clear()
+                _TYPE_CACHE[numbered] = oids
+        return oids
 
-CREATE TABLE IF NOT EXISTS chat_reports (
-  id              INTEGER PRIMARY KEY AUTOINCREMENT,
-  conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-  reporter_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  reason          TEXT NOT NULL,
-  grievance_id    TEXT,
-  created_at      INTEGER NOT NULL,
-  reviewed_at     INTEGER,
-  review_action   TEXT
-);
+    def execute(self, sql, args=()):
+        pg_sql, numbered, n = _translate(sql)
+        args = tuple(args)
+        if len(args) != n:
+            raise psycopg.ProgrammingError(f'{n} placeholders but {len(args)} values: {sql[:120]}')
+        oids = self._types(numbered, n)
+        params = tuple(_to_db(oid, v) for oid, v in zip(oids, args)) if n else None
+        result = self._sa.exec_driver_sql(pg_sql, params)   # psycopg reads % in the text even with no values, so it is always doubled
+        if not result.returns_rows:
+            return Cursor([], result.rowcount)
+        index = {name: i for i, name in enumerate(result.keys())}
+        rows = [Row(index, tuple(_from_db(v) for v in raw)) for raw in result.fetchall()]
+        return Cursor(rows, result.rowcount if result.rowcount > 0 else len(rows))
 
--- Crop health checks. The photo itself is not kept, only a small thumbnail.
-CREATE TABLE IF NOT EXISTS crop_checks (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  crop        TEXT NOT NULL,
-  source      TEXT NOT NULL CHECK (source IN ('claude','demo')),
-  result_json TEXT NOT NULL,
-  thumbnail   TEXT,
-  created_at  INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_crop_checks_user ON crop_checks(user_id);
-
--- Forward contracts: a buyer agrees today to buy a future harvest (see server/contracts.py).
-CREATE TABLE IF NOT EXISTS contracts (
-  id                 TEXT PRIMARY KEY,
-  buyer_id           INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  farmer_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  lot_ref            TEXT,              -- the marketplace lot the buyer started from
-  crop               TEXT NOT NULL,
-  quantity           REAL NOT NULL,
-  grade              TEXT NOT NULL,
-  price_type         TEXT NOT NULL CHECK (price_type IN ('fixed','formula')),
-  price              REAL,
-  formula_mandi      TEXT,
-  formula_mandi_key  TEXT,
-  formula_pct        REAL,
-  window_start       TEXT NOT NULL,
-  window_end         TEXT NOT NULL,
-  note               TEXT NOT NULL DEFAULT '',
-  status             TEXT NOT NULL CHECK (status IN ('offered','countered','accepted','active','declined','withdrawn','expired','completed','cancelled','defaulted')),
-  turn               INTEGER,           -- whose answer is awaited while negotiating
-  version            INTEGER NOT NULL DEFAULT 1,
-  expires_at         INTEGER NOT NULL,
-  order_id           TEXT,
-  provisional        INTEGER NOT NULL DEFAULT 0,
-  delivered_on       TEXT,
-  cancelled_by       INTEGER,
-  defaulted_by       INTEGER,
-  claim_by           INTEGER,
-  claim_reason       TEXT,
-  claim_at           INTEGER,
-  claim_grievance    TEXT,
-  created_at         INTEGER NOT NULL,
-  updated_at         INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_contracts_buyer ON contracts(buyer_id);
-CREATE INDEX IF NOT EXISTS idx_contracts_farmer ON contracts(farmer_id);
-CREATE TABLE IF NOT EXISTS contract_events (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  contract_id TEXT NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
-  user_id     INTEGER,
-  action      TEXT NOT NULL,
-  detail      TEXT NOT NULL DEFAULT '{}',
-  at          INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_contract_events ON contract_events(contract_id, id);
-
--- Earnings: what a pick from "Compare Options" was worth against the nearest mandi, as estimated then.
-CREATE TABLE IF NOT EXISTS sale_choices (
-  order_id       TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
-  farmer_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  chosen_net     REAL NOT NULL,
-  baseline_net   REAL NOT NULL,
-  baseline_label TEXT NOT NULL,
-  quantity       REAL NOT NULL,
-  created_at     INTEGER NOT NULL
-);
--- A farmer's consent to show their totals to their FPO, and the check that an operator really runs it.
-CREATE TABLE IF NOT EXISTS fpo_shares (
-  farmer_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  fpo       TEXT NOT NULL,
-  shared_at INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS fpo_verifications (
-  user_id     INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  fpo         TEXT NOT NULL,
-  verified_at INTEGER NOT NULL
-);
-
--- The admin role. Granted only from the server's own console (scripts/make_admin.py), never through the API.
-CREATE TABLE IF NOT EXISTS admins (
-  user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  granted_at INTEGER NOT NULL
-);
-
--- Every admin action. No foreign keys on purpose: an entry outlives the accounts it mentions.
-CREATE TABLE IF NOT EXISTS admin_audit (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  at         INTEGER NOT NULL,
-  admin_id   INTEGER,
-  admin_name TEXT NOT NULL,
-  action     TEXT NOT NULL,
-  method     TEXT NOT NULL,
-  path       TEXT NOT NULL,
-  entity     TEXT,
-  entity_id  TEXT,
-  note       TEXT,
-  outcome    TEXT NOT NULL,          -- 'started', 'ok', 'denied' or the error code
-  ip         TEXT
-);
-
-CREATE TABLE IF NOT EXISTS kyc_applications (
-  user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  kind         TEXT NOT NULL CHECK (kind IN ('buyer','fpo')),
-  pan          TEXT,
-  gstin        TEXT,
-  fssai        TEXT,
-  fpo          TEXT,
-  registration TEXT,
-  status       TEXT NOT NULL CHECK (status IN ('pending','approved','rejected')),
-  note         TEXT NOT NULL DEFAULT '',
-  version      INTEGER NOT NULL DEFAULT 1,
-  submitted_at INTEGER NOT NULL,
-  reviewed_at  INTEGER,
-  reviewed_by  INTEGER
-);
-
-CREATE TABLE IF NOT EXISTS suspensions (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  reason     TEXT NOT NULL,
-  by_admin   INTEGER,
-  created_at INTEGER NOT NULL,
-  lifted_at  INTEGER,
-  lifted_by  INTEGER
-);
-CREATE INDEX IF NOT EXISTS idx_suspensions_user ON suspensions(user_id, lifted_at);
-
-CREATE TABLE IF NOT EXISTS grievance_staff (
-  grievance_id    TEXT PRIMARY KEY REFERENCES grievances(id) ON DELETE CASCADE,
-  assignee_id     INTEGER,
-  assigned_at     INTEGER,
-  escalated_at    INTEGER,
-  escalation_note TEXT
-);
-
--- One row per signed-in user per day (Indian time), for the active-user counts.
-CREATE TABLE IF NOT EXISTS user_activity (
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  day     TEXT NOT NULL,
-  PRIMARY KEY (user_id, day)
-);
-CREATE INDEX IF NOT EXISTS idx_user_activity_day ON user_activity(day);
-
-CREATE TABLE IF NOT EXISTS audit_log (
-  id        INTEGER PRIMARY KEY AUTOINCREMENT,
-  at        INTEGER NOT NULL,
-  user_id   INTEGER,
-  action    TEXT NOT NULL,
-  entity    TEXT,
-  entity_id TEXT,
-  ip        TEXT
-);
-"""
+    def close(self):
+        self._sa.close()
 
 
 class Database:
-    def __init__(self, path):
-        self.path = Path(path)
-        if str(path) != ':memory:':
-            self.path.parent.mkdir(parents=True, exist_ok=True)
+    def __init__(self, url, schema=None, pool_size=10, max_overflow=30):
+        """`url` is a SQLAlchemy URL, e.g. postgresql+psycopg://user:password@host/dbname. `schema` makes the
+        connections use one PostgreSQL schema (the tests give each test class its own)."""
+        self.url = url
+        self.schema = schema
+        connect_args = {'options': f'-c search_path={schema} -c timezone=UTC'} if schema else {'options': '-c timezone=UTC'}
+        # A database that is gone is noticed in about 25 seconds instead of never (a cut network gives no error by itself), and a connection attempt gives up after 10.
+        connect_args.update(connect_timeout=10, keepalives=1, keepalives_idle=15, keepalives_interval=5, keepalives_count=2)
+        self.engine = create_engine(url, poolclass=sa_pool.QueuePool, pool_size=pool_size, max_overflow=max_overflow,
+                                    pool_timeout=30, pool_pre_ping=True, pool_recycle=1800,
+                                    isolation_level='AUTOCOMMIT', connect_args=connect_args)
         self._local = threading.local()
-        self._pool: queue.LifoQueue = queue.LifoQueue()
-        self._all = []
-        self._lock = threading.Lock()
-        # SQLite allows one writer. Left to itself, waiting writers sleep and retry with growing back-off,
-        # so under a burst some are starved for a second or more. Queueing them here lets the next one start
-        # the moment the current one commits. (busy_timeout still covers other processes, e.g. a backup.)
-        self._write_lock = threading.RLock()
-        conn = self.conn()
-        conn.execute('PRAGMA journal_mode = WAL')   # persistent in the file; set once, not on every connection
-        conn.executescript(SCHEMA)
-        conn.execute('INSERT OR IGNORE INTO meta(key, value) VALUES (?, ?)', ('schema_version', str(SCHEMA_VERSION)))
+        self.check_ready()
+
+    def check_ready(self):
+        row = self.one("SELECT to_regclass('meta') IS NOT NULL AS ready")
         self.release()
+        if not row['ready']:
+            raise RuntimeError('The database has no tables. Create them with:  alembic upgrade head   '
+                               '(set KM_DATABASE_URL to the same database first)')
 
-    def _connect(self) -> sqlite3.Connection:
-        c = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False, timeout=20)
-        c.row_factory = sqlite3.Row
-        c.execute('PRAGMA foreign_keys = ON')
-        c.execute('PRAGMA busy_timeout = 20000')
-        c.execute('PRAGMA synchronous = NORMAL')   # safe with WAL; far fewer fsyncs under write load
-        with self._lock:
-            self._all.append(c)
-        return c
-
-    def conn(self) -> sqlite3.Connection:
-        """The calling thread's connection. The server runs one thread per request, so connections are
-        pooled and handed back with release() — a new connection per request would leak handles and
-        contend for the write lock while connecting."""
+    def conn(self) -> Connection:
+        """The calling thread's connection. The server runs one thread per request, so a connection is taken
+        from the pool on first use and handed back with release()."""
         c = getattr(self._local, 'conn', None)
         if c is None:
-            try:
-                c = self._pool.get_nowait()
-            except queue.Empty:
-                c = self._connect()
-            self._local.conn = c
+            c = self._local.conn = Connection(self.engine.connect())
         return c
 
     def release(self):
@@ -570,49 +233,33 @@ class Database:
             return
         self._local.conn = None
         try:
-            if c.in_transaction:
-                c.execute('ROLLBACK')
+            c.close()   # the pool rolls back anything left open
         except Exception:
-            try:
-                c.close()
-            except Exception:
-                pass
-            return
-        self._pool.put(c)
+            pass
 
     @contextmanager
     def transaction(self):
-        """BEGIN IMMEDIATE takes the write lock up front, so check-then-write sequences (seat
-        counts, pool capacity) cannot interleave between concurrent requests."""
-        with self._write_lock:
-            c = self.conn()
-            c.execute('BEGIN IMMEDIATE')
-            try:
-                yield c
-            except BaseException:
-                c.execute('ROLLBACK')
-                raise
-            else:
-                c.execute('COMMIT')
+        """A real PostgreSQL transaction. Check-then-write sequences must lock the row they depend on
+        (SELECT ... FOR UPDATE) or rely on a unique index; the other requests wait for the lock, they do not fail."""
+        c = self.conn()
+        c.execute('BEGIN')
+        try:
+            yield c
+        except BaseException:
+            c.execute('ROLLBACK')
+            raise
+        else:
+            c.execute('COMMIT')
 
     def write(self, sql, args=()):
-        """A single autocommit write, queued with the transactions. Returns the cursor."""
-        with self._write_lock:
-            return self.conn().execute(sql, args)
+        """A single autocommit statement (inside transaction() it joins that transaction). Returns the cursor."""
+        return self.conn().execute(sql, args)
 
     def one(self, sql, args=()):
-        cur = self.conn().execute(sql, args)
-        try:
-            return cur.fetchone()
-        finally:
-            cur.close()   # an unfinished SELECT would keep a stale read snapshot open
+        return self.conn().execute(sql, args).fetchone()
 
     def all(self, sql, args=()):
-        cur = self.conn().execute(sql, args)
-        try:
-            return cur.fetchall()
-        finally:
-            cur.close()
+        return self.conn().execute(sql, args).fetchall()
 
     def get_meta(self, key):
         row = self.one('SELECT value FROM meta WHERE key = ?', (key,))
@@ -621,16 +268,36 @@ class Database:
     def set_meta(self, key, value):
         self.conn().execute('INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', (key, value))
 
+    def get_or_create_meta(self, key, make_value):
+        """The stored value, or else `make_value()` stored and returned. Safe when several processes start at once:
+        they all end up with the value that was stored first."""
+        value = self.get_meta(key)
+        if value is None:
+            self.conn().execute('INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING', (key, make_value()))
+            value = self.get_meta(key)
+        return value
+
     def close(self):
-        with self._lock:
-            for c in self._all:
-                try:
-                    c.close()
-                except Exception:
-                    pass
-            self._all.clear()
-        self._pool = queue.LifoQueue()
-        self._local = threading.local()
+        self.release()
+        self.engine.dispose()
+
+
+def database_error(exc):
+    """The API answer for an error PostgreSQL raised because of what the caller sent, or None for anything else
+    (which stays a 500). A duplicate that slipped past a check means two requests raced; the loser gets a 409."""
+    orig = getattr(exc, 'orig', exc)
+    if isinstance(orig, pg_errors.UniqueViolation):
+        return ApiError(409, 'conflict', 'That has already been done.')
+    if isinstance(orig, pg_errors.ForeignKeyViolation):
+        return ApiError(409, 'conflict', 'Something this refers to no longer exists.')
+    if isinstance(orig, (pg_errors.DataError, pg_errors.CheckViolation)):
+        return ApiError(400, 'invalid_input', 'A value was not acceptable.')
+    if isinstance(orig, (pg_errors.DeadlockDetected, pg_errors.SerializationFailure)):
+        return ApiError(503, 'busy', 'The server was busy. Try again.', headers={'Retry-After': '1'})
+    if isinstance(orig, (psycopg.OperationalError, pg_errors.AdminShutdown, pg_errors.CannotConnectNow)) or isinstance(exc, sa_exc.TimeoutError):
+        # the database cannot be reached (down, restarting, frozen) or every connection is in use: say so, and when to try again
+        return ApiError(503, 'database_unavailable', 'The service is temporarily unavailable. Try again in a moment.', headers={'Retry-After': '5'})
+    return None
 
 
 def loads(text, default=None):
@@ -638,3 +305,4 @@ def loads(text, default=None):
         return json.loads(text) if text else default
     except ValueError:
         return default
+

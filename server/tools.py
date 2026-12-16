@@ -6,6 +6,7 @@ import urllib.parse
 import urllib.request
 
 from . import forecasts, knowledge, net_returns
+from .ingest import recent_prices
 from .seed import catalogue
 
 CROPS = ['Tomato', 'Onion', 'Wheat', 'Cotton', 'Soybean']
@@ -36,12 +37,17 @@ def _quantity(args):
 
 
 def _get_json(url, timeout):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'kisan-mitra/1.0'}), timeout=timeout) as resp:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'kisan-mitra/1.0'}), timeout=timeout) as resp:  # nosec B310
         return json.loads(resp.read())
 
 
 def get_mandi_prices(ctx, args):
     crop = _crop(args)
+    stored = recent_prices(ctx.db, ctx.cfg, crop)      # what the scheduled ingestion saved: no outside call needed
+    if stored:
+        return ({'crop': crop, 'source': 'data.gov.in daily prices (stored)', 'unit': 'rupees per quintal',
+                 'mandis': [{'market': m['name'], 'modalPrice': m['price'], 'date': m['date']} for m in stored[:10]]},
+                {'name': 'get_mandi_prices', 'crop': crop})
     if ctx.cfg.mandi_api_key:
         try:
             url = f'{ctx.cfg.mandi_base_url}/resource/{MANDI_RESOURCE}?' + urllib.parse.urlencode(
@@ -50,8 +56,11 @@ def get_mandi_prices(ctx, args):
                     for r in _get_json(url, ctx.cfg.tool_timeout_s).get('records', [])]
             if rows:
                 return {'crop': crop, 'source': 'live data.gov.in feed', 'unit': 'rupees per quintal', 'mandis': rows}, {'name': 'get_mandi_prices', 'crop': crop}
-        except Exception:      # any failure: fall back to the labelled sample prices
+        except Exception:      # any failure: the sample prices (demo mode only), else "no recent data"
             pass
+    if not ctx.cfg.demo_mode:
+        return ({'crop': crop, 'available': False, 'reason': 'no recent price data for this crop',
+                 'maxAgeDays': ctx.cfg.price_max_age_days}, {'name': 'get_mandi_prices', 'crop': crop})
     commodity = next(c for c in catalogue()['commodities'] if c['name'] == crop)
     return ({'crop': crop, 'source': 'SAMPLE prices built into the app, not live market data', 'unit': 'rupees per quintal',
              'mandis': [{'market': m['name'], 'modalPrice': m['price']} for m in commodity['mandis']]},
@@ -60,7 +69,7 @@ def get_mandi_prices(ctx, args):
 
 def get_forecast(ctx, args):
     crop = _crop(args)
-    snap = forecasts.snapshot(ctx.cfg, crop)
+    snap = forecasts.snapshot(ctx.db.conn(), ctx.cfg, crop)
     summary = {'name': 'get_forecast', 'crop': crop}
     if not snap['available'] or snap['stale']:
         reason = 'the newest price data is too old to rely on' if snap.get('stale') else 'no forecast is available for this crop'
@@ -74,7 +83,10 @@ def get_forecast(ctx, args):
 def compare_net_returns(ctx, args):
     crop, qty = _crop(args), _quantity(args)
     grade = args.get('grade') if args.get('grade') in GRADES else 'Grade A'
-    found = net_returns.options(crop, grade)
+    found = net_returns.options(crop, grade, ctx.cfg)
+    if not found:
+        return ({'crop': crop, 'available': False, 'reason': 'no estimate: this needs prices and costs the app does not have for real yet'},
+                {'name': 'compare_net_returns', 'crop': crop, 'count': 0})
     rows = [{'option': o['label'], 'netPerQuintal': o['net'], 'totalNet': round(o['net'] * qty), 'price': o['basePrice'],
              'transport': o['transport'], 'commission': o['commission'], 'verifiedBuyer': o['verified']} for o in found[:6]]
     return ({'crop': crop, 'grade': grade, 'quantityQuintals': qty, 'note': 'based on the app\'s sample prices and costs', 'rankedByNet': rows},
@@ -97,7 +109,7 @@ def get_weather(ctx, args):
 
 
 def list_my_lots(ctx, args):
-    rows = ctx.db.all('SELECT crop, quantity, unit, grade, status, harvest_date FROM lots WHERE user_id = ? ORDER BY created_at DESC LIMIT 15', (ctx.user['id'],))
+    rows = ctx.db.all('SELECT crop, quantity, unit, grade, status, harvest_date FROM lots WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 15', (ctx.user['id'],))
     lots = [{'crop': r['crop'], 'quantity': r['quantity'], 'unit': r['unit'], 'grade': r['grade'], 'status': r['status'], 'harvestDate': r['harvest_date']} for r in rows]
     return {'lots': lots}, {'name': 'list_my_lots', 'count': len(lots)}
 
@@ -137,7 +149,7 @@ REGISTRY = {
     'get_weather': (get_weather, _spec('get_weather', 'Five day weather outlook for a Maharashtra district.', {'district': {'type': 'string', 'enum': list(DISTRICTS)}})),
     'list_my_lots': (list_my_lots, _spec('list_my_lots', "The signed-in user's own produce lots and their status.")),
     'draft_lot': (draft_lot, _spec('draft_lot', 'Prepare (not create) a new lot for a farmer to review and confirm. Only use when they ask to list produce and you know crop, quantity and grade.', {'crop': _CROP, 'quantity': _QTY, 'grade': _GRADE}, ['crop', 'quantity', 'grade'])),
-    'search_schemes': (search_schemes, _spec('search_schemes', 'Search notes on government schemes (PM-KISAN, e-NAM, MSP, PMFBY). Use for questions about schemes, eligibility, insurance or support prices. Queries may be in English, Hindi or Marathi.', {'query': {'type': 'string'}}, ['query'])),
+    'search_schemes': (search_schemes, _spec('search_schemes', 'Search notes on government schemes (PM-KISAN, e-NAM, MSP, PMFBY). Use for questions about schemes, eligibility, insurance or support prices. Queries may be in English, Hindi, Bengali, Marathi, Telugu or Tamil.', {'query': {'type': 'string'}}, ['query'])),
 }
 
 

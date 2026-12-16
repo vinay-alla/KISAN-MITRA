@@ -3,7 +3,7 @@
     python scripts/make_admin.py 9876543210
     python scripts/make_admin.py 9876543210 --revoke
 
-The person registers in the app first. Uses the same database as the server (KM_DB_PATH).
+The person registers in the app first. Uses the same database as the server (KM_DATABASE_URL).
 """
 import argparse
 import sys
@@ -30,7 +30,7 @@ def set_admin(db, phone, revoke=False) -> str:
                 raise ValueError('The shared demo accounts can never be admins: anyone can sign in to them.')
             if c.execute('SELECT 1 FROM suspensions WHERE user_id = ? AND lifted_at IS NULL', (user['id'],)).fetchone():
                 raise ValueError('That account is suspended.')
-            c.execute('INSERT OR IGNORE INTO admins(user_id, granted_at) VALUES (?,?)', (user['id'], now_ms()))
+            c.execute('INSERT INTO admins(user_id, granted_at) VALUES (?,?) ON CONFLICT DO NOTHING', (user['id'], now_ms()))
         c.execute('INSERT INTO admin_audit(at, admin_name, action, method, path, entity, entity_id, outcome) VALUES (?,?,?,?,?,?,?,?)',
                   (now_ms(), 'server console', 'revoke_admin' if revoke else 'grant_admin', 'CLI', 'scripts/make_admin.py',
                    'user', str(user['id']), 'ok'))
@@ -43,10 +43,14 @@ def main(argv=None):
     parser.add_argument('--revoke', action='store_true', help='take the admin role away')
     args = parser.parse_args(argv)
     cfg = Config()
-    if not Path(cfg.db_path).exists():
-        print(f'No database at {cfg.db_path}. Start the server once first, or set KM_DB_PATH.', file=sys.stderr)
+    if not cfg.database_url:
+        print('KM_DATABASE_URL is not set. Use the same value as the server.', file=sys.stderr)
         return 1
-    db = Database(cfg.db_path)
+    try:
+        db = Database(cfg.database_url, schema=cfg.db_schema, pool_size=1, max_overflow=0)
+    except Exception as e:
+        print(f'Cannot use the database: {e}', file=sys.stderr)
+        return 1
     try:
         name = set_admin(db, args.phone, args.revoke)
     except ValueError as e:
@@ -54,7 +58,7 @@ def main(argv=None):
         return 1
     finally:
         db.close()
-    print(f"{name} {'is no longer' if args.revoke else 'is now'} an admin (database: {cfg.db_path}).")
+    print(f"{name} {'is no longer' if args.revoke else 'is now'} an admin.")
     return 0
 
 
