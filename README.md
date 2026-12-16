@@ -4,8 +4,7 @@
 
 **A full-stack marketplace in six languages that helps farmers decide _when_, _where_ and _to whom_ to sell — live bidding, price forecasting on real mandi data, and a tool-using AI assistant.**
 
-<!-- TODO(owner): live link — after deploying (docs/DEPLOY.md), replace the line below with the URL -->
-Live demo: _not deployed yet_ · [Run it locally in one command](#-run-it) · [Results](#-results) · [Architecture](#%EF%B8%8F-architecture) · [API](docs/API.md)
+Live demo (static pages with sample data, no server): **https://vinay-alla.github.io/KISAN-MITRA/** · [Run it locally](#-run-it) · [Results](#-results) · [Architecture](#%EF%B8%8F-architecture) · [API](docs/API.md)
 
 <!-- TODO(owner): record docs/demo.gif (script in docs/DEMO_GIF.md), then uncomment:
 <img src="docs/demo.gif" alt="Farmer lists a lot, a buyer bids, the farmer accepts in real time" width="720" />
@@ -44,7 +43,8 @@ Built for Smart India Hackathon 2026, **Problem Statement 26132** (*strengthenin
 | Buyers shown in the sample list and their KYC badges, transport and storage providers, FPO members | **Sample data** |
 | Farmer-reported prices, "Is this price fair?" and ratings | **Real** with the backend, but only as good as the number of users reporting: a comparison needs reports from 3 farmers. Nothing is shown from invented data |
 | MSP figures (wheat, soybean, cotton) | **Hand-entered** and checked against the linked PIB press releases on 2 December 2026; they must be updated by hand each season. None shown for onion or tomato (no MSP) |
-| Payments, OTP, password reset | **Not built** |
+| Phone codes and password reset | **Built** with the backend. Here the codes go to a development sender; sending real SMS (MSG91) is written but **has never been run against the real service** |
+| Advance payments | Razorpay **test mode only**, off unless keys are set; tested against a stand-in, never against Razorpay. No refunds and no payouts to farmers |
 
 ## ✨ What it does
 
@@ -79,7 +79,7 @@ More: [login](docs/screenshots/login.jpg) · [quality grading](docs/screenshots/
 
 - **Race-safe trading.** Accepting a bid creates the order, locks the lot and declines rivals in one write transaction; pool capacity and truck seats are checked inside the same kind of transaction (a test fires eight bookings at two free seats).
 - **Optimistic UI, authoritative server.** Actions apply instantly, are sent in order, and the server's answer wins; other users' changes arrive over SSE, published only after the database commit.
-- **Standard-library backend.** Routing, auth (PBKDF2, revocable signed sessions, rate limits), SSE, the Claude tool loop and BM25 retrieval — no packages to install.
+- **Small, explicit backend.** FastAPI on PostgreSQL and Redis, with our own auth (PBKDF2, revocable signed sessions, rate limits), the Claude tool loop and BM25 retrieval.
 - **Honest ML.** Time-ordered splits with a test that fails if a feature can see the future; the model is chosen per market on validation data only; synthetic data cannot overwrite published results.
 - **Bounded agent.** Read-only tools, caps on steps, tool calls and time, forced-schema grading re-validated by the server, no name, phone or village sent to the model.
 - **Escape by default** templates, with a test that renders every page with hostile input.
@@ -250,14 +250,14 @@ CI runs all of these (except the long simulation) and builds the Docker image.
 
 - The forecasting model does not beat simple baselines overall, and the committed data is out of date; price data after October 2025 is thin in the source copy.
 - The assistant and photo grading have not been evaluated against the live API or labelled photos.
-- In-process events: one server instance only (Redis for live events is step P4). The database is PostgreSQL, so the data layer itself can be shared. No TLS of its own (use a proxy), OTP, password reset or payments.
+- Never deployed to a real host: only the static demo is online. Razorpay, MSG91, data.gov.in, Claude and S3 storage have been tested against stand-ins only. The server has no TLS of its own (use a proxy, or the Compose `tls` profile).
 - Hindi, Bengali, Marathi, Telugu and Tamil cover the fixed interface text (tests enforce that no English label sits in a page template untranslated). Still English: the sell/hold advice sentences generated in `js/logic.js`, sample-data names, descriptions and advisories (weather, soil), units and dates, and text written by other users (buyer names, notes). The translations were largely written with an AI assistant and **have not been reviewed by a native speaker**.
 - Voice input and spoken replies depend on what the browser and device offer for each language, and have not been tested with recorded speech.
 - Without a backend, data stays in the browser and can be edited by whoever uses it. The demand board, ratings, farmer-reported prices and the offline outbox need the backend.
 - Ratings and the fair-price check start empty: they become useful only once enough real users take part. Reputation is shown as "new" until 3 ratings.
 - The crop health check is not a diagnosis: it has not been tested on labelled field photos, its reference notes are unreviewed, and the filter that removes pesticide names and doses is a word list that can miss things.
 - Speaking a lot depends on the browser's speech recognition (not available in every browser; typing works everywhere). The browser may send audio to its maker, and with a Claude key the words go to Anthropic.
-- Payment is confirmed by the farmer's tap; the app does not move money.
+- Payment is confirmed by the farmer's tap. Apart from the optional test-mode advance, the app does not move money.
 - The earnings comparison depends on prices having been collected on the sale day (it cannot be filled in afterwards from this server's data), averages all reporting markets rather than the nearest one, and ignores grade.
 - Forward contracts rest on trust: a default only shows on a profile, and a person who opens a new account starts clean (sign-up does not verify identity). Disputed claims wait until an admin decides them, on the evidence the two sides typed. The delivery day of a formula price is the day either side marks the order delivered. Contract actions need a connection (they are not queued offline).
 - Chat messages and photos are stored unencrypted in the server's database, and chat notifications reach a closed app only as in-app notices on next open (no push). Admins can read a chat only if someone reported it.
@@ -268,8 +268,8 @@ CI runs all of these (except the long simulation) and builds the Docker image.
 - [ ] Fresh daily data and a scheduled retrain (workflow included, needs a data.gov.in key)
 - [ ] Add arrivals, weather and policy features; judge the model per crop and horizon
 - [ ] Measure grading and assistant quality on a labelled set
-- [ ] PostgreSQL and a shared event bus to run more than one instance
-- [ ] OTP sign-in, UPI payments, SMS / WhatsApp notifications
+- [ ] Check SMS, payments, prices and AI against the real services
+- [ ] Live payments, refunds and payouts (needs a payment and licensing decision); WhatsApp notifications
 
 ## 👥 Team & context
 
