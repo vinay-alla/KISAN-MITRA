@@ -1,4 +1,5 @@
 """Background work: the jobs themselves, the scheduler that queues them (once, however many run) and the worker that runs them."""
+import itertools
 import time
 import unittest
 from unittest import mock
@@ -15,6 +16,8 @@ from server.util import now_ms
 from server.worker import make_worker
 
 DAY = 86_400_000
+
+PHONE_NUMBERS = itertools.count(500000000)
 
 
 class JobCase(unittest.TestCase):
@@ -42,8 +45,8 @@ class JobCase(unittest.TestCase):
                 registry.remove(job_id, delete_job=True)
         self.addCleanup(self.queue.connection.close)
 
-    def user(self, n=1):
-        phone = f'9{500000000 + int(time.time() * 1000) % 100000000 + n:09d}'
+    def user(self):
+        phone = f'9{next(PHONE_NUMBERS):09d}'          # in order, not from the clock: two users can be made in the same millisecond
         self.app.db.write("INSERT INTO users(role, full_name, name, phone, phone_display, password_hash, language, created_at) VALUES ('farmer', 'J', 'J', ?, ?, 'x', 'English', ?)", (phone, phone, now_ms()))
         uid = self.app.db.one('SELECT id FROM users WHERE phone = ?', (phone,))['id']
         return uid
@@ -53,6 +56,10 @@ class JobCase(unittest.TestCase):
 
 
 class Cleaning(JobCase):
+    def test_two_users_made_in_the_same_millisecond_get_different_phones(self):
+        with mock.patch.object(time, 'time', return_value=time.time()):
+            self.assertNotEqual(self.user(), self.user())
+
     def test_old_sessions_are_deleted_and_current_ones_kept(self):
         uid = self.user()
         for sid, expires in (('old', now_ms() - 3 * DAY), ('recent', now_ms() - 3600_000), ('live', now_ms() + DAY)):
@@ -62,7 +69,7 @@ class Cleaning(JobCase):
         self.assertEqual(left, {'recent', 'live'}, 'a session that only just expired stays for a day, so a "session expired" message can still be explained')
 
     def test_old_notifications_are_deleted_after_the_retention_period(self):
-        uid = self.user(2)
+        uid = self.user()
         keep = self.cfg.notification_keep_days
         for title, age in (('ancient', (keep + 5) * DAY), ('fresh', DAY)):
             self.app.db.write("INSERT INTO notifications(user_id, kind, title, created_at) VALUES (?, 'x', ?, ?)", (uid, title, now_ms() - age))
@@ -80,7 +87,7 @@ class Simple(JobCase):
         self.assertEqual(jobs.price_check(self.app), 0)
 
     def test_the_demo_reset_does_nothing_outside_demo_mode(self):
-        uid = self.user(3)
+        uid = self.user()
         self.assertIsNone(jobs.reset_demo(self.app))
         self.assertIsNotNone(self.app.db.one('SELECT id FROM users WHERE id = ?', (uid,)))
 
@@ -124,7 +131,7 @@ class Scheduling(JobCase):
         self.assertIn('reset_demo', demo)
 
     def test_a_worker_runs_what_the_scheduler_queued(self):
-        uid = self.user(6)
+        uid = self.user()
         self.app.db.write('INSERT INTO sessions(id, user_id, created_at, expires_at) VALUES (?,?,?,?)', ('sched-old', uid, now_ms() - 9 * DAY, now_ms() - 8 * DAY))
         self.scheduler().tick()
         self.work()
