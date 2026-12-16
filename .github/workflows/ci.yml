@@ -52,6 +52,8 @@ jobs:
     env:
       KM_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
       KM_TEST_REDIS_URL: redis://localhost:6379/0
+      KM_TEST_HANG_DUMP: '600'     # a run still going after 10 minutes prints every thread's stack and fails (the suite takes about 4)
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -69,7 +71,7 @@ jobs:
       # SQLAlchemy, Alembic and the PostgreSQL driver, then Web Push encryption.
       - run: pip install -r requirements.txt -r requirements-push.txt -r requirements-dev.txt
       # The server tests, including the 20-at-once tests and the two-server-instance tests, run against the PostgreSQL 16 and Redis 7 services above.
-      - run: python -m unittest discover -s server/tests -t .
+      - run: python -m unittest discover -v -s server/tests -t .       # -v names each test, so the last line says where it stopped
       # The same tables, built by the migration, must match the models (also tested above); try upgrade and downgrade once more from the CLI.
       - run: |
           export KM_DATABASE_URL=$KM_TEST_DATABASE_URL
