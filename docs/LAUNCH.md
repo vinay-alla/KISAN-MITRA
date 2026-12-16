@@ -45,7 +45,8 @@ Legend: ☐ not done · ☑ done and checked on this machine (where, and how, is
 
 - ☑ Server, contract, front-end, type and browser tests on this machine (counts in the README and PROGRESS.md).
 - ☐ `bash scripts/clean_copy_check.sh <commit>`: the same, in a fresh checkout of the commit, which proves nothing depends on files that are only on one machine.
-- ☐ CI green on GitHub (the workflow has never run: nothing was pushed).
+- ☐ CI green on GitHub (pull request 1).
+- ☑ Real-mode rehearsal on this machine (16 December 2026): `python scripts/rehearsal.py --database <an empty database> --redis <an unused Redis database>`: demo mode off, consent and phone codes required, web server, worker and scheduler; two sign-ups, a lot, a bid delivered live, the order to the end, data download, deletion. 32 checks passed. Codes went to a file, not SMS; no AI or price keys. ☐ Repeat on the real host with a real SMS sender.
 - ☐ `bash scripts/security_scan.sh`.
 - ☐ A person who did not write it signs up as a farmer, lists a lot, and a second person bids, on the real host, with a real phone. Watch the logs while they do.
 
