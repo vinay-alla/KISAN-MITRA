@@ -41,6 +41,8 @@ jobs:
     env:
       KM_TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
       KM_TEST_REDIS_URL: redis://localhost:6379/0
+      KM_TEST_HANG_DUMP: '600'
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,6 +53,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # pg_dump and pg_restore of the same major version as the database service (16), taken from the same image: the runner's own client is newer,
+      # and a newer client writes settings an older server rejects. The backup tools only use stdin, stdout and PGPASSWORD, which the wrappers pass on.
+      - run: |
+          mkdir -p "$RUNNER_TEMP/pg16"
+          for tool in pg_dump pg_restore; do
+            printf '#!/bin/sh\nexec docker run --rm -i --network host -e PGPASSWORD postgres:16 %s "$@"\n' "$tool" > "$RUNNER_TEMP/pg16/$tool"
+            chmod +x "$RUNNER_TEMP/pg16/$tool"
+          done
+          echo "$RUNNER_TEMP/pg16" >> "$GITHUB_PATH"
       - run: pip install -r requirements.txt -r requirements-push.txt -r requirements-dev.txt
       - run: python -m unittest discover -s server/tests -t .
       - run: python -m unittest discover -s ml/tests -t .
