@@ -19,3 +19,7 @@ playwright-report
 playwright.config.js
 tsconfig.json
 .venv
+# database backups must never be built into the image
+backups
+backup.log
+.env.*

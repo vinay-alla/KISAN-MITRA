@@ -210,6 +210,21 @@ jobs:
       - if: always()
         run: docker logs km; docker logs km-worker; docker logs km-scheduler
 
+  own-linux-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # What an operator runs on a Linux server of their own, HTTPS included (for localhost Caddy makes its own certificate).
+      - run: bash deploy/setup.sh localhost
+      - run: |
+          for i in $(seq 1 30); do curl -fsk https://localhost/readyz && break; sleep 2; done
+          curl -fsk https://localhost/readyz | grep -q '"status": "ready"'
+          curl -fsk https://localhost/api/health | grep -q '"demoMode": false'
+          bash deploy/backup.sh
+      - if: always()
+        run: docker compose --profile tls logs --tail 100
+
   security:
     runs-on: ubuntu-latest
     steps:

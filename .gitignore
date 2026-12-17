@@ -39,3 +39,5 @@ playwright-report/
 
 # Local Python environment for the server packages (requirements.txt)
 .venv/
+backups/
+backup.log
