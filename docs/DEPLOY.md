@@ -31,16 +31,37 @@ blueprint has not been tried on Render yet. The web service gets the database ad
 
 **Moving an existing SQLite database:** see "Copying an old SQLite database" below.
 
-## B. Any Linux server with Docker
+## B. Your own Linux server with Docker (real use)
+
+You need: a server with [Docker and the Compose plugin](https://docs.docker.com/engine/install/) and `git`, a domain name
+whose DNS record points at it, and ports 80 and 443 open. 2 GB of memory is a sensible start (not measured on a server).
 
 ```bash
-git clone https://github.com/vinay-alla/KISAN-MITRA.git && cd KISAN-MITRA
-cp .env.example .env          # edit: keys, KM_ADMIN_KEY, DOMAIN, KM_TRUST_PROXY=1, KM_BIND=127.0.0.1
-docker compose --profile tls up -d --build      # Caddy obtains HTTPS certificates for $DOMAIN
+git clone https://github.com/vinay-alla/KISAN-MITRA.git
+cd KISAN-MITRA
+bash deploy/setup.sh app.example.com      # your domain
 ```
 
-Point your domain's DNS at the server first. Without a domain, `docker compose up -d --build` serves port 8800;
-leave `KM_TRUST_PROXY=0` and `KM_BIND` unset in that case.
+The script writes `.env` with new random passwords (never over an existing one), with demo mode off and consent required,
+builds and starts everything with HTTPS, waits until the server is ready and prints the settings check. **Copy `.env`
+somewhere safe.** It refuses to start with demo mode or `KM_DEV_SMS` on, so do not copy a development `.env` here.
+
+Then:
+
+1. **Phone codes.** Nobody can sign up without them. With an MSG91 account and an approved (DLT) template:
+   `bash deploy/setup.sh sms` asks for the key (not shown) and the template id. Sign yourself up with a real phone to
+   check it: the MSG91 call has never been run against the real service.
+2. **Live prices.** `bash deploy/setup.sh key DATA_GOV_IN_API_KEY`. The same command with `ANTHROPIC_API_KEY` turns the
+   assistant on (it costs money per request).
+3. **Admin.** Sign up in the app, then `docker compose exec kisan-mitra python scripts/make_admin.py <your phone>`.
+4. **Backups.** `bash deploy/backup.sh` writes a checked dump into `backups/` and keeps 14. Run it daily from cron (the
+   setup prints the line) and copy the files to another machine; a backup on the same disk is lost with the disk.
+5. **Updates.** Run a backup, then `git pull && bash deploy/setup.sh up`.
+
+If the server already has its own proxy (nginx), put `KM_TLS=0` before the command: the app then listens on
+`127.0.0.1:8800` only, and your proxy must send `X-Forwarded-For` and `X-Forwarded-Proto`.
+
+The rest of what a real launch needs is in [LAUNCH.md](LAUNCH.md).
 
 ## What runs
 
