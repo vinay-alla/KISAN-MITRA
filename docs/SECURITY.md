@@ -25,7 +25,7 @@ What the server and the page do to protect people, what was scanned and found, a
 |---|---|
 | `pip-audit` on `requirements.txt`, `requirements-push.txt`, `requirements-dev.txt` | no known vulnerabilities |
 | `npm audit` | 0 vulnerabilities |
-| `bandit` on `server/`, `scripts/`, `ml/` (11,280 lines), medium and high | 0 high. 9 medium "URL open" warnings (B310): each opens a configured http(s) base address, now checked at start, marked `# nosec B310`. 47 medium "SQL string" warnings (B608): reviewed, all interpolate code constants or placeholder lists, none a request value |
+| `bandit` on `server/`, `scripts/`, `ml/` (11,280 lines), medium and high | 0 high. 9 medium "URL open" warnings (B310): each opens a configured http(s) base address, now checked at start, marked `# nosec B310`. 49 medium "SQL string" warnings (B608): reviewed (the newest two: table names read from the database's own catalogue in `scripts/restore_check.py`, and table and column names from constants in `server/privacy.py`), all interpolate code constants, catalogue names or placeholder lists, none a request value; values are always bound |
 | Secret patterns in tracked files (AWS keys, private keys, `rzp_live_`, Anthropic, Slack and GitHub tokens) and tracked `.env` files | none |
 
 The scans are in CI (`security` job) and cover only what they know about: they do not replace a review by a person who attacks systems for a living.

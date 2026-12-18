@@ -44,10 +44,10 @@ Legend: ☐ not done · ☑ done and checked on this machine (where, and how, is
 ## 5. Checks to run once on the final commit
 
 - ☑ Server, contract, front-end, type and browser tests on this machine (counts in the README and PROGRESS.md).
-- ☐ `bash scripts/clean_copy_check.sh <commit>`: the same, in a fresh checkout of the commit, which proves nothing depends on files that are only on one machine.
-- ☐ CI green on GitHub (pull request 1).
+- ☑ `bash scripts/clean_copy_check.sh <commit>`: the same, in a fresh checkout of the commit, which proves nothing depends on files that are only on one machine. 16 December 2026, merged `main` (40d0fe8): server 636, contract (five passes), ML 36, front end 314, types clean; the 28 browser tests passed on the same code in the working folder.
+- ☑ CI green on GitHub: every check on pull requests 1 to 4 and on `main` (17 December 2026), including the job that runs `deploy/setup.sh` on Linux with HTTPS. ☐ Not yet run on your own server.
 - ☑ Real-mode rehearsal on this machine (16 December 2026): `python scripts/rehearsal.py --database <an empty database> --redis <an unused Redis database>`: demo mode off, consent and phone codes required, web server, worker and scheduler; two sign-ups, a lot, a bid delivered live, the order to the end, data download, deletion. 32 checks passed. Codes went to a file, not SMS; no AI or price keys. ☐ Repeat on the real host with a real SMS sender.
-- ☐ `bash scripts/security_scan.sh`.
+- ☑ `bash scripts/security_scan.sh` (16 December 2026): no known vulnerable packages, no committed secrets, 0 high-severity findings; the medium SQL-string warnings are reviewed in [SECURITY.md](SECURITY.md).
 - ☐ A person who did not write it signs up as a farmer, lists a lot, and a second person bids, on the real host, with a real phone. Watch the logs while they do.
 
 ## 6. What the first week should include
