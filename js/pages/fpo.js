@@ -149,7 +149,7 @@ export function renderFPO() {
     root.querySelector('#fpo-toggle').addEventListener('click', () => {
       const next = !store.get().fpoJoined;
       store.set({ fpoJoined: next });
-      toast(next ? `Joined ${F.name}` : 'Left the FPO', { tone: 'success', icon: 'users' });
+      toast(next ? tf('Joined {name}', { name: F.name }) : 'Left the FPO', { tone: 'success', icon: 'users' });
       navigateTo('#/fpo', true);
     });
     wirePools(root.querySelector('#pools-section'), store.get().fpoJoined);

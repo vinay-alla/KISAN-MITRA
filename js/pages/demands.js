@@ -90,7 +90,7 @@ export function renderDemands() {
           <h3 class="font-extrabold text-lg mb-1">${t('Offer a lot for this demand')}</h3>
           <p class="text-xs text-muted-foreground mb-3">${esc(d.buyer)} · ${esc(t(d.crop))} ${esc(d.quantity)} qtl · ${t('up to')} ${inr(d.price)}/qtl. ${t('The buyer is told about your lot and can bid on it. Nothing is sold until you accept a bid.')}</p>
           <label for="sd-lot" class="text-xs font-bold text-muted-foreground">${t('Your lot')}</label>
-          <select id="sd-lot" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-2">${lots.map((l) => `<option value="${esc(l.id)}">${esc(l.id)} · ${esc(l.quantity)} ${esc(l.unit)} · ${esc(t(l.grade))}</option>`).join('')}</select>
+          <select id="sd-lot" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-2">${lots.map((l) => `<option value="${esc(l.id)}">${esc(l.id)} · ${esc(l.quantity)} ${esc(t(l.unit))} · ${esc(t(l.grade))}</option>`).join('')}</select>
           <p id="sd-error" class="text-xs text-destructive font-semibold min-h-[1rem] mb-2" role="alert"></p>
           <div class="flex gap-2"><button type="button" data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Cancel')}</button>
           <button type="submit" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Send')}</button></div>

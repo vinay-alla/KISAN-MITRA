@@ -48,11 +48,11 @@ export function renderBrowseLots() {
           </div>
         </div>
         <div class="grid grid-cols-3 gap-2 mt-3 text-center text-xs">
-          <div class="bg-muted rounded-lg p-2"><div class="text-[9px] text-muted-foreground">${t('Quantity')}</div><div class="font-bold">${l.quantity} ${l.unit}</div></div>
+          <div class="bg-muted rounded-lg p-2"><div class="text-[9px] text-muted-foreground">${t('Quantity')}</div><div class="font-bold">${l.quantity} ${esc(t(l.unit))}</div></div>
           <div class="bg-muted rounded-lg p-2"><div class="text-[9px] text-muted-foreground">${t('Grade')}</div><div class="font-bold">${esc(t(l.grade))}</div></div>
           <div class="bg-muted rounded-lg p-2"><div class="text-[9px] text-muted-foreground">${t('Distance')}</div><div class="font-bold">${l.distance}</div></div>
         </div>
-        <div class="text-xs text-muted-foreground mt-2">${esc(l.location)} · Harvest ${esc(l.harvestDate)}</div>
+        <div class="text-xs text-muted-foreground mt-2">${esc(l.location)} · ${esc(tf('Harvest {date}', { date: l.harvestDate }))}</div>
         ${l.farmerLotId ? `<div class="text-[10px] font-semibold text-sky mt-1.5">${icon('trending', 'w-3 h-3 inline mr-0.5')}${t('Open for bidding — other buyers may be competing')}</div>` : ''}
         <button data-offer="${l.id}" class="w-full mt-3 bg-primary text-primary-foreground text-sm font-bold py-2.5 rounded-xl hover:opacity-90 transition">${l.farmerLotId ? t('Place Bid') : t('Make Offer')}</button>
         ${l.farmerLotId && isRemote() ? `<button data-contract="${esc(l.id)}" class="w-full mt-2 border border-primary text-primary text-sm font-bold py-2 rounded-lg hover:bg-primary-light transition">${t('Offer forward contract')}</button>` : ''}
@@ -75,10 +75,10 @@ export function renderBrowseLots() {
         openModal(`
           <div class="p-5">
             <h3 class="font-extrabold text-lg mb-1">${bidding ? 'Place a Bid' : 'Make an Offer'}</h3>
-            <p class="text-sm text-muted-foreground mb-4">${esc(t(lot.crop))} · ${lot.quantity} ${lot.unit} ${esc(tf('from {name}', { name: lot.farmer }))}${bidding ? ` — ${t('visible to the farmer alongside other buyers’ bids')}` : ''}</p>
+            <p class="text-sm text-muted-foreground mb-4">${esc(t(lot.crop))} · ${lot.quantity} ${esc(t(lot.unit))} ${esc(tf('from {name}', { name: lot.farmer }))}${bidding ? ` — ${t('visible to the farmer alongside other buyers’ bids')}` : ''}</p>
             <label class="text-xs font-bold text-muted-foreground">${bidding ? 'Your Bid Price (per quintal)' : 'Your Offer Price (per quintal)'}</label>
             <input id="offer-price" type="number" min="1" value="${esc(lot.askingPrice)}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />
-            <label class="text-xs font-bold text-muted-foreground">Quantity Required (${lot.unit})</label>
+            <label class="text-xs font-bold text-muted-foreground">${esc(tf('Quantity Required ({unit})', { unit: t(lot.unit) }))}</label>
             <input id="offer-qty" type="number" min="1" value="${esc(lot.quantity)}" max="${esc(lot.quantity)}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-2" />
             <p class="text-xs text-destructive font-semibold min-h-[1rem] mb-2" data-form-error role="alert"></p>
             <div class="flex gap-2">
@@ -91,7 +91,7 @@ export function renderBrowseLots() {
             const qty = toNumber(m.querySelector('#offer-qty').value, 0);
             const errEl = m.querySelector('[data-form-error]');
             if (!(price > 0)) { errEl.textContent = 'Enter a price above zero.'; m.querySelector('#offer-price').focus(); return; }
-            if (!(qty > 0) || qty > lot.quantity) { errEl.textContent = `Enter a quantity between 1 and ${lot.quantity} ${lot.unit}.`; m.querySelector('#offer-qty').focus(); return; }
+            if (!(qty > 0) || qty > lot.quantity) { errEl.textContent = tf('Enter a quantity between 1 and {max} {unit}.', { max: lot.quantity, unit: t(lot.unit) }); m.querySelector('#offer-qty').focus(); return; }
             store.addOffer({
               id: newId('OFR'),
               lotId: lot.id, farmerLotId: lot.farmerLotId || null, crop: lot.crop, farmer: lot.farmer, quantity: qty, unit: lot.unit,
@@ -99,7 +99,7 @@ export function renderBrowseLots() {
               buyer: currentBuyer().company, buyerId: D.BUYERS.find((b) => b.name === currentBuyer().company)?.id || null,
             });
             closeModal();
-            toast(bidding ? `Bid submitted on ${lot.farmer}'s lot` : `Offer sent to ${lot.farmer}`, { tone: 'success', icon: 'checkCircle' });
+            toast(bidding ? tf("Bid submitted on {name}'s lot", { name: lot.farmer }) : tf('Offer sent to {name}', { name: lot.farmer }), { tone: 'success', icon: 'checkCircle' });
             navigateTo('#/offers', true);
           }),
         });

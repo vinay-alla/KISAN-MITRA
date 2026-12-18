@@ -1,7 +1,7 @@
 // @ts-check
 // The lots page.
 import * as D from '../data.js';
-import { t } from '../i18n.js';
+import { t, tf } from '../i18n.js';
 import { icon } from '../icons.js';
 import { allLots } from '../remote.js';
 import { store } from '../store.js';
@@ -33,8 +33,8 @@ export function renderLots() {
             <span class="font-bold">${esc(t(lot.crop))}</span>
             <span class="text-[10px] font-bold px-2 py-1 rounded-full ${statusTone(status)}">${esc(t(status))}</span>
           </div>
-          <div class="text-xs text-muted-foreground">${lot.quantity} ${lot.unit} · ${esc(t(lot.grade))}</div>
-          <div class="text-xs text-muted-foreground">${lot.id} · Harvest ${esc(lot.harvestDate)}</div>
+          <div class="text-xs text-muted-foreground">${lot.quantity} ${esc(t(lot.unit))} · ${esc(t(lot.grade))}</div>
+          <div class="text-xs text-muted-foreground">${lot.id} · ${esc(tf('Harvest {date}', { date: lot.harvestDate }))}</div>
         </div>
         ${icon('chevronRight', 'w-4 h-4 text-muted-foreground shrink-0')}
       </a>`;
@@ -117,7 +117,7 @@ export function renderLots() {
             const grade = m.querySelector('#nl-grade').value;
             const date = m.querySelector('#nl-date').value;
             const location = m.querySelector('#nl-location').value.trim().slice(0, 80) || currentFarmer().location;
-            if (!(qty > 0) || qty > 100000) { m.querySelector('[data-form-error]').textContent = 'Enter a quantity between 1 and 100,000 quintals.'; m.querySelector('#nl-qty').focus(); return; }
+            if (!(qty > 0) || qty > 100000) { m.querySelector('[data-form-error]').textContent = t('Enter a quantity between 1 and 100,000 quintals.'); m.querySelector('#nl-qty').focus(); return; }
             let id;
             do { id = newId('LOT'); } while (findLot(id));
             const newLot = {
