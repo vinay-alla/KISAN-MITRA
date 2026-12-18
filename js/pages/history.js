@@ -38,12 +38,12 @@ export function renderHistory() {
 
     if (isBuyer) {
       store.get().offers.forEach((o) => entries.push({ sort: 3, html: row('package', 'bg-primary/10 text-primary', `${t('Offer:')} ${esc(t(o.crop))}`, `${o.lotId} · ${t(o.status)}`, inr(o.amount), o.date) }));
-      allOrders().forEach((o) => entries.push({ sort: 2, html: row('truck', 'bg-accent/20 text-accent-foreground', `${esc(t(o.crop))} · ${o.quantity} ${o.unit}`, `${o.id} · ${t(D.ORDER_STAGES[o.stage])}`, inr(o.amount), o.date) }));
+      allOrders().forEach((o) => entries.push({ sort: 2, html: row('truck', 'bg-accent/20 text-accent-foreground', `${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}`, `${o.id} · ${t(D.ORDER_STAGES[o.stage])}`, inr(o.amount), o.date) }));
     } else {
-      allLots().forEach((l) => entries.push({ sort: 1, html: row('package', 'bg-primary/10 text-primary', tf('{crop} Lot Created', { crop: t(l.crop) }), `${l.id} · ${l.quantity} ${l.unit} · ${esc(t(l.grade))}`, '', l.harvestDate) }));
+      allLots().forEach((l) => entries.push({ sort: 1, html: row('package', 'bg-primary/10 text-primary', tf('{crop} Lot Created', { crop: t(l.crop) }), `${l.id} · ${l.quantity} ${esc(t(l.unit))} · ${esc(t(l.grade))}`, '', l.harvestDate) }));
       allOrders().forEach((o) => {
         const paid = o.stage >= D.ORDER_STAGES.length - 1;
-        entries.push({ sort: 3, html: row(paid ? 'checkCircle' : 'truck', paid ? 'bg-primary/10 text-primary' : 'bg-accent/20 text-accent-foreground', `${esc(t(o.crop))} · ${o.quantity} ${o.unit}`, `${o.id} · ${esc(o.buyer)}`, inr(o.amount), t(D.ORDER_STAGES[o.stage])) });
+        entries.push({ sort: 3, html: row(paid ? 'checkCircle' : 'truck', paid ? 'bg-primary/10 text-primary' : 'bg-accent/20 text-accent-foreground', `${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}`, `${o.id} · ${esc(o.buyer)}`, inr(o.amount), t(D.ORDER_STAGES[o.stage])) });
       });
     }
 

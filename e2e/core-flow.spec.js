@@ -339,6 +339,10 @@ test('a farmer creates a lot from a sentence, checks the fields and saves it (Hi
   const response = await saved;
   expect(response.status()).toBe(201);
   expect((await response.json()).lot).toMatchObject({ crop: 'Onion', quantity: 50, grade: 'Grade A', location: 'Lasalgaon' });
+  await page.goto(`${APP}index.html?hi#/lots`);
+  await expect(page.locator('#app-main')).toContainText('50 क्विंटल');          // the size and unit are in the chosen language
+  await expect(page.locator('#app-main')).not.toContainText('Quintals');
+  await expect(page.locator('#app-main')).not.toContainText('Harvest');
   expect(errors).toEqual([]);
 });
 

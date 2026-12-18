@@ -454,7 +454,7 @@ export function receiptModalHtml(o, farmer) {
       <div class="space-y-1.5 text-sm">
         <div class="flex justify-between"><span class="text-muted-foreground">${t('Order ID')}</span><span class="font-semibold">${o.id}</span></div>
         <div class="flex justify-between"><span class="text-muted-foreground">${t('Lot')}</span><span class="font-semibold">${o.lotId}</span></div>
-        <div class="flex justify-between"><span class="text-muted-foreground">${t('Crop')}</span><span class="font-semibold">${esc(t(o.crop))} · ${o.quantity} ${o.unit}</span></div>
+        <div class="flex justify-between"><span class="text-muted-foreground">${t('Crop')}</span><span class="font-semibold">${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}</span></div>
         <div class="flex justify-between"><span class="text-muted-foreground">${t('Buyer')}</span><span class="font-semibold">${esc(o.buyer)}</span></div>
         <div class="flex justify-between"><span class="text-muted-foreground">${t('Farmer')}</span><span class="font-semibold">${esc(farmer.fullName)}</span></div>
         <div class="flex justify-between"><span class="text-muted-foreground">${t('Rate')}</span><span class="font-semibold">${inr(o.rate)}/qtl</span></div>
@@ -492,7 +492,7 @@ export function openPrintableReceipt(o, farmer) {
     <p>Receipt #${o.id}-RCPT<span class="paid">${t('PAID')}</span></p>
     <div class="row"><span>${t('Order ID')}</span><b>${o.id}</b></div>
     <div class="row"><span>${t('Lot')}</span><b>${o.lotId}</b></div>
-    <div class="row"><span>${t('Crop')}</span><b>${esc(t(o.crop))} · ${o.quantity} ${o.unit}</b></div>
+    <div class="row"><span>${t('Crop')}</span><b>${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}</b></div>
     <div class="row"><span>${t('Buyer')}</span><b>${esc(o.buyer)}</b></div>
     <div class="row"><span>${t('Farmer')}</span><b>${esc(farmer.fullName)}</b></div>
     <div class="row"><span>${t('Rate')}</span><b>${inr(o.rate)}/qtl</b></div>
@@ -960,7 +960,7 @@ export function openRatingModal({ order, asFarmer, onDone }) {
   openModal(`
     <form class="p-5" id="rate-form" novalidate>
       <h3 class="font-extrabold text-lg mb-1">${t(asFarmer ? 'Rate this buyer' : 'Rate this farmer')}</h3>
-      <p class="text-xs text-muted-foreground mb-3">${esc(t(order.crop))} · ${esc(order.quantity)} ${esc(order.unit)} · ${esc(order.id)}</p>
+      <p class="text-xs text-muted-foreground mb-3">${esc(t(order.crop))} · ${esc(order.quantity)} ${esc(t(order.unit))} · ${esc(order.id)}</p>
       <div class="flex gap-1 mb-3" role="radiogroup" aria-label="${t('Rating')}">
         ${[1, 2, 3, 4, 5].map((n) => `<button type="button" role="radio" aria-checked="false" data-star="${n}" aria-label="${n}" class="w-10 h-10 rounded-xl border border-border font-extrabold text-lg text-muted-foreground transition">${n}</button>`).join('')}
       </div>

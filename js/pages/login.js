@@ -239,7 +239,7 @@ export function renderLogin() {
     function apiErrorText(e) {
       if (e.code === 'role_mismatch') {
         const label = ROLE_LABEL[e.details?.role] || e.details?.role;
-        return `This number is registered as a ${label}. Choose "${label}" above to log in.`;
+        return tf('This number is registered as a {role}. Choose "{role}" above to log in.', { role: t(label) });
       }
       if (e.code === 'account_suspended') return `${t('This account is suspended.')} ${t('Reason')}: ${e.details?.reason || ''}`;
       return e.message || 'Something went wrong. Please try again.';
@@ -309,7 +309,7 @@ export function renderLogin() {
           const account = store.findAccount(phone);
           if (!account) { showError('No account found with this phone number. Create one first.'); return; }
           if (account.role && account.role !== role) {
-            showError(`This number is registered as a ${ROLE_LABEL[account.role] || account.role}. Choose "${ROLE_LABEL[account.role] || account.role}" above to log in.`);
+            showError(tf('This number is registered as a {role}. Choose "{role}" above to log in.', { role: t(ROLE_LABEL[account.role] || account.role) }));
             return;
           }
           setBusy(true);

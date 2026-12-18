@@ -82,8 +82,8 @@ export function renderHome() {
           ${cropBadge(lot.crop, 'w-14 h-14', 'w-7 h-7')}
           <div class="min-w-0">
             <div class="font-extrabold text-lg">${esc(t(lot.crop))}</div>
-            <div class="text-sm text-muted-foreground">${lot.quantity} ${lot.unit} · ${esc(t(lot.grade))}</div>
-            <div class="text-xs text-muted-foreground mt-0.5">Harvest: ${esc(lot.harvestDate)} · ${esc(lot.location)}</div>
+            <div class="text-sm text-muted-foreground">${lot.quantity} ${esc(t(lot.unit))} · ${esc(t(lot.grade))}</div>
+            <div class="text-xs text-muted-foreground mt-0.5">${esc(tf('Harvest: {date}', { date: lot.harvestDate }))} · ${esc(lot.location)}</div>
           </div>
         </div>
       `)}
@@ -199,7 +199,7 @@ export function renderHome() {
       openModal(`
         <div class="p-5">
           <h3 class="font-extrabold text-lg mb-3">${t('Edit Produce Lot')}</h3>
-          <label class="text-xs font-bold text-muted-foreground">Quantity (${lot.unit})</label>
+          <label class="text-xs font-bold text-muted-foreground">${esc(tf('Quantity ({unit})', { unit: t(lot.unit) }))}</label>
           <input id="el-qty" type="number" min="1" value="${esc(lot.quantity)}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />
           <label class="text-xs font-bold text-muted-foreground">${t('Grade')}</label>
           <select id="el-grade" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-4">
@@ -216,7 +216,7 @@ export function renderHome() {
         onMount: (m) => m.querySelector('#save-lot').addEventListener('click', () => {
           const qty = toNumber(m.querySelector('#el-qty').value, 0);
           const grade = m.querySelector('#el-grade').value;
-          if (!(qty > 0) || qty > 100000) { m.querySelector('[data-form-error]').textContent = 'Enter a quantity between 1 and 100,000 quintals.'; m.querySelector('#el-qty').focus(); return; }
+          if (!(qty > 0) || qty > 100000) { m.querySelector('[data-form-error]').textContent = t('Enter a quantity between 1 and 100,000 quintals.'); m.querySelector('#el-qty').focus(); return; }
           // Demo lots live in data.js; saving copies the lot into the farmer's own list (which wins in findLot).
           const edited = { ...lot, quantity: qty, grade };
           store.updateLot(edited);

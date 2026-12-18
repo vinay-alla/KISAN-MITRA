@@ -54,7 +54,7 @@ export function renderFpoOperatorHome() {
               <span class="font-bold">${esc(m.farmer)}</span>
               <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${fpoLotStatusTone(m.status)}">${esc(t(m.status))}</span>
             </div>
-            <div class="text-xs text-muted-foreground">${esc(t(m.crop))} · ${m.quantity} ${m.unit} · ${esc(t(m.grade))}</div>
+            <div class="text-xs text-muted-foreground">${esc(t(m.crop))} · ${m.quantity} ${esc(t(m.unit))} · ${esc(t(m.grade))}</div>
           </div>
         </div>`).join('')}
     </div>

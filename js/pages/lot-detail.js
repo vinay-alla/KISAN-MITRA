@@ -46,7 +46,7 @@ export function renderLotDetail(id) {
               ${bid.live ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky/15 text-sky">${t('Live')}</span>` : ''}
               ${bid.repKnown ? reputationChipHtml(bid.rep) : ''}
             </div>
-            <div class="text-xs text-muted-foreground mt-1">${bid.quantity} ${bid.unit} · ${bid.time}</div>
+            <div class="text-xs text-muted-foreground mt-1">${bid.quantity} ${esc(t(bid.unit))} · ${bid.time}</div>
           </div>
           <div class="text-right shrink-0">
             <div class="text-[10px] text-muted-foreground font-semibold">${t('Bid Price')}</div>
@@ -116,7 +116,7 @@ export function renderLotDetail(id) {
       <a href="#/lots" class="w-8 h-8 rounded-full ${hasHero ? 'bg-white/90 backdrop-blur' : 'border border-border'} flex items-center justify-center shrink-0">${icon('arrowLeft', 'w-4 h-4')}</a>
       <div>
         <h1 class="text-xl font-extrabold ${hasHero ? 'text-white drop-shadow-md' : ''}">${esc(t(lot.crop))} · ${lot.id}</h1>
-        <p class="text-sm ${hasHero ? 'text-white/90 drop-shadow' : 'text-muted-foreground'}">${lot.quantity} ${lot.unit} · ${esc(t(lot.grade))} · Harvest ${esc(lot.harvestDate)}</p>
+        <p class="text-sm ${hasHero ? 'text-white/90 drop-shadow' : 'text-muted-foreground'}">${lot.quantity} ${esc(t(lot.unit))} · ${esc(t(lot.grade))} · ${esc(tf('Harvest {date}', { date: lot.harvestDate }))}</p>
       </div>
       <span class="ml-auto text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${hasHero ? 'bg-white/90 backdrop-blur text-foreground' : statusTone(status)}">${esc(t(status))}</span>
     </div>

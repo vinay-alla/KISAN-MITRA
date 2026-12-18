@@ -49,7 +49,7 @@ export function renderMyOffers() {
       <div class="card p-4">
         <div class="flex items-center justify-between">
           <div>
-            <div class="font-bold">${esc(t(o.crop))} · ${o.quantity} ${o.unit}</div>
+            <div class="font-bold">${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}</div>
             <div class="text-xs text-muted-foreground">${o.id} · ${esc(o.farmer)} · ${o.date}</div>
           </div>
           <span class="text-[10px] font-bold px-2 py-1 rounded-full ${offerStatusTone(o.status)}">${esc(t(o.status))}</span>

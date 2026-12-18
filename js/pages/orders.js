@@ -51,7 +51,7 @@ export function renderOrders() {
       <div class="card p-4">
         <div class="flex items-center justify-between">
           <div>
-            <div class="font-bold">${esc(t(o.crop))} · ${o.quantity} ${o.unit}</div>
+            <div class="font-bold">${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}</div>
             <div class="text-xs text-muted-foreground">${o.id} · ${o.lotId} · ${o.date}</div>
           </div>
           <div class="text-right">
@@ -103,7 +103,7 @@ export function renderOrders() {
       }));
       list.querySelectorAll('[data-record]').forEach((btn) => btn.addEventListener('click', () => {
         const o = orders.find((x) => x.id === btn.dataset.record);
-        const text = `Order ${o.id}\nLot: ${o.lotId}\nCrop: ${esc(t(o.crop))} (${o.quantity} ${o.unit})\nBuyer: ${esc(o.buyer)}\nRate: ${inr(o.rate)}/qtl\nAmount: ${inr(o.amount)}\nDate: ${o.date}`;
+        const text = `Order ${o.id}\nLot: ${o.lotId}\nCrop: ${esc(t(o.crop))} (${o.quantity} ${esc(t(o.unit))})\nBuyer: ${esc(o.buyer)}\nRate: ${inr(o.rate)}/qtl\nAmount: ${inr(o.amount)}\nDate: ${o.date}`;
         openModal(`
           <div class="p-5">
             <h3 class="font-extrabold text-lg mb-3">${t('Digital Transaction Record')}</h3>

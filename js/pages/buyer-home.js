@@ -58,7 +58,7 @@ export function renderBuyerHome() {
               ${l.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t('Verified')}</span>` : ''}
             </div>
             <div class="text-xs text-muted-foreground">${esc(l.farmer)}${l.fpo ? ` · ${esc(l.fpo)}` : ''}</div>
-            <div class="text-xs text-muted-foreground">${l.quantity} ${l.unit} · ${esc(t(l.grade))} · ${l.distance}</div>
+            <div class="text-xs text-muted-foreground">${l.quantity} ${esc(t(l.unit))} · ${esc(t(l.grade))} · ${l.distance}</div>
           </div>
           <div class="text-right shrink-0">
             <div class="font-extrabold text-primary">${inr(l.askingPrice)}</div>
