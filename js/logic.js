@@ -54,7 +54,7 @@ export function generateOptions(lot) {
     const km = parseInt(b.distance, 10) || 8;
     const gradeBonus = lot.grade === 'Premium Quality' && b.preferredGrades?.[0] === 'Premium Quality' ? 60 : 0;
     const reasons = [];
-    if (b.preferredGrades) reasons.push(`Matches this buyer's ${b.preferredGrades.join('/')} requirement for ${String(lot.crop).toLowerCase()}`);
+    if (b.preferredGrades) reasons.push({ key: "Matches this buyer's {grades} requirement for {crop}", params: { grades: b.preferredGrades, crop: lot.crop } });
     reasons.push(b.verified ? 'Verified buyer with strong reliability score' : 'Buyer reliability not verified — payment risk');
     opts.push({
       id: `buyer-${b.id}`, label: b.name, buyer: b.name, buyerId: b.id,
@@ -132,7 +132,7 @@ export function forecastVerdict(commodityName, forecast, today = new Date().toIS
 export function sellOrHoldAnalysis(commodity, lot, forecast = null, today = undefined) {
   const modelled = forecastVerdict(commodity.name, forecast, today);
   if (modelled) {
-    if (lot && lot.quantity) modelled.reasons.push({ key: 'Based on your lot of {qty} quintals — reassess if quantity or grade changes.', params: { qty: lot.quantity } });
+    if (lot && lot.quantity) modelled.reasons.push({ key: 'Based on your lot of {qty} {unit} — reassess if quantity or grade changes.', params: { qty: lot.quantity, unit: lot.unit || 'Quintals' } });
     return modelled;
   }
   const trend = Array.isArray(commodity.trend) ? commodity.trend : [];
@@ -147,20 +147,20 @@ export function sellOrHoldAnalysis(commodity, lot, forecast = null, today = unde
   if (commodity.forecast === 'falling') {
     verdict = 'SELL NOW';
     confidence = perishable ? 92 : 78;
-    reasons.push(`Prices have fallen ${Math.abs(change7d).toFixed(1)}% over the last week and the trend is still downward.`);
+    reasons.push({ key: 'Prices have fallen {pct}% over the last week and the trend is still downward.', params: { pct: Math.abs(change7d).toFixed(1) } });
     reasons.push(commodity.forecastNote);
     if (perishable) reasons.push('Perishable crop — waiting adds storage cost and quality-loss risk on top of falling prices.');
   } else if (commodity.forecast === 'rising') {
     if (perishable) {
       verdict = 'SELL SOON';
       confidence = 74;
-      reasons.push(`Prices are up ${change3d.toFixed(1)}% in the last 3 days — a strong window to sell.`);
+      reasons.push({ key: 'Prices are up {pct}% in the last 3 days — a strong window to sell.', params: { pct: change3d.toFixed(1) } });
       reasons.push('Perishable crop — the extra price upside rarely outweighs spoilage and quality loss beyond a few more days.');
       reasons.push(commodity.bestWindow);
     } else {
       verdict = 'HOLD';
       confidence = 81;
-      reasons.push(`Prices are up ${change3d.toFixed(1)}% in the last 3 days and still climbing.`);
+      reasons.push({ key: 'Prices are up {pct}% in the last 3 days and still climbing.', params: { pct: change3d.toFixed(1) } });
       reasons.push(commodity.forecastNote);
       reasons.push('Low spoilage risk for this crop — safe to hold a few more days for a better price.');
     }
@@ -172,7 +172,7 @@ export function sellOrHoldAnalysis(commodity, lot, forecast = null, today = unde
     if (!perishable) reasons.push('Low storage cost and steady demand make holding low-risk for this crop.');
   }
 
-  if (lot && lot.quantity) reasons.push(`Based on your lot of ${lot.quantity} ${lot.unit || 'Quintals'} — reassess if quantity or grade changes.`);
+  if (lot && lot.quantity) reasons.push({ key: 'Based on your lot of {qty} {unit} — reassess if quantity or grade changes.', params: { qty: lot.quantity, unit: lot.unit || 'Quintals' } });
   return { source: 'rules', verdict, confidence, change3d, change7d, reasons };
 }
 

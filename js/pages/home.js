@@ -1,7 +1,7 @@
 // @ts-check
 // The home page.
 import * as D from '../data.js';
-import { t, greet, tf } from '../i18n.js';
+import { t, greet, tf, reasonText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { getOptions, offerCancelWindow } from '../logic.js';
 import { allLots, allOrders } from '../remote.js';
@@ -32,7 +32,7 @@ function renderHomeEmpty(farmer) {
       <a href="#/market" class="text-xs font-bold text-white bg-primary/70 backdrop-blur px-2.5 py-1 rounded-full">${t('View Market')}</a>
     </div>
     <div class="px-4 md:px-6 mt-2 space-y-3">
-      ${D.ALERTS.slice(0, 3).map((a) => card(`<div class="flex-1 min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="font-bold text-sm">${a.title}</span><span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeTone(a.level)}">${a.level}</span></div><p class="text-sm text-muted-foreground mt-1">${a.desc}</p></div>`)).join('')}
+      ${D.ALERTS.slice(0, 3).map((a) => card(`<div class="flex-1 min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="font-bold text-sm">${esc(t(a.title))}</span><span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeTone(a.level)}">${esc(t(a.level))}</span></div><p class="text-sm text-muted-foreground mt-1">${esc(t(a.desc))}</p></div>`)).join('')}
     </div>
   `);
   return { html };
@@ -97,8 +97,8 @@ export function renderHome() {
           <div class="flex items-end justify-between gap-3 flex-wrap pr-20">
             <div>
               <div class="text-xl font-extrabold text-primary font-display">${t(alreadyAccepted ? 'OFFER ACCEPTED' : 'SELL NOW')}</div>
-              <div class="text-sm font-semibold mt-0.5">${best.label}</div>
-              <div class="text-xs text-muted-foreground mt-0.5">${best.pickup}</div>
+              <div class="text-sm font-semibold mt-0.5">${esc(t(best.label))}</div>
+              <div class="text-xs text-muted-foreground mt-0.5">${esc(t(best.pickup))}</div>
             </div>
             <div class="text-right">
               <div class="text-[11px] text-muted-foreground font-semibold">${t('Expected Net Return')}</div>
@@ -109,7 +109,7 @@ export function renderHome() {
           <div class="border-t border-primary/20 mt-4 pt-3">
             <div class="text-xs font-bold mb-2">${t('Why this option?')}</div>
             <ul class="space-y-1.5 text-sm">
-              ${best.reasons.map((r) => `<li class="flex gap-2">${icon('check', 'w-4 h-4 text-primary shrink-0 mt-0.5')}<span>${r}</span></li>`).join('')}
+              ${best.reasons.map((r) => `<li class="flex gap-2">${icon('check', 'w-4 h-4 text-primary shrink-0 mt-0.5')}<span>${esc(reasonText(r))}</span></li>`).join('')}
             </ul>
           </div>
           <a href="#/lots/${lot.id}" class="mt-4 w-full inline-flex items-center justify-center gap-1.5 bg-primary text-primary-foreground font-bold py-2.5 rounded-xl hover:opacity-90 transition shadow-soft">${t('Compare Other Options')} ${icon('chevronRight', 'w-4 h-4')}</a>
@@ -137,9 +137,9 @@ export function renderHome() {
         <div class="flex items-start gap-3">
           ${icon('alert', `w-5 h-5 mt-0.5 ${a.level === 'HIGH' ? 'text-destructive' : a.level === 'MEDIUM' ? 'text-accent' : 'text-muted-foreground'}`)}
           <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-2 flex-wrap"><span class="font-bold text-sm">${a.title}</span><span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeTone(a.level)}">${a.level}</span></div>
-            <p class="text-sm text-muted-foreground mt-1">${a.desc}</p>
-            <p class="text-xs text-muted-foreground mt-1">${a.time}</p>
+            <div class="flex items-center gap-2 flex-wrap"><span class="font-bold text-sm">${esc(t(a.title))}</span><span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeTone(a.level)}">${esc(t(a.level))}</span></div>
+            <p class="text-sm text-muted-foreground mt-1">${esc(t(a.desc))}</p>
+            <p class="text-xs text-muted-foreground mt-1">${esc(t(a.time))}</p>
           </div>
         </div>`)).join('')}
     </div>

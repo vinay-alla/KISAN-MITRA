@@ -3,7 +3,7 @@
 import { loadReports, reportsFor } from '../reports.js';
 import { isRemote } from '../remote.js';
 import * as D from '../data.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, reasonText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { getOptions } from '../logic.js';
 import { store } from '../store.js';
@@ -46,7 +46,7 @@ export function renderLotDetail(id) {
               ${bid.live ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky/15 text-sky">${t('Live')}</span>` : ''}
               ${bid.repKnown ? reputationChipHtml(bid.rep) : ''}
             </div>
-            <div class="text-xs text-muted-foreground mt-1">${bid.quantity} ${esc(t(bid.unit))} · ${bid.time}</div>
+            <div class="text-xs text-muted-foreground mt-1">${bid.quantity} ${esc(t(bid.unit))} · ${esc(t(bid.time))}</div>
           </div>
           <div class="text-right shrink-0">
             <div class="text-[10px] text-muted-foreground font-semibold">${t('Bid Price')}</div>
@@ -73,11 +73,11 @@ export function renderLotDetail(id) {
         <div class="flex items-start justify-between gap-2">
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-bold">${o.label}</span>
+              <span class="font-bold">${esc(t(o.label))}</span>
               ${o.best ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">${t('BEST')}</span>` : ''}
               ${o.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t('Verified')}</span>` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">${t('Unverified')}</span>`}
             </div>
-            <div class="text-xs text-muted-foreground mt-1">${esc(o.buyer)} · ${o.distance} · ${o.pickup}</div>
+            <div class="text-xs text-muted-foreground mt-1">${esc(t(o.buyer))} · ${o.distance} · ${esc(t(o.pickup))}</div>
             <div class="mt-1">${stars(o.reliability)}</div>
           </div>
           <div class="text-right shrink-0">
@@ -92,7 +92,7 @@ export function renderLotDetail(id) {
           <div class="bg-primary-light rounded-lg p-1.5"><div class="text-[9px] text-primary">${t('Net/qtl')}</div><div class="font-bold text-primary">${inr(o.net)}</div></div>
         </div>
         <ul class="mt-3 space-y-1 text-xs text-muted-foreground">
-          ${o.reasons.map((r) => `<li class="flex gap-1.5">${icon('check', 'w-3.5 h-3.5 text-primary shrink-0 mt-0.5')}${r}</li>`).join('')}
+          ${o.reasons.map((r) => `<li class="flex gap-1.5">${icon('check', 'w-3.5 h-3.5 text-primary shrink-0 mt-0.5')}${esc(reasonText(r))}</li>`).join('')}
         </ul>
         ${isProcessor ? `
         <div class="mt-3 rounded-xl border border-sky/30 bg-sky-light/60 p-3">

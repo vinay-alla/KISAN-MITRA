@@ -71,7 +71,7 @@ test('the rules are used without a model forecast', () => {
   for (const f of [null, series('Wheat', ramp(1100), { method: 'naive' }), series('Wheat', [])]) {
     const a = sellOrHoldAnalysis(wheat, { quantity: 10 }, f, TODAY);
     assert.equal(a.source, 'rules');
-    assert.ok(a.reasons.every((r) => typeof r === 'string'));
+    assert.ok(a.reasons.every((r) => typeof r === 'string' || (r.key && r.params)), 'sentences with numbers are keys, so they can be translated');
   }
 });
 
