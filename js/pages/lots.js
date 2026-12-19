@@ -1,7 +1,7 @@
 // @ts-check
 // The lots page.
 import * as D from '../data.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, names, dateText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { allLots } from '../remote.js';
 import { store } from '../store.js';
@@ -34,7 +34,7 @@ export function renderLots() {
             <span class="text-[10px] font-bold px-2 py-1 rounded-full ${statusTone(status)}">${esc(t(status))}</span>
           </div>
           <div class="text-xs text-muted-foreground">${lot.quantity} ${esc(t(lot.unit))} · ${esc(t(lot.grade))}</div>
-          <div class="text-xs text-muted-foreground">${lot.id} · ${esc(tf('Harvest {date}', { date: lot.harvestDate }))}</div>
+          <div class="text-xs text-muted-foreground">${lot.id} · ${esc(tf('Harvest {date}', { date: dateText(lot.harvestDate) }))}</div>
         </div>
         ${icon('chevronRight', 'w-4 h-4 text-muted-foreground shrink-0')}
       </a>`;

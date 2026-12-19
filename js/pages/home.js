@@ -1,7 +1,7 @@
 // @ts-check
 // The home page.
 import * as D from '../data.js';
-import { t, greet, tf, reasonText } from '../i18n.js';
+import { t, greet, tf, reasonText, names, dateText, sampleText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { getOptions, offerCancelWindow } from '../logic.js';
 import { allLots, allOrders } from '../remote.js';
@@ -16,7 +16,7 @@ function renderHomeEmpty(farmer) {
   const html = `<div class="page-photo-bg"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6">
       <h1 class="font-display text-2xl font-extrabold text-white drop-shadow-md">${greet(farmer.name)}</h1>
-      <div class="inline-flex items-center gap-1.5 text-white/90 text-sm font-semibold mt-0.5 drop-shadow">${icon('pin', 'w-4 h-4')}${esc(farmer.location)}</div>
+      <div class="inline-flex items-center gap-1.5 text-white/90 text-sm font-semibold mt-0.5 drop-shadow">${icon('pin', 'w-4 h-4')}${esc(names(farmer.location))}</div>
     </div>
     <div class="px-4 md:px-6 mt-6">
       ${card(`
@@ -57,7 +57,7 @@ export function renderHome() {
     <div class="relative z-10 px-4 md:px-6 pt-6 flex items-start justify-between">
       <div>
         <h1 class="font-display text-2xl font-extrabold text-white drop-shadow-md">${greet(farmer.name)}</h1>
-        <button id="locate-home-btn" class="inline-flex items-center gap-1.5 text-white/90 text-sm font-semibold mt-0.5 drop-shadow">${icon('pin', 'w-4 h-4')}<span id="locate-home-label">${esc(farmer.location)}</span> <span class="text-[10px] underline underline-offset-2 opacity-90">${t('(update)')}</span></button>
+        <button id="locate-home-btn" class="inline-flex items-center gap-1.5 text-white/90 text-sm font-semibold mt-0.5 drop-shadow">${icon('pin', 'w-4 h-4')}<span id="locate-home-label">${esc(names(farmer.location))}</span> <span class="text-[10px] underline underline-offset-2 opacity-90">${t('(update)')}</span></button>
       </div>
       <div class="text-right bg-white/85 backdrop-blur rounded-xl px-2.5 py-1.5 shadow-soft shrink-0">
         <div class="text-xl font-extrabold text-primary">${farmer.weather == null ? '—' : `${farmer.weather}°C`}</div>
@@ -83,7 +83,7 @@ export function renderHome() {
           <div class="min-w-0">
             <div class="font-extrabold text-lg">${esc(t(lot.crop))}</div>
             <div class="text-sm text-muted-foreground">${lot.quantity} ${esc(t(lot.unit))} · ${esc(t(lot.grade))}</div>
-            <div class="text-xs text-muted-foreground mt-0.5">${esc(tf('Harvest: {date}', { date: lot.harvestDate }))} · ${esc(lot.location)}</div>
+            <div class="text-xs text-muted-foreground mt-0.5">${esc(tf('Harvest: {date}', { date: dateText(lot.harvestDate) }))} · ${esc(names(lot.location))}</div>
           </div>
         </div>
       `)}
@@ -97,12 +97,12 @@ export function renderHome() {
           <div class="flex items-end justify-between gap-3 flex-wrap pr-20">
             <div>
               <div class="text-xl font-extrabold text-primary font-display">${t(alreadyAccepted ? 'OFFER ACCEPTED' : 'SELL NOW')}</div>
-              <div class="text-sm font-semibold mt-0.5">${esc(t(best.label))}</div>
-              <div class="text-xs text-muted-foreground mt-0.5">${esc(t(best.pickup))}</div>
+              <div class="text-sm font-semibold mt-0.5">${esc(sampleText(best.label))}</div>
+              <div class="text-xs text-muted-foreground mt-0.5">${esc(sampleText(best.pickup))}</div>
             </div>
             <div class="text-right">
               <div class="text-[11px] text-muted-foreground font-semibold">${t('Expected Net Return')}</div>
-              <div class="text-2xl font-extrabold text-gradient-primary font-display">${inr(best.net)}<span class="text-sm font-bold text-muted-foreground">/qtl</span></div>
+              <div class="text-2xl font-extrabold text-gradient-primary font-display">${inr(best.net)}<span class="text-sm font-bold text-muted-foreground">/${t('qtl')}</span></div>
               <div class="text-[10px] text-muted-foreground">${t('(After all costs)')}</div>
             </div>
           </div>

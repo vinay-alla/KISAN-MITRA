@@ -1,7 +1,7 @@
 // @ts-check
 // The orders page.
 import * as D from '../data.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, names, dateText } from '../i18n.js';
 import { advanceDue } from '../payments.js';
 import { icon } from '../icons.js';
 import { allOrders, isRemote } from '../remote.js';
@@ -52,11 +52,11 @@ export function renderOrders() {
         <div class="flex items-center justify-between">
           <div>
             <div class="font-bold">${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}</div>
-            <div class="text-xs text-muted-foreground">${o.id} · ${o.lotId} · ${o.date}</div>
+            <div class="text-xs text-muted-foreground">${o.id} · ${o.lotId} · ${esc(dateText(o.date))}</div>
           </div>
           <div class="text-right">
             <div class="font-extrabold text-primary">${inr(o.amount)}</div>
-            <div class="text-[10px] text-muted-foreground">${inr(o.rate)}/qtl · ${esc(o.buyer)}</div>
+            <div class="text-[10px] text-muted-foreground">${inr(o.rate)}/${t('qtl')} · ${esc(names(o.buyer))}</div>
           </div>
         </div>
         <div class="flex items-center mt-4 mb-1">
@@ -103,7 +103,7 @@ export function renderOrders() {
       }));
       list.querySelectorAll('[data-record]').forEach((btn) => btn.addEventListener('click', () => {
         const o = orders.find((x) => x.id === btn.dataset.record);
-        const text = `Order ${o.id}\nLot: ${o.lotId}\nCrop: ${esc(t(o.crop))} (${o.quantity} ${esc(t(o.unit))})\nBuyer: ${esc(o.buyer)}\nRate: ${inr(o.rate)}/qtl\nAmount: ${inr(o.amount)}\nDate: ${o.date}`;
+        const text = `Order ${o.id}\nLot: ${o.lotId}\nCrop: ${esc(t(o.crop))} (${o.quantity} ${esc(t(o.unit))})\nBuyer: ${esc(names(o.buyer))}\nRate: ${inr(o.rate)}/${t('qtl')}\nAmount: ${inr(o.amount)}\nDate: ${esc(dateText(o.date))}`;
         openModal(`
           <div class="p-5">
             <h3 class="font-extrabold text-lg mb-3">${t('Digital Transaction Record')}</h3>

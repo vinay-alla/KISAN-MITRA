@@ -2,7 +2,7 @@
 // The buyer offers page.
 import * as D from '../data.js';
 import { api } from '../api.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, names, dateText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { isRemote, pull as pullNow } from '../remote.js';
 import { store } from '../store.js';
@@ -50,12 +50,12 @@ export function renderMyOffers() {
         <div class="flex items-center justify-between">
           <div>
             <div class="font-bold">${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}</div>
-            <div class="text-xs text-muted-foreground">${o.id} · ${esc(o.farmer)} · ${o.date}</div>
+            <div class="text-xs text-muted-foreground">${o.id} · ${esc(names(o.farmer))} · ${esc(dateText(o.date))}</div>
           </div>
           <span class="text-[10px] font-bold px-2 py-1 rounded-full ${offerStatusTone(o.status)}">${esc(t(o.status))}</span>
         </div>
         <div class="flex items-center justify-between text-sm mt-2">
-          <span class="text-muted-foreground">${t('Offer:')} <b class="text-foreground">${inr(o.price)}/qtl</b></span>
+          <span class="text-muted-foreground">${t('Offer:')} <b class="text-foreground">${inr(o.price)}/${t('qtl')}</b></span>
           <span class="font-extrabold text-primary">${inr(o.amount)}</span>
         </div>
         ${rateFarmerHtml(o)}

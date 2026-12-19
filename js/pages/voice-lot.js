@@ -2,7 +2,7 @@
 // "Speak to create a lot": say or type a sentence, check what was understood, then save.
 import { api } from '../api.js';
 import * as D from '../data.js';
-import { currentLangCode, t, tf } from '../i18n.js';
+import { currentLangCode, t, tf, names } from '../i18n.js';
 import { icon } from '../icons.js';
 import { LANGS } from '../langs.js';
 import { listenError, stopSpeaking } from '../speech.js';

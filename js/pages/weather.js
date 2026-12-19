@@ -1,7 +1,7 @@
 // @ts-check
 // The weather page.
 import * as D from '../data.js';
-import { t } from '../i18n.js';
+import { t, tf } from '../i18n.js';
 import { esc } from '../util.js';
 import { icon } from '../icons.js';
 import { productionMode } from '../production.js';
@@ -27,8 +27,8 @@ export function renderWeather() {
         <div class="flex items-center justify-between">
           <div>
             <div class="text-4xl font-extrabold text-gradient-primary font-display">${num(w.temp, '°C')}</div>
-            <div class="text-sm font-semibold text-muted-foreground mt-1">${w.condition}</div>
-            <div class="text-xs text-muted-foreground mt-0.5">Feels like ${num(w.feelsLike, '°C')}</div>
+            <div class="text-sm font-semibold text-muted-foreground mt-1">${esc(t(w.condition))}</div>
+            <div class="text-xs text-muted-foreground mt-0.5">${esc(tf('Feels like {value}', { value: num(w.feelsLike, '°C') }))}</div>
           </div>
           <div class="text-primary">${icon(w.conditionIcon, 'w-16 h-16')}</div>
         </div>
@@ -68,7 +68,7 @@ export function renderWeather() {
         ${D.WEATHER_FALLBACK.tips.map((tp) => card(`
           <div class="flex items-start gap-3">
             <span class="text-xl shrink-0">${tp.icon}</span>
-            <div><div class="font-bold text-sm">${tp.title}</div><p class="text-xs text-muted-foreground mt-0.5">${tp.desc}</p></div>
+            <div><div class="font-bold text-sm">${esc(t(tp.title))}</div><p class="text-xs text-muted-foreground mt-0.5">${esc(t(tp.desc))}</p></div>
           </div>`, 'p-3')).join('')}
       </div>
     `;

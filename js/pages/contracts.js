@@ -3,7 +3,7 @@
 // The rules live on the server (server/contracts.py); this shows what it allows.
 import { api } from '../api.js';
 import * as D from '../data.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, names } from '../i18n.js';
 import { icon } from '../icons.js';
 import { isRemote, pull as pullNow } from '../remote.js';
 import { store } from '../store.js';
@@ -126,7 +126,7 @@ export function detailHtml(c) {
       <div class="flex items-start justify-between gap-2 mb-2">
         <div class="min-w-0">
           <div class="text-xs text-muted-foreground">${esc(c.id)} · ${c.yourSide === 'farmer' ? t('Buyer') : t('Farmer')}</div>
-          <div class="font-extrabold text-lg break-words">${esc(them?.name)}</div>
+          <div class="font-extrabold text-lg break-words">${esc(names(them?.name))}</div>
           <div class="mt-1">${reputationChipHtml(them?.reputation)}</div>
         </div>
         ${statusChipHtml(c.status)}
@@ -395,7 +395,7 @@ export function renderContract(rest) {
 }
 
 export function agreementHtml(c, printedOn = new Date()) {
-  const party = (label, p) => `<div class="border border-border rounded-xl p-3"><div class="text-xs text-muted-foreground">${t(label)}</div><div class="font-bold">${esc(p?.name)}</div><div class="text-xs">${esc(p?.location)}</div></div>`;
+  const party = (label, p) => `<div class="border border-border rounded-xl p-3"><div class="text-xs text-muted-foreground">${t(label)}</div><div class="font-bold">${esc(names(p?.name))}</div><div class="text-xs">${esc(names(p?.location))}</div></div>`;
   const binding = ['accepted', 'active', 'completed'].includes(c.status);
   return card(`
     <h2 class="font-extrabold text-xl">${t('Forward sale agreement')}</h2>

@@ -2,7 +2,7 @@
 // Price alerts: create, pause, delete, see what has fired, and turn on push notifications.
 import { api } from '../api.js';
 import * as D from '../data.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, names } from '../i18n.js';
 import { icon } from '../icons.js';
 import { currentSubscription, disablePush, enablePush, pushSupported } from '../push.js';
 import { isRemote } from '../remote.js';
@@ -112,13 +112,13 @@ export function renderAlerts() {
           <select id="al-where" class="${field}"><option value="mandi">${esc(t('One market'))}</option><option value="radius">${esc(t('Any market within a distance'))}</option></select>
           <div id="al-mandi-box">
             <label for="al-mandi" class="${labelClass}">${t('Market')}</label>
-            <select id="al-mandi" class="${field}">${places.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('')}</select>
+            <select id="al-mandi" class="${field}">${places.map((p) => `<option value="${esc(p.name)}">${esc(names(p.name))}</option>`).join('')}</select>
           </div>
           <div id="al-radius-box" class="hidden">
             <div class="grid grid-cols-2 gap-3">
               <div><label for="al-km" class="${labelClass}">${t('Distance (km)')}</label><input id="al-km" type="number" inputmode="numeric" min="1" max="500" value="50" class="${field}" /></div>
               <div><label for="al-near" class="${labelClass}">${t('Measured from')}</label>
-                <select id="al-near" class="${field}">${located.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('')}<option value="@me">${esc(t('My current location'))}</option></select></div>
+                <select id="al-near" class="${field}">${located.map((p) => `<option value="${esc(p.name)}">${esc(names(p.name))}</option>`).join('')}<option value="@me">${esc(t('My current location'))}</option></select></div>
             </div>
           </div>
           <label for="al-price" class="${labelClass}">${t('Tell me at or above (₹ per quintal)')}</label>
