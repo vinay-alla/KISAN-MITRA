@@ -140,9 +140,9 @@ function renderHeader(path) {
             <div class="flex items-start gap-3">
               ${icon('alert', `w-5 h-5 mt-0.5 ${a.level === 'HIGH' ? 'text-destructive' : a.level === 'MEDIUM' ? 'text-accent' : 'text-muted-foreground'}`)}
               <div>
-                <div class="flex items-center gap-2 flex-wrap"><span class="font-bold text-sm">${a.title}</span><span class="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-muted text-muted-foreground">${a.level}</span></div>
-                <p class="text-sm text-muted-foreground mt-1">${a.desc}</p>
-                <p class="text-xs text-muted-foreground mt-1">${a.time}</p>
+                <div class="flex items-center gap-2 flex-wrap"><span class="font-bold text-sm">${esc(t(a.title))}</span><span class="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-muted text-muted-foreground">${esc(t(a.level))}</span></div>
+                <p class="text-sm text-muted-foreground mt-1">${esc(t(a.desc))}</p>
+                <p class="text-xs text-muted-foreground mt-1">${esc(t(a.time))}</p>
               </div>
             </div>`).join('')}
         </div>

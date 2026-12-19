@@ -5,7 +5,7 @@ import { api, pictureSrc } from '../api.js';
 import * as D from '../data.js';
 import { forecastFor } from '../forecast.js';
 import { productionMode } from '../production.js';
-import { currentLangCode, t, tf } from '../i18n.js';
+import { currentLangCode, t, tf, reasonText } from '../i18n.js';
 import { LANGS } from '../langs.js';
 import { SPEECH_LOCALE, listenError, sayAloud, stopSpeaking } from '../speech.js';
 import { icon } from '../icons.js';
@@ -424,7 +424,7 @@ export function sellHoldCardHtml(commodity, lot) {
         </div>
       </div>
       <ul class="mt-3 space-y-1.5 text-xs text-muted-foreground">
-        ${a.reasons.map((r) => `<li class="flex gap-1.5">${icon('check', 'w-3.5 h-3.5 text-primary shrink-0 mt-0.5')}<span>${typeof r === 'string' ? r : esc(tf(r.key, r.params))}</span></li>`).join('')}
+        ${a.reasons.map((r) => `<li class="flex gap-1.5">${icon('check', 'w-3.5 h-3.5 text-primary shrink-0 mt-0.5')}<span>${esc(reasonText(r))}</span></li>`).join('')}
       </ul>
     </div>`;
 }

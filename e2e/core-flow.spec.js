@@ -322,7 +322,8 @@ test('a farmer creates a lot from a sentence, checks the fields and saves it (Hi
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await signUp(page, 'farmer', 'Vani Farmer', phone('9'));
-  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kisanmitra:state:v3')); s.language = 'हिंदी'; localStorage.setItem('kisanmitra:state:v3', JSON.stringify(s)); });
+  // set before the app starts on every load: the page that just signed up can still write its own English state back otherwise
+  await page.addInitScript(() => { const s = JSON.parse(localStorage.getItem('kisanmitra:state:v3') || 'null'); if (s) { s.language = 'हिंदी'; localStorage.setItem('kisanmitra:state:v3', JSON.stringify(s)); } });
   await page.goto(`${APP}index.html?hi#/lots`);
   await page.locator('#voice-lot').click();
   await page.locator('#vl-text').fill('पचास क्विंटल प्याज़, सोमवार को तैयार, लासलगांव');
@@ -343,6 +344,13 @@ test('a farmer creates a lot from a sentence, checks the fields and saves it (Hi
   await expect(page.locator('#app-main')).toContainText('50 क्विंटल');          // the size and unit are in the chosen language
   await expect(page.locator('#app-main')).not.toContainText('Quintals');
   await expect(page.locator('#app-main')).not.toContainText('Harvest');
+  // the buyer options and the sell-or-hold advice for that lot are in the chosen language too
+  await page.locator('#app-main a[href^="#/lots/"]').first().click();
+  await expect(page.locator('#app-main')).toContainText('क्विंटल');
+  const text = await page.locator('#app-main').innerText();
+  for (const english of ['Pickup in', 'Pickup same day', 'Open Mandi Auction', 'Verified buyer', 'Prices are', 'Prices have', 'Perishable crop', 'Based on your lot']) {
+    expect(text, english).not.toContain(english);
+  }
   expect(errors).toEqual([]);
 });
 

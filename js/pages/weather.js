@@ -2,6 +2,7 @@
 // The weather page.
 import * as D from '../data.js';
 import { t } from '../i18n.js';
+import { esc } from '../util.js';
 import { icon } from '../icons.js';
 import { productionMode } from '../production.js';
 import { toast } from '../ui.js';
@@ -56,8 +57,8 @@ export function renderWeather() {
           <div class="flex items-start gap-2.5">
             ${icon('alert', `w-4 h-4 mt-0.5 shrink-0 ${a.level === 'HIGH' ? 'text-destructive' : 'text-accent'}`)}
             <div>
-              <div class="flex items-center gap-2 flex-wrap"><span class="font-bold text-sm">${a.title}</span><span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeTone(a.level)}">${a.level}</span></div>
-              <p class="text-xs text-muted-foreground mt-1">${a.desc}</p>
+              <div class="flex items-center gap-2 flex-wrap"><span class="font-bold text-sm">${esc(t(a.title))}</span><span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeTone(a.level)}">${esc(t(a.level))}</span></div>
+              <p class="text-xs text-muted-foreground mt-1">${esc(t(a.desc))}</p>
             </div>
           </div>`, 'p-3')).join('')}
       </div>

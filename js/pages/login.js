@@ -53,7 +53,7 @@ export function renderLogin() {
             <p id="form-error" class="hidden text-xs font-bold text-destructive bg-destructive/10 rounded-lg px-3 py-2 mt-3"></p>
             <button id="login-submit" class="w-full mt-4 bg-primary text-primary-foreground font-display font-bold py-3 rounded-xl hover:opacity-90 transition shadow-soft"></button>
             <div class="flex items-center gap-2 my-4">
-              <div class="h-px flex-1 bg-border"></div><span class="text-[10px] text-muted-foreground font-bold">OR</span><div class="h-px flex-1 bg-border"></div>
+              <div class="h-px flex-1 bg-border"></div><span class="text-[10px] text-muted-foreground font-bold">${t('OR')}</span><div class="h-px flex-1 bg-border"></div>
             </div>
             <button id="demo-login" class="w-full border-2 border-primary/30 text-primary font-bold py-2.5 rounded-xl hover:bg-primary-light transition text-sm"></button>
           </div>
@@ -229,9 +229,9 @@ export function renderLogin() {
       roleBtns.forEach((b) => { b.dataset.active = String(b.dataset.role === role); });
       modeBtns.forEach((b) => { b.className = `mode-btn rounded-lg py-2 text-sm font-bold transition ${b.dataset.mode === mode ? 'bg-card shadow text-primary' : 'text-muted-foreground'}`; });
       submitBtn.textContent = flow ? t(flow.stage === 'password' ? 'Set a new password' : 'Verify and continue') : mode === 'signup' ? t('Create my account') : t('Log In');
-      demoBtn.textContent = role === 'farmer' ? 'Try Demo Farmer Account (Ramesh Patil)'
+      demoBtn.textContent = t(role === 'farmer' ? 'Try Demo Farmer Account (Ramesh Patil)'
         : role === 'fpo_operator' ? 'Try Demo FPO Operator Account (Vikram Kulkarni)'
-        : 'Try Demo Buyer Account (AgroFresh Exports)';
+        : 'Try Demo Buyer Account (AgroFresh Exports)');
       demoBtn.classList.toggle('hidden', (api.online && !api.demoMode) || !!flow);   // the server has switched demo accounts off
     }
 

@@ -66,8 +66,8 @@ export function renderFpoOperatorHome() {
           <div class="flex items-start gap-3">
             ${icon('alert', `w-5 h-5 mt-0.5 ${a.level === 'HIGH' ? 'text-destructive' : a.level === 'MEDIUM' ? 'text-accent' : 'text-muted-foreground'}`)}
             <div class="flex-1 min-w-0">
-              <div class="font-bold text-sm">${a.title}</div>
-              <p class="text-sm text-muted-foreground mt-1">${a.desc}</p>
+              <div class="font-bold text-sm">${esc(t(a.title))}</div>
+              <p class="text-sm text-muted-foreground mt-1">${esc(t(a.desc))}</p>
             </div>
           </div>`)).join('')}
       </div>

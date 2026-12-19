@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as D from '../js/data.js';
+import { reasonText } from '../js/i18n.js';
 import {
   computeNet, rankOptions, generateOptions, getOptions,
   sellOrHoldAnalysis, spoilagePctPerDay, storageEconomics, compareHoldPeriods,
@@ -123,7 +124,7 @@ test('sell-or-hold survives a missing, short or zero-price trend', () => {
 
 test('the lot quantity is mentioned in the reasons when supplied', () => {
   const a = sellOrHoldAnalysis(commodity('Tomato'), { quantity: 30, unit: 'Quintals' });
-  assert.ok(a.reasons.some((r) => r.includes('30 Quintals')));
+  assert.ok(a.reasons.some((r) => reasonText(r).includes('30 Quintals')));
 });
 
 /* ---------- storage economics ---------- */

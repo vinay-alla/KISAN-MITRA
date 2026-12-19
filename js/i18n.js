@@ -62,7 +62,7 @@ export const DICT = {
   'After typical storage losses of {loss}%, the expected gain from waiting is {net}%.': { hi: '{loss}% सामान्य भंडारण नुकसान के बाद, रुकने से अपेक्षित लाभ {net}% है।', mr: '{loss}% सामान्य साठवण नुकसानानंतर, थांबल्याने अपेक्षित फायदा {net}% आहे.' },
   'The low end of the range is below today’s price, so this gain is not certain.': { hi: 'दायरे का निचला सिरा आज की कीमत से कम है, इसलिए यह लाभ पक्का नहीं है।', mr: 'श्रेणीचे खालचे टोक आजच्या किमतीपेक्षा कमी आहे, त्यामुळे हा फायदा निश्चित नाही.' },
   'In past tests this forecast was off by {mape}% on average (guessing “same as today”: {naive}%).': { hi: 'पिछले परीक्षणों में यह पूर्वानुमान औसतन {mape}% गलत रहा (“आज जैसा ही” अनुमान: {naive}%)।', mr: 'मागील चाचण्यांत हा अंदाज सरासरी {mape}% चुकला (“आजसारखेच” अंदाज: {naive}%).' },
-  'Based on your lot of {qty} quintals — reassess if quantity or grade changes.': { hi: 'आपके {qty} क्विंटल के लॉट के आधार पर — मात्रा या ग्रेड बदले तो फिर जाँचें।', mr: 'तुमच्या {qty} क्विंटलच्या लॉटवर आधारित — प्रमाण किंवा ग्रेड बदलल्यास पुन्हा तपासा.' },
+  'Based on your lot of {qty} {unit} — reassess if quantity or grade changes.': { hi: 'आपके {qty} {unit} के लॉट के आधार पर — मात्रा या ग्रेड बदले तो फिर जाँचें।', mr: 'तुमच्या {qty} {unit} च्या लॉटवर आधारित — प्रमाण किंवा ग्रेड बदलल्यास पुन्हा तपासा.' },
   'Model forecast': { hi: 'मॉडल पूर्वानुमान', mr: 'मॉडेल अंदाज' },
   'Rule of thumb': { hi: 'सामान्य नियम', mr: 'सर्वसाधारण नियम' },
   'Price forecast': { hi: 'कीमत पूर्वानुमान', mr: 'किंमत अंदाज' },
@@ -382,6 +382,64 @@ export const DICT = {
   'net (after transport &amp; commission)?': { hi: 'शुद्ध (परिवहन और कमीशन के बाद)?', mr: 'निव्वळ (वाहतूक आणि कमिशननंतर)?' },
   'Quantity (Quintals)': { hi: 'मात्रा (क्विंटल)', mr: 'प्रमाण (क्विंटल)' },
   'Harvest Date': { hi: 'कटाई की तारीख', mr: 'काढणीची तारीख' },
+  'OR': { hi: 'या', mr: 'किंवा' },
+  'HIGH': { hi: 'उच्च', mr: 'उच्च' },
+  'MEDIUM': { hi: 'मध्यम', mr: 'मध्यम' },
+  'LOW': { hi: 'निम्न', mr: 'कमी' },
+  'Try Demo Farmer Account (Ramesh Patil)': { hi: 'डेमो किसान खाता आज़माएँ (Ramesh Patil)', mr: 'डेमो शेतकरी खाते वापरून पहा (Ramesh Patil)' },
+  'Try Demo FPO Operator Account (Vikram Kulkarni)': { hi: 'डेमो एफपीओ संचालक खाता आज़माएँ (Vikram Kulkarni)', mr: 'डेमो एफपीओ संचालक खाते वापरून पहा (Vikram Kulkarni)' },
+  'Try Demo Buyer Account (AgroFresh Exports)': { hi: 'डेमो खरीदार खाता आज़माएँ (AgroFresh Exports)', mr: 'डेमो खरेदीदार खाते वापरून पहा (AgroFresh Exports)' },
+  'FPO Combined Lot': { hi: 'एफपीओ संयुक्त लॉट', mr: 'एफपीओ संयुक्त लॉट' },
+  'Open Mandi Auction': { hi: 'खुली मंडी नीलामी', mr: 'खुला बाजार लिलाव' },
+  'Pickup in 1 day': { hi: '1 दिन में उठान', mr: '1 दिवसात उचल' },
+  'Pickup in 2 days': { hi: '2 दिनों में उठान', mr: '2 दिवसांत उचल' },
+  'Pickup same day': { hi: 'उसी दिन उठान', mr: 'त्याच दिवशी उचल' },
+  'Within 24 hrs': { hi: '24 घंटे के भीतर', mr: '24 तासांत' },
+  'Within 48 hrs': { hi: '48 घंटे के भीतर', mr: '48 तासांत' },
+  'Within 3 days': { hi: '3 दिन के भीतर', mr: '3 दिवसांत' },
+  'Within 5 days': { hi: '5 दिन के भीतर', mr: '5 दिवसांत' },
+  'Cash on delivery': { hi: 'डिलीवरी पर नकद', mr: 'डिलिव्हरीवर रोख' },
+  'Better net realisation than other options': { hi: 'अन्य विकल्पों से बेहतर शुद्ध आय', mr: 'इतर पर्यायांपेक्षा चांगले निव्वळ उत्पन्न' },
+  'Buyer is verified & reliable': { hi: 'खरीदार सत्यापित और भरोसेमंद है', mr: 'खरेदीदार सत्यापित आणि विश्वासार्ह आहे' },
+  'Short distance – low transport cost': { hi: 'कम दूरी – कम परिवहन लागत', mr: 'कमी अंतर – कमी वाहतूक खर्च' },
+  'High demand for your grade': { hi: 'आपके ग्रेड की माँग अधिक है', mr: 'तुमच्या ग्रेडला मागणी जास्त आहे' },
+  'Standard mandi commission reduces net return': { hi: 'मंडी का सामान्य कमीशन शुद्ध आय घटाता है', mr: 'बाजार समितीचे नेहमीचे कमिशन निव्वळ उत्पन्न कमी करते' },
+  'Slightly farther than FPO pickup point': { hi: 'एफपीओ उठान केंद्र से थोड़ी दूर', mr: 'एफपीओ उचल केंद्रापेक्षा थोडे दूर' },
+  'Lowest base price offered': { hi: 'सबसे कम आधार कीमत दी गई', mr: 'सर्वात कमी मूळ किंमत देऊ केली' },
+  'Buyer reliability not verified — payment risk': { hi: 'खरीदार की विश्वसनीयता सत्यापित नहीं — भुगतान का जोखिम', mr: 'खरेदीदाराची विश्वासार्हता सत्यापित नाही — पेमेंटचा धोका' },
+  'Highest base price but long-distance transport cost erodes the gain': { hi: 'सबसे ऊँची आधार कीमत, पर लंबी दूरी का परिवहन खर्च लाभ घटा देता है', mr: 'सर्वाधिक मूळ किंमत, पण लांब अंतराचा वाहतूक खर्च नफा कमी करतो' },
+  'Standard mandi auction pricing': { hi: 'मंडी नीलामी की सामान्य कीमत', mr: 'बाजार समिती लिलावाचा नेहमीचा भाव' },
+  'Verified buyer with strong reliability score': { hi: 'सत्यापित खरीदार, उच्च विश्वसनीयता स्कोर', mr: 'सत्यापित खरेदीदार, उच्च विश्वासार्हता गुण' },
+  'Matches this buyer\'s {grades} requirement for {crop}': { hi: 'इस खरीदार की {crop} के लिए {grades} की ज़रूरत से मेल खाता है', mr: 'या खरेदीदाराच्या {crop} साठीच्या {grades} गरजेशी जुळते' },
+  'Prices have fallen {pct}% over the last week and the trend is still downward.': { hi: 'पिछले हफ़्ते कीमतें {pct}% गिरी हैं और रुझान अब भी नीचे की ओर है।', mr: 'गेल्या आठवड्यात भाव {pct}% घसरले आहेत आणि कल अजूनही खाली आहे.' },
+  'Prices are up {pct}% in the last 3 days — a strong window to sell.': { hi: 'पिछले 3 दिनों में कीमतें {pct}% बढ़ी हैं — बेचने का अच्छा मौका।', mr: 'गेल्या 3 दिवसांत भाव {pct}% वाढले आहेत — विक्रीसाठी चांगली संधी.' },
+  'Prices are up {pct}% in the last 3 days and still climbing.': { hi: 'पिछले 3 दिनों में कीमतें {pct}% बढ़ी हैं और अब भी चढ़ रही हैं।', mr: 'गेल्या 3 दिवसांत भाव {pct}% वाढले आहेत आणि अजूनही वाढत आहेत.' },
+  'Perishable crop — waiting adds storage cost and quality-loss risk on top of falling prices.': { hi: 'जल्दी खराब होने वाली फसल — रुकने से भंडारण लागत और गुणवत्ता घटने का जोखिम गिरती कीमतों के ऊपर बढ़ जाता है।', mr: 'लवकर खराब होणारे पीक — थांबल्याने साठवण खर्च आणि दर्जा घटण्याचा धोका घसरत्या भावांवर आणखी वाढतो.' },
+  'Perishable crop — the extra price upside rarely outweighs spoilage and quality loss beyond a few more days.': { hi: 'जल्दी खराब होने वाली फसल — कुछ और दिनों के बाद अतिरिक्त कीमत का फ़ायदा शायद ही खराबी और गुणवत्ता की हानि से ज़्यादा होता है।', mr: 'लवकर खराब होणारे पीक — काही दिवसांनंतर जादा भावाचा फायदा क्वचितच नासाडी आणि दर्जाघटीपेक्षा जास्त ठरतो.' },
+  'Low spoilage risk for this crop — safe to hold a few more days for a better price.': { hi: 'इस फसल के खराब होने का जोखिम कम है — बेहतर कीमत के लिए कुछ और दिन रोकना सुरक्षित है।', mr: 'या पिकाची नासाडी होण्याचा धोका कमी आहे — चांगल्या भावासाठी काही दिवस थांबणे सुरक्षित आहे.' },
+  'Prices are stable this week — no strong signal to wait.': { hi: 'इस हफ़्ते कीमतें स्थिर हैं — रुकने का कोई ठोस संकेत नहीं।', mr: 'या आठवड्यात भाव स्थिर आहेत — थांबण्याचा कोणताही ठोस संकेत नाही.' },
+  'Low storage cost and steady demand make holding low-risk for this crop.': { hi: 'कम भंडारण लागत और स्थिर माँग इस फसल को रोकना कम जोखिम वाला बनाती है।', mr: 'कमी साठवण खर्च आणि स्थिर मागणीमुळे या पिकासाठी थांबणे कमी जोखमीचे आहे.' },
+  'Prices rising on festival demand and lower arrivals (illustrative sample).': { hi: 'त्योहार की माँग और कम आवक से कीमतें बढ़ रही हैं (उदाहरण के लिए नमूना)।', mr: 'सणासुदीची मागणी आणि कमी आवक यामुळे भाव वाढत आहेत (उदाहरणादाखल नमुना).' },
+  'Arrivals up 18% week-on-week at Nashik APMC — prices trending down, expected to fall further.': { hi: 'नासिक एपीएमसी में आवक हफ़्ते-दर-हफ़्ते 18% बढ़ी — कीमतें नीचे जा रही हैं, और गिरने की संभावना है।', mr: 'नाशिक एपीएमसीमध्ये आवक आठवड्यागणिक 18% वाढली — भाव खाली जात आहेत, आणखी घसरण अपेक्षित.' },
+  'Consider selling now or moving to cold storage — prices may fall another 5-8% this week.': { hi: 'अभी बेचने या कोल्ड स्टोरेज में रखने पर विचार करें — इस हफ़्ते कीमतें और 5-8% गिर सकती हैं।', mr: 'आत्ता विकण्याचा किंवा कोल्ड स्टोरेजमध्ये ठेवण्याचा विचार करा — या आठवड्यात भाव आणखी 5-8% घसरू शकतात.' },
+  'Prices holding steady with government MSP support; minor upside possible near month-end.': { hi: 'सरकारी एमएसपी के सहारे कीमतें स्थिर हैं; महीने के अंत तक थोड़ी बढ़त संभव।', mr: 'सरकारी एमएसपीच्या आधारामुळे भाव स्थिर आहेत; महिन्याच्या शेवटी थोडी वाढ शक्य.' },
+  'Export demand pushing prices up steadily; textile mills increasing procurement.': { hi: 'निर्यात माँग से कीमतें लगातार बढ़ रही हैं; कपड़ा मिलें खरीद बढ़ा रही हैं।', mr: 'निर्यात मागणीमुळे भाव सतत वाढत आहेत; कापड गिरण्या खरेदी वाढवत आहेत.' },
+  'Higher national output this season is pressuring prices lower across mandis.': { hi: 'इस सीज़न देश में अधिक उत्पादन से सभी मंडियों में कीमतों पर दबाव है।', mr: 'या हंगामात देशातील जास्त उत्पादनामुळे सर्व बाजार समित्यांमध्ये भावांवर दबाव आहे.' },
+  'Best window to sell: within 2 days, before arrivals increase and prices likely soften.': { hi: 'बेचने का सबसे अच्छा समय: 2 दिनों के भीतर, आवक बढ़ने और कीमतें नरम पड़ने से पहले।', mr: 'विक्रीसाठी सर्वोत्तम वेळ: 2 दिवसांत, आवक वाढण्यापूर्वी आणि भाव नरम होण्यापूर्वी.' },
+  'No urgency — prices are stable. Safe to hold up to 2 weeks if storage is available.': { hi: 'जल्दी नहीं — कीमतें स्थिर हैं। भंडारण हो तो 2 हफ़्ते तक रोकना सुरक्षित है।', mr: 'घाई नाही — भाव स्थिर आहेत. साठवण उपलब्ध असल्यास 2 आठवडे थांबणे सुरक्षित.' },
+  'Prices trending up — holding another 5-7 days may improve realisation further.': { hi: 'कीमतें ऊपर की ओर हैं — और 5-7 दिन रुकने से आय और बढ़ सकती है।', mr: 'भाव वाढीकडे आहेत — आणखी 5-7 दिवस थांबल्यास उत्पन्न अजून वाढू शकते.' },
+  'Selling soon is advisable unless storage cost is low — further softening likely.': { hi: 'जब तक भंडारण लागत कम न हो, जल्द बेचना ठीक है — कीमतें और नरम पड़ सकती हैं।', mr: 'साठवण खर्च कमी नसल्यास लवकर विकणे योग्य — भाव आणखी नरम होण्याची शक्यता.' },
+  'Tomato prices rising fast': { hi: 'टमाटर की कीमतें तेज़ी से बढ़ रही हैं', mr: 'टोमॅटोचे भाव झपाट्याने वाढत आहेत' },
+  'Lasalgaon Mandi up 8% in 3 days on festival demand. Good window to sell.': { hi: 'त्योहार की माँग से लासलगाँव मंडी में 3 दिनों में 8% की बढ़त। बेचने का अच्छा मौका।', mr: 'सणासुदीच्या मागणीमुळे लासलगाव बाजार समितीत 3 दिवसांत 8% वाढ. विक्रीसाठी चांगली संधी.' },
+  'New verified buyer nearby': { hi: 'पास में नया सत्यापित खरीदार', mr: 'जवळ नवा सत्यापित खरेदीदार' },
+  'AgroFresh Exports is sourcing Premium Grade Tomato within 10 km of Nashik.': { hi: 'AgroFresh Exports नासिक के 10 किमी के भीतर प्रीमियम ग्रेड टमाटर खरीद रहा है।', mr: 'AgroFresh Exports नाशिकपासून 10 किमीच्या आत प्रीमियम ग्रेड टोमॅटो खरेदी करत आहे.' },
+  'Onion arrivals increasing': { hi: 'प्याज़ की आवक बढ़ रही है', mr: 'कांद्याची आवक वाढत आहे' },
+  'Higher arrivals expected at Nashik APMC this week — prices may soften.': { hi: 'इस हफ़्ते नासिक एपीएमसी में आवक बढ़ने की उम्मीद — कीमतें नरम पड़ सकती हैं।', mr: 'या आठवड्यात नाशिक एपीएमसीमध्ये आवक वाढण्याची शक्यता — भाव नरम होऊ शकतात.' },
+  '1 hour ago': { hi: '1 घंटे पहले', mr: '1 तासापूर्वी' },
+  '2 hours ago': { hi: '2 घंटे पहले', mr: '2 तासांपूर्वी' },
+  '4 hours ago': { hi: '4 घंटे पहले', mr: '4 तासांपूर्वी' },
+  '5 hours ago': { hi: '5 घंटे पहले', mr: '5 तासांपूर्वी' },
+  '1 day ago': { hi: '1 दिन पहले', mr: '1 दिवसापूर्वी' },
   'Quintals': { hi: 'क्विंटल', mr: 'क्विंटल' },
   'Harvest {date}': { hi: 'कटाई {date}', mr: 'काढणी {date}' },
   'Harvest: {date}': { hi: 'कटाई: {date}', mr: 'काढणी: {date}' },
@@ -1225,6 +1283,14 @@ export function t(str) {
   if (code === 'en' || !str) return str;
   const entry = DICT[str];
   return (entry && entry[code]) || str;
+}
+
+// A reason is a plain sentence or { key, params }. Text in params is translated too (a crop, a grade), and a list is joined with "/".
+export function reasonText(r) {
+  if (typeof r === 'string') return t(r);
+  const params = {};
+  for (const [name, value] of Object.entries(r.params || {})) params[name] = Array.isArray(value) ? value.map((v) => t(v)).join('/') : typeof value === 'string' ? t(value) : value;
+  return tf(r.key, params);
 }
 
 // t() for sentences with {placeholders}. Values are inserted as-is: escape the RESULT before using it in HTML.

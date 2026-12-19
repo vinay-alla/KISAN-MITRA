@@ -75,7 +75,7 @@ function forecastPanelHtml(commodity) {
     return `
       <div class="bg-muted rounded-xl p-3 mt-5">
         <div class="flex items-center gap-1.5 text-xs font-bold text-muted-foreground mb-1">${icon('info', 'w-3.5 h-3.5')}${t('Sample outlook (not from a model)')}</div>
-        <p class="text-xs text-foreground/80">${commodity.forecastNote}</p>
+        <p class="text-xs text-foreground/80">${esc(t(commodity.forecastNote))}</p>
       </div>${old ? outdatedPanelHtml(old) : ''}`;
   }
   return `
