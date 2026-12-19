@@ -8,6 +8,7 @@ import { LANGS } from './langs.js';
 import BN from './lang/bn.js';
 import TE from './lang/te.js';
 import TA from './lang/ta.js';
+import NAMES from './lang/names.js';
 
 const LANG_CODE = Object.fromEntries(LANGS.map((l) => [l.name, l.code]));
 
@@ -223,7 +224,7 @@ export const DICT = {
   'Close': { hi: 'बंद करें', mr: 'बंद करा' },
   '{n} farmer can supply': { hi: '{n} किसान दे सकता है', mr: '{n} शेतकरी पुरवू शकतो' },
   '{n} farmers can supply': { hi: '{n} किसान दे सकते हैं', mr: '{n} शेतकरी पुरवू शकतात' },
-  'Open Browse Lots to bid': { hi: 'बोली के लिए Browse Lots खोलें', mr: 'बोलीसाठी Browse Lots उघडा' },
+  'Open Browse Lots to bid': { hi: 'बोली के लिए लॉट ब्राउज़ करें खोलें', mr: 'बोलीसाठी लॉट ब्राउझ करा उघडा' },
   'You have no open demands': { hi: 'आपकी कोई खुली मांग नहीं है', mr: 'तुमची कोणतीही खुली मागणी नाही' },
   'No open demands right now': { hi: 'अभी कोई खुली मांग नहीं', mr: 'सध्या कोणतीही खुली मागणी नाही' },
   'Post what you need: farmers growing it are told straight away.': { hi: 'जो चाहिए वह डालें: इसे उगाने वाले किसानों को तुरंत बताया जाता है।', mr: 'हवे ते नोंदवा: ते पिकवणाऱ्या शेतकऱ्यांना लगेच कळवले जाते.' },
@@ -343,7 +344,7 @@ export const DICT = {
   'Refresh status': { hi: 'स्थिति ताज़ा करें', mr: 'स्थिती ताजी करा' },
   'Withdraw offer': { hi: 'बोली वापस लें', mr: 'बोली मागे घ्या' },
   'Simulate farmer response': { hi: 'किसान का जवाब आज़माएँ (सिमुलेशन)', mr: 'शेतकऱ्याचा प्रतिसाद सिम्युलेट करा' },
-  'No offers sent yet. Browse Lots to make your first offer.': { hi: 'अभी तक कोई बोली नहीं भेजी। पहली बोली के लिए Browse Lots खोलें।', mr: 'अजून कोणतीही बोली पाठवली नाही. पहिल्या बोलीसाठी Browse Lots उघडा.' },
+  'No offers sent yet. Browse Lots to make your first offer.': { hi: 'अभी तक कोई बोली नहीं भेजी। पहली बोली के लिए लॉट ब्राउज़ करें खोलें।', mr: 'अजून कोणतीही बोली पाठवली नाही. पहिल्या बोलीसाठी लॉट ब्राउझ करा उघडा.' },
   'reliability': { hi: 'विश्वसनीयता', mr: 'विश्वासार्हता' },
   'Volume:': { hi: 'मात्रा:', mr: 'प्रमाण:' },
   'View Their Lots': { hi: 'उनके लॉट देखें', mr: 'त्यांचे लॉट पहा' },
@@ -382,6 +383,101 @@ export const DICT = {
   'net (after transport &amp; commission)?': { hi: 'शुद्ध (परिवहन और कमीशन के बाद)?', mr: 'निव्वळ (वाहतूक आणि कमिशननंतर)?' },
   'Quantity (Quintals)': { hi: 'मात्रा (क्विंटल)', mr: 'प्रमाण (क्विंटल)' },
   'Harvest Date': { hi: 'कटाई की तारीख', mr: 'काढणीची तारीख' },
+  'Processor — full offer verified, not just quoted price': { hi: 'प्रोसेसर — पूरा ऑफ़र सत्यापित, सिर्फ़ बताई गई कीमत नहीं', mr: 'प्रक्रियादार — पूर्ण ऑफर पडताळला, फक्त सांगितलेला भाव नाही' },
+  'quintal': { hi: 'क्विंटल', mr: 'क्विंटल' },
+  'Clear Sky': { hi: 'साफ़ आसमान', mr: 'निरभ्र आकाश' },
+  'Overcast': { hi: 'पूरी तरह बादल', mr: 'पूर्ण ढगाळ' },
+  'Foggy': { hi: 'कोहरा', mr: 'धुके' },
+  'Rainy': { hi: 'बारिश', mr: 'पावसाळी' },
+  'Rain Showers': { hi: 'बारिश की बौछारें', mr: 'पावसाच्या सरी' },
+  'Thunderstorm': { hi: 'आँधी-तूफ़ान', mr: 'वादळी पाऊस' },
+  'Feels like {value}': { hi: 'महसूस होता है {value}', mr: 'जाणवते {value}' },
+  'km': { hi: 'किमी', mr: 'किमी' },
+  'MT': { hi: 'मीट्रिक टन', mr: 'मेट्रिक टन' },
+  'month': { hi: 'माह', mr: 'महिना' },
+  'week': { hi: 'सप्ताह', mr: 'आठवडा' },
+  'members': { hi: 'सदस्य', mr: 'सदस्य' },
+  'available': { hi: 'उपलब्ध', mr: 'उपलब्ध' },
+  'away': { hi: 'दूर', mr: 'दूर' },
+  'Black (Regur) Soil': { hi: 'काली (रेगुर) मिट्टी', mr: 'काळी (रेगूर) माती' },
+  'Red & Black Soil': { hi: 'लाल और काली मिट्टी', mr: 'लाल आणि काळी माती' },
+  'Alluvial Soil': { hi: 'जलोढ़ मिट्टी', mr: 'गाळाची माती' },
+  'Loamy Soil': { hi: 'दोमट मिट्टी', mr: 'पोयटा माती' },
+  'Red Sandy Loam': { hi: 'लाल बलुई दोमट', mr: 'लाल वालुकामय पोयटा' },
+  'Rich in clay and moisture-retentive — well suited to cotton, soybean and pulses, with strong Rabi wheat potential.': { hi: 'चिकनी और नमी रोकने वाली — कपास, सोयाबीन और दालों के लिए अच्छी, रबी गेहूँ की भी अच्छी संभावना।', mr: 'चिकण आणि ओलावा धरून ठेवणारी — कापूस, सोयाबीन आणि कडधान्यांसाठी चांगली, रब्बी गव्हाची चांगली शक्यता.' },
+  'Deep, fertile river-plain soil — excellent for wheat, rice and sugarcane.': { hi: 'गहरी, उपजाऊ नदी-मैदान की मिट्टी — गेहूँ, चावल और गन्ने के लिए उत्तम।', mr: 'खोल, सुपीक नदीमैदानी माती — गहू, तांदूळ आणि ऊसासाठी उत्तम.' },
+  'Mixed red loamy and black soil — suited to cotton, maize, pulses and groundnut.': { hi: 'लाल दोमट और काली मिट्टी का मिश्रण — कपास, मक्का, दालों और मूँगफली के लिए उपयुक्त।', mr: 'लाल पोयटा आणि काळी माती मिश्र — कापूस, मका, कडधान्ये आणि भुईमुगासाठी योग्य.' },
+  'Well-drained, moderately fertile — good for onion, groundnut, pulses and cotton.': { hi: 'अच्छी जल-निकासी वाली, मध्यम उपजाऊ — प्याज़, मूँगफली, दालों और कपास के लिए अच्छी।', mr: 'पाण्याचा चांगला निचरा होणारी, मध्यम सुपीक — कांदा, भुईमूग, कडधान्ये आणि कापसासाठी चांगली.' },
+  'Deep, fertile Gangetic-plain soil — strong for wheat, sugarcane and rice.': { hi: 'गहरी, उपजाऊ गंगा-मैदान की मिट्टी — गेहूँ, गन्ना और चावल के लिए बढ़िया।', mr: 'खोल, सुपीक गंगामैदानी माती — गहू, ऊस आणि तांदळासाठी उत्तम.' },
+  'High moisture retention — well suited to cotton, groundnut and cumin.': { hi: 'नमी बहुत देर रखती है — कपास, मूँगफली और जीरे के लिए उपयुक्त।', mr: 'ओलावा जास्त काळ टिकतो — कापूस, भुईमूग आणि जिऱ्यासाठी योग्य.' },
+  'Balanced, moderately fertile soil suited to a wide range of crops.': { hi: 'संतुलित, मध्यम उपजाऊ मिट्टी — कई तरह की फ़सलों के लिए उपयुक्त।', mr: 'संतुलित, मध्यम सुपीक माती — अनेक प्रकारच्या पिकांसाठी योग्य.' },
+  'Sown with monsoon onset; thrives in moisture-retentive black soil, viable on well-irrigated alluvial plains too.': { hi: 'मानसून आने पर बोई जाती है; नमी रोकने वाली काली मिट्टी में अच्छी बढ़ती है, अच्छी सिंचाई वाले जलोढ़ मैदानों में भी चल सकती है।', mr: 'मान्सून सुरू होताच पेरणी; ओलावा धरणाऱ्या काळ्या मातीत चांगली वाढते, चांगल्या सिंचनाच्या गाळमातीतही चालते.' },
+  'Short-duration oilseed, a strong rotation crop after cotton or wheat.': { hi: 'कम अवधि की तिलहन फ़सल, कपास या गेहूँ के बाद अच्छी फेर-बदल फ़सल।', mr: 'कमी कालावधीचे तेलबिया पीक, कापूस किंवा गव्हानंतर चांगले फेरपालट पीक.' },
+  'Winter staple — needs cool weather and 3-4 irrigation cycles.': { hi: 'सर्दी की मुख्य फ़सल — ठंडा मौसम और 3-4 सिंचाई चाहिए।', mr: 'हिवाळ्यातील मुख्य पीक — थंड हवामान आणि 3-4 पाणी पाळ्या लागतात.' },
+  'Classic Rabi cash crop; well-drained soil prevents bulb rot.': { hi: 'रबी की पारंपरिक नकदी फ़सल; अच्छी जल-निकासी वाली मिट्टी कंद सड़ने से बचाती है।', mr: 'रब्बीचे पारंपरिक नगदी पीक; निचरा होणारी माती कांदा सडण्यापासून वाचवते.' },
+  'Short summer window where irrigation is assured.': { hi: 'गर्मी की छोटी अवधि, जहाँ सिंचाई पक्की हो।', mr: 'उन्हाळ्यातील छोटा कालावधी, जिथे सिंचनाची खात्री आहे.' },
+  'Summer tomato fetches a premium as supply from other regions drops.': { hi: 'दूसरे इलाकों से आपूर्ति घटने पर गर्मी का टमाटर ऊँचा दाम पाता है।', mr: 'इतर भागांतील पुरवठा कमी झाल्याने उन्हाळी टोमॅटोला जास्त भाव मिळतो.' },
+  'June – October': { hi: 'जून – अक्टूबर', mr: 'जून – ऑक्टोबर' },
+  'October – March': { hi: 'अक्टूबर – मार्च', mr: 'ऑक्टोबर – मार्च' },
+  'March – June': { hi: 'मार्च – जून', mr: 'मार्च – जून' },
+  'Rabi': { hi: 'रबी', mr: 'रब्बी' },
+  'Kharif': { hi: 'खरीफ़', mr: 'खरीप' },
+  'Zaid': { hi: 'ज़ायद', mr: 'झायद' },
+  'Rabi 2026-27': { hi: 'रबी 2026-27', mr: 'रब्बी 2026-27' },
+  'Rabi 2027-28': { hi: 'रबी 2027-28', mr: 'रब्बी 2027-28' },
+  'Kharif 2026-27 (yellow soybean)': { hi: 'खरीफ़ 2026-27 (पीला सोयाबीन)', mr: 'खरीप 2026-27 (पिवळे सोयाबीन)' },
+  'Kharif 2026-27 (kapas, medium staple)': { hi: 'खरीफ़ 2026-27 (कपास, मध्यम रेशा)', mr: 'खरीप 2026-27 (कापूस, मध्यम धागा)' },
+  'Operations Manager': { hi: 'संचालन प्रबंधक', mr: 'संचालन व्यवस्थापक' },
+  'Individual Farmer': { hi: 'व्यक्तिगत किसान', mr: 'वैयक्तिक शेतकरी' },
+  'Exporter': { hi: 'निर्यातक', mr: 'निर्यातदार' },
+  'FPO Aggregator': { hi: 'एफपीओ एग्रीगेटर', mr: 'एफपीओ एग्रीगेटर' },
+  'Processor': { hi: 'प्रोसेसर', mr: 'प्रक्रियादार' },
+  'Local Trader': { hi: 'स्थानीय व्यापारी', mr: 'स्थानिक व्यापारी' },
+  'Top Rated': { hi: 'सर्वोच्च रेटिंग', mr: 'सर्वोच्च रेटिंग' },
+  'FPO Partner': { hi: 'एफपीओ साझेदार', mr: 'एफपीओ भागीदार' },
+  'Bulk Buyer': { hi: 'थोक खरीदार', mr: 'घाऊक खरेदीदार' },
+  '40 qtl this season': { hi: 'इस सीज़न 40 क्विंटल', mr: 'या हंगामात 40 क्विंटल' },
+  '25 qtl this season': { hi: 'इस सीज़न 25 क्विंटल', mr: 'या हंगामात 25 क्विंटल' },
+  '15 qtl this season': { hi: 'इस सीज़न 15 क्विंटल', mr: 'या हंगामात 15 क्विंटल' },
+  '24,600 qtl since 2020': { hi: '2020 से 24,600 क्विंटल', mr: '2020 पासून 24,600 क्विंटल' },
+  '41,200 qtl since 2019': { hi: '2019 से 41,200 क्विंटल', mr: '2019 पासून 41,200 क्विंटल' },
+  '11,800 qtl since 2021': { hi: '2021 से 11,800 क्विंटल', mr: '2021 पासून 11,800 क्विंटल' },
+  '180 qtl since 2024': { hi: '2024 से 180 क्विंटल', mr: '2024 पासून 180 क्विंटल' },
+  '9,400 qtl since 2022': { hi: '2022 से 9,400 क्विंटल', mr: '2022 पासून 9,400 क्विंटल' },
+  'Export handling capacity of 1,500 qtl/month confirmed against warehouse licence': { hi: 'निर्यात संभालने की 1,500 क्विंटल/माह क्षमता गोदाम लाइसेंस से मेल खाती है', mr: 'निर्यात हाताळणीची 1,500 क्विंटल/महिना क्षमता गोदाम परवान्याशी जुळते' },
+  'Aggregation capacity of 4,000 qtl/month matches warehouse records': { hi: '4,000 क्विंटल/माह की संग्रहण क्षमता गोदाम रिकॉर्ड से मेल खाती है', mr: '4,000 क्विंटल/महिना संकलन क्षमता गोदाम नोंदींशी जुळते' },
+  'Milling capacity of 2,500 qtl/month matches factory licence on record': { hi: '2,500 क्विंटल/माह की पिसाई क्षमता दर्ज कारखाना लाइसेंस से मेल खाती है', mr: '2,500 क्विंटल/महिना दळण क्षमता नोंदवलेल्या कारखाना परवान्याशी जुळते' },
+  'Ginning & processing capacity of 1,800 qtl/month confirmed against factory licence': { hi: '1,800 क्विंटल/माह की ओटाई और प्रसंस्करण क्षमता कारखाना लाइसेंस से पुष्ट', mr: '1,800 क्विंटल/महिना पिंजणी व प्रक्रिया क्षमता कारखाना परवान्याशी पडताळली' },
+  'Address on file could not be confirmed': { hi: 'दर्ज पता सत्यापित नहीं हो सका', mr: 'नोंदवलेला पत्ता पडताळता आला नाही' },
+  'No capacity or storage records on file to verify claimed volume': { hi: 'बताई गई मात्रा जाँचने के लिए क्षमता या भंडारण का कोई रिकॉर्ड नहीं है', mr: 'सांगितलेले प्रमाण तपासण्यासाठी क्षमता किंवा साठवणुकीची कोणतीही नोंद नाही' },
+  'Cold Storage': { hi: 'कोल्ड स्टोरेज', mr: 'कोल्ड स्टोरेज' },
+  'Dry Warehouse': { hi: 'सूखा गोदाम', mr: 'कोरडे गोदाम' },
+  'Ambient': { hi: 'सामान्य तापमान', mr: 'सामान्य तापमान' },
+  'Truck (7 tonne)': { hi: 'ट्रक (7 टन)', mr: 'ट्रक (7 टन)' },
+  'Mini Truck (3 tonne)': { hi: 'मिनी ट्रक (3 टन)', mr: 'मिनी ट्रक (3 टन)' },
+  'Tractor Trolley (2 tonne)': { hi: 'ट्रैक्टर ट्रॉली (2 टन)', mr: 'ट्रॅक्टर ट्रॉली (2 टन)' },
+  'Tempo (1.5 tonne)': { hi: 'टेम्पो (1.5 टन)', mr: 'टेम्पो (1.5 टन)' },
+  'Pickup in 3 hrs': { hi: '3 घंटे में उठान', mr: '3 तासांत उचल' },
+  'Pickup in 2 hrs': { hi: '2 घंटे में उठान', mr: '2 तासांत उचल' },
+  'Pickup in 1 hr': { hi: '1 घंटे में उठान', mr: '1 तासात उचल' },
+  'Pickup tomorrow': { hi: 'कल उठान', mr: 'उद्या उचल' },
+  'Tomorrow · 6:00 AM': { hi: 'कल · सुबह 6:00', mr: 'उद्या · सकाळी 6:00' },
+  'Thursday · 5:00 AM': { hi: 'गुरुवार · सुबह 5:00', mr: 'गुरुवार · सकाळी 5:00' },
+  'Friday · 4:30 AM': { hi: 'शुक्रवार · सुबह 4:30', mr: 'शुक्रवार · सकाळी 4:30' },
+  'Partly Cloudy': { hi: 'आंशिक रूप से बादल', mr: 'अंशतः ढगाळ' },
+  'Heavy rainfall expected': { hi: 'भारी बारिश की संभावना', mr: 'जोरदार पावसाची शक्यता' },
+  '50–80mm of rain likely over the next 48 hours — protect harvested produce and delay fresh cutting where possible.': { hi: 'अगले 48 घंटों में 50–80 मिमी बारिश संभव — कटी उपज को बचाएँ और हो सके तो नई कटाई टालें।', mr: 'पुढील 48 तासांत 50–80 मिमी पावसाची शक्यता — काढलेल्या मालाचे रक्षण करा आणि शक्य असल्यास नवी कापणी पुढे ढकला.' },
+  'High humidity ahead': { hi: 'आगे अधिक आर्द्रता', mr: 'पुढे जास्त आर्द्रता' },
+  'Humidity above 80% expected mid-week — watch for fungal/pest pressure on tomato and onion crops.': { hi: 'सप्ताह के बीच में आर्द्रता 80% से ऊपर रहने की संभावना — टमाटर और प्याज़ में फफूँद/कीट का दबाव देखें।', mr: 'आठवड्याच्या मध्यात आर्द्रता 80% पेक्षा जास्त राहण्याची शक्यता — टोमॅटो आणि कांद्यावर बुरशी/किडींचा प्रादुर्भाव पाहा.' },
+  'Irrigation': { hi: 'सिंचाई', mr: 'सिंचन' },
+  'Reduce irrigation ahead of expected rain — ensure field drainage is clear.': { hi: 'अपेक्षित बारिश से पहले सिंचाई घटाएँ — खेत की जल-निकासी साफ़ रखें।', mr: 'अपेक्षित पावसापूर्वी सिंचन कमी करा — शेतातील निचरा मोकळा ठेवा.' },
+  'Pest Control': { hi: 'कीट नियंत्रण', mr: 'कीड नियंत्रण' },
+  'Rising humidity favours pest activity — inspect crops and apply preventive measures.': { hi: 'बढ़ती आर्द्रता कीटों के लिए अनुकूल है — फ़सल देखें और बचाव के उपाय करें।', mr: 'वाढती आर्द्रता किडींना पोषक असते — पिकांची तपासणी करा आणि प्रतिबंधक उपाय करा.' },
+  'Harvest Timing': { hi: 'कटाई का समय', mr: 'कापणीची वेळ' },
+  'Consider harvesting ready crops before the rain to avoid quality loss.': { hi: 'गुणवत्ता की हानि से बचने के लिए तैयार फ़सल बारिश से पहले काटने पर विचार करें।', mr: 'दर्जा घटू नये म्हणून तयार पीक पावसापूर्वी काढण्याचा विचार करा.' },
+  'BUYER': { hi: 'खरीदार', mr: 'खरेदीदार' },
+  'FPO OPERATOR': { hi: 'एफपीओ संचालक', mr: 'एफपीओ संचालक' },
+  'FARMER': { hi: 'किसान', mr: 'शेतकरी' },
   'OR': { hi: 'या', mr: 'किंवा' },
   'HIGH': { hi: 'उच्च', mr: 'उच्च' },
   'MEDIUM': { hi: 'मध्यम', mr: 'मध्यम' },
@@ -432,7 +528,7 @@ export const DICT = {
   'Tomato prices rising fast': { hi: 'टमाटर की कीमतें तेज़ी से बढ़ रही हैं', mr: 'टोमॅटोचे भाव झपाट्याने वाढत आहेत' },
   'Lasalgaon Mandi up 8% in 3 days on festival demand. Good window to sell.': { hi: 'त्योहार की माँग से लासलगाँव मंडी में 3 दिनों में 8% की बढ़त। बेचने का अच्छा मौका।', mr: 'सणासुदीच्या मागणीमुळे लासलगाव बाजार समितीत 3 दिवसांत 8% वाढ. विक्रीसाठी चांगली संधी.' },
   'New verified buyer nearby': { hi: 'पास में नया सत्यापित खरीदार', mr: 'जवळ नवा सत्यापित खरेदीदार' },
-  'AgroFresh Exports is sourcing Premium Grade Tomato within 10 km of Nashik.': { hi: 'AgroFresh Exports नासिक के 10 किमी के भीतर प्रीमियम ग्रेड टमाटर खरीद रहा है।', mr: 'AgroFresh Exports नाशिकपासून 10 किमीच्या आत प्रीमियम ग्रेड टोमॅटो खरेदी करत आहे.' },
+  'AgroFresh Exports is sourcing Premium Grade Tomato within 10 km of Nashik.': { hi: 'एग्रोफ्रेश एक्सपोर्ट्स नासिक के 10 किमी के भीतर प्रीमियम ग्रेड टमाटर खरीद रहा है।', mr: 'ॲग्रोफ्रेश एक्स्पोर्ट्स नाशिकपासून 10 किमीच्या आत प्रीमियम ग्रेड टोमॅटो खरेदी करत आहे.' },
   'Onion arrivals increasing': { hi: 'प्याज़ की आवक बढ़ रही है', mr: 'कांद्याची आवक वाढत आहे' },
   'Higher arrivals expected at Nashik APMC this week — prices may soften.': { hi: 'इस हफ़्ते नासिक एपीएमसी में आवक बढ़ने की उम्मीद — कीमतें नरम पड़ सकती हैं।', mr: 'या आठवड्यात नाशिक एपीएमसीमध्ये आवक वाढण्याची शक्यता — भाव नरम होऊ शकतात.' },
   '1 hour ago': { hi: '1 घंटे पहले', mr: '1 तासापूर्वी' },
@@ -756,7 +852,7 @@ export const DICT = {
   'Accept This Bid': { hi: 'यह बोली स्वीकारें', mr: 'ही बोली स्वीकारा' },
   'Best Bid': { hi: 'सर्वश्रेष्ठ बोली', mr: 'सर्वोत्तम बोली' },
   'Live': { hi: 'लाइव', mr: 'लाइव्ह' },
-  'This lot is listed on Browse Lots — buyers can bid directly. Accept the best bid, or compare the recommended options below.': { hi: 'यह लॉट Browse Lots में सूचीबद्ध है — खरीदार सीधे बोली लगा सकते हैं। सबसे अच्छी बोली स्वीकार करें, या नीचे सुझाए विकल्पों की तुलना करें।', mr: 'हा लॉट Browse Lots मध्ये आहे — खरेदीदार थेट बोली लावू शकतात. सर्वोत्तम बोली स्वीकारा, किंवा खालील सुचवलेल्या पर्यायांची तुलना करा.' },
+  'This lot is listed on Browse Lots — buyers can bid directly. Accept the best bid, or compare the recommended options below.': { hi: 'यह लॉट लॉट ब्राउज़ करें में सूचीबद्ध है — खरीदार सीधे बोली लगा सकते हैं। सबसे अच्छी बोली स्वीकार करें, या नीचे सुझाए विकल्पों की तुलना करें।', mr: 'हा लॉट लॉट ब्राउझ करा मध्ये आहे — खरेदीदार थेट बोली लावू शकतात. सर्वोत्तम बोली स्वीकारा, किंवा खालील सुचवलेल्या पर्यायांची तुलना करा.' },
 
   // FPO operator role
   'Farmer': { hi: 'किसान', mr: 'शेतकरी' },
@@ -1293,6 +1389,50 @@ export function reasonText(r) {
   return tf(r.key, params);
 }
 
+const LANG_INDEX = { hi: 0, mr: 1, bn: 2, te: 3, ta: 4 };
+const NAME_KEYS = Object.keys(NAMES).sort((a, b) => b.length - a.length);
+const NAME_PATTERN = new RegExp(`(?<![\\p{L}\\p{N}])(${NAME_KEYS.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`, 'gu');
+
+// Places, mandis, businesses and people from the demo data, in the chosen language. Anything else is left as written.
+export function names(str) {
+  const code = currentLangCode();
+  if (code === 'en' || typeof str !== 'string' || !str) return str;
+  return str.replace(NAME_PATTERN, (name) => NAMES[name][LANG_INDEX[code]] || name);
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const LOCALES = { hi: 'hi-IN', mr: 'mr-IN', bn: 'bn-IN', te: 'te-IN', ta: 'ta-IN' };
+// "24 May 2026", "May 2026" or "2026-05-24" in the chosen language's own month names (digits stay 0-9, like the rest of the app).
+export function dateText(str) {
+  const code = currentLangCode();
+  if (code === 'en' || typeof str !== 'string') return str;
+  let day = null; let month; let year;
+  let m = /^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4})$/.exec(str.trim());
+  if (m) { day = Number(m[1]); month = MONTHS.indexOf(m[2].toLowerCase()); year = Number(m[3]); }
+  else if ((m = /^([A-Za-z]{3}) (\d{1,2}) (\d{4})$/.exec(str.trim()))) { month = MONTHS.indexOf(m[1].toLowerCase()); day = Number(m[2]); year = Number(m[3]); }
+  else if ((m = /^([A-Za-z]{3})[a-z]* (\d{4})$/.exec(str.trim()))) { month = MONTHS.indexOf(m[1].toLowerCase()); year = Number(m[2]); }
+  else if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(str.trim()))) { year = Number(m[1]); month = Number(m[2]) - 1; day = Number(m[3]); }
+  else return str;
+  if (month < 0 || month > 11) return str;
+  /** @type {Intl.DateTimeFormatOptions} */
+  const options = day === null ? { month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric' };
+  return new Intl.DateTimeFormat(`${LOCALES[code]}-u-nu-latn`, { ...options, timeZone: 'UTC' }).format(new Date(Date.UTC(year, month, day ?? 1)));
+}
+
+// Words inside a measure such as "1,200 qtl/month" or "Mini Truck (3 tonne) · 8 km away".
+const MEASURE_WORDS = ['qtl', 'km', 'MT', 'month', 'week', 'members', 'available', 'away'];
+const MEASURE_PATTERN = new RegExp(`(?<![\\p{L}\\p{N}])(${MEASURE_WORDS.join('|')})(?![\\p{L}\\p{N}])`, 'gu');
+// Text that comes from the demo data: a whole sentence that has a translation, else its names, dates and measures.
+export function sampleText(str) {
+  const code = currentLangCode();
+  if (code === 'en' || typeof str !== 'string' || !str) return str;
+  const whole = DICT[str]?.[code];
+  if (whole) return whole;
+  const date = dateText(str);
+  if (date !== str) return date;
+  return names(str.replace(MEASURE_PATTERN, (w) => DICT[w]?.[code] || w));
+}
+
 // t() for sentences with {placeholders}. Values are inserted as-is: escape the RESULT before using it in HTML.
 export function tf(key, params = {}) {
   return t(key).replace(/\{(\w+)\}/g, (m, name) => (name in params ? String(params[name]) : m));
@@ -1300,5 +1440,5 @@ export function tf(key, params = {}) {
 
 const GREETING = Object.fromEntries(LANGS.map((l) => [l.code, l.greeting]));
 export function greet(name) {
-  return `${GREETING[currentLangCode()]}, ${esc(name)}!`;
+  return `${GREETING[currentLangCode()]}, ${esc(names(name))}!`;
 }

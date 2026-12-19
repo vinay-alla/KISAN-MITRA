@@ -1,7 +1,7 @@
 // @ts-check
 // The crop suggestions page.
 import * as D from '../data.js';
-import { t } from '../i18n.js';
+import { t, names, sampleText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { store } from '../store.js';
 import { esc, inr } from '../util.js';
@@ -25,19 +25,19 @@ export function renderCropSuggestions() {
           ${cropBadge(s.name, 'w-12 h-12', 'w-6 h-6')}
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-bold">${esc(s.name)}</span>
+              <span class="font-bold">${esc(names(s.name))}</span>
               ${bestMatch
                 ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">${icon('badgeCheck', 'w-3 h-3')}${t('Best Match for Your Soil')}</span>`
                 : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">${t('Also Suitable')}</span>`}
             </div>
-            <p class="text-xs text-muted-foreground mt-1">${s.note}</p>
+            <p class="text-xs text-muted-foreground mt-1">${esc(sampleText(s.note))}</p>
           </div>
         </div>
         ${commodity ? `
         <div class="flex items-center justify-between mt-3 bg-primary-light rounded-xl p-2.5">
           <div class="text-xs">
             <div class="text-muted-foreground">${t('Current market price')}</div>
-            <div class="font-extrabold text-primary">${inr(commodity.mandis[0].price)}/${commodity.unit}</div>
+            <div class="font-extrabold text-primary">${inr(commodity.mandis[0].price)}/${t(commodity.unit)}</div>
           </div>
           ${trendBadge(commodity.forecast)}
         </div>
@@ -53,19 +53,19 @@ export function renderCropSuggestions() {
           <div class="flex items-start gap-2">
             ${icon('pin', 'w-4 h-4 text-primary mt-0.5')}
             <div>
-              <div class="font-bold text-sm" id="csug-location">${esc(farmer.location)}</div>
-              <div class="text-xs text-primary font-semibold" id="csug-soil">${soil.type}</div>
+              <div class="font-bold text-sm" id="csug-location">${esc(names(farmer.location))}</div>
+              <div class="text-xs text-primary font-semibold" id="csug-soil">${esc(sampleText(soil.type))}</div>
             </div>
           </div>
           <button id="csug-locate" class="text-xs font-bold text-primary shrink-0">${t('Update Location')}</button>
         </div>
-        <p class="text-xs text-muted-foreground mt-2" id="csug-soil-note">${soil.note}</p>
+        <p class="text-xs text-muted-foreground mt-2" id="csug-soil-note">${esc(sampleText(soil.note))}</p>
       `)}
     </div>
     <div class="px-4 md:px-6 mt-4">
       <div class="bg-primary-light rounded-xl p-3 flex items-center gap-2">
         ${icon('calendar', 'w-4 h-4 text-primary shrink-0')}
-        <div class="text-sm"><b class="text-primary">${t('Next Season')}: ${nextSeason}</b> <span class="text-muted-foreground">(${D.CROP_SEASONS[nextSeason].months})</span></div>
+        <div class="text-sm"><b class="text-primary">${t('Next Season')}: ${esc(t(nextSeason))}</b> <span class="text-muted-foreground">(${esc(t(D.CROP_SEASONS[nextSeason].months))})</span></div>
       </div>
     </div>
     <div class="px-4 md:px-6 mt-4 space-y-3" id="csug-list">

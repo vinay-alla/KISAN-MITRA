@@ -5,7 +5,7 @@ import { api, pictureSrc } from '../api.js';
 import * as D from '../data.js';
 import { forecastFor } from '../forecast.js';
 import { productionMode } from '../production.js';
-import { currentLangCode, t, tf, reasonText } from '../i18n.js';
+import { currentLangCode, t, tf, reasonText, names, dateText, sampleText } from '../i18n.js';
 import { LANGS } from '../langs.js';
 import { SPEECH_LOCALE, listenError, sayAloud, stopSpeaking } from '../speech.js';
 import { icon } from '../icons.js';
@@ -455,10 +455,10 @@ export function receiptModalHtml(o, farmer) {
         <div class="flex justify-between"><span class="text-muted-foreground">${t('Order ID')}</span><span class="font-semibold">${o.id}</span></div>
         <div class="flex justify-between"><span class="text-muted-foreground">${t('Lot')}</span><span class="font-semibold">${o.lotId}</span></div>
         <div class="flex justify-between"><span class="text-muted-foreground">${t('Crop')}</span><span class="font-semibold">${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}</span></div>
-        <div class="flex justify-between"><span class="text-muted-foreground">${t('Buyer')}</span><span class="font-semibold">${esc(o.buyer)}</span></div>
-        <div class="flex justify-between"><span class="text-muted-foreground">${t('Farmer')}</span><span class="font-semibold">${esc(farmer.fullName)}</span></div>
-        <div class="flex justify-between"><span class="text-muted-foreground">${t('Rate')}</span><span class="font-semibold">${inr(o.rate)}/qtl</span></div>
-        <div class="flex justify-between"><span class="text-muted-foreground">${t('Order Date')}</span><span class="font-semibold">${o.date}</span></div>
+        <div class="flex justify-between"><span class="text-muted-foreground">${t('Buyer')}</span><span class="font-semibold">${esc(names(o.buyer))}</span></div>
+        <div class="flex justify-between"><span class="text-muted-foreground">${t('Farmer')}</span><span class="font-semibold">${esc(names(farmer.fullName))}</span></div>
+        <div class="flex justify-between"><span class="text-muted-foreground">${t('Rate')}</span><span class="font-semibold">${inr(o.rate)}/${t('qtl')}</span></div>
+        <div class="flex justify-between"><span class="text-muted-foreground">${t('Order Date')}</span><span class="font-semibold">${esc(dateText(o.date))}</span></div>
       </div>
       <div class="border-t border-dashed border-border my-3"></div>
       <div class="flex justify-between items-baseline">
@@ -493,10 +493,10 @@ export function openPrintableReceipt(o, farmer) {
     <div class="row"><span>${t('Order ID')}</span><b>${o.id}</b></div>
     <div class="row"><span>${t('Lot')}</span><b>${o.lotId}</b></div>
     <div class="row"><span>${t('Crop')}</span><b>${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}</b></div>
-    <div class="row"><span>${t('Buyer')}</span><b>${esc(o.buyer)}</b></div>
-    <div class="row"><span>${t('Farmer')}</span><b>${esc(farmer.fullName)}</b></div>
-    <div class="row"><span>${t('Rate')}</span><b>${inr(o.rate)}/qtl</b></div>
-    <div class="row"><span>${t('Order Date')}</span><b>${o.date}</b></div>
+    <div class="row"><span>${t('Buyer')}</span><b>${esc(names(o.buyer))}</b></div>
+    <div class="row"><span>${t('Farmer')}</span><b>${esc(names(farmer.fullName))}</b></div>
+    <div class="row"><span>${t('Rate')}</span><b>${inr(o.rate)}/${t('qtl')}</b></div>
+    <div class="row"><span>${t('Order Date')}</span><b>${esc(dateText(o.date))}</b></div>
     <div class="total"><span>${t('Total Paid')}</span><span>${inr(o.amount)}</span></div>
     <p class="footer">Generated ${new Date().toLocaleString('en-IN')} · Digitally generated receipt from Kisan Mitra.</p>
     </body></html>`);
@@ -543,10 +543,10 @@ function buyerVerificationHtml(b) {
   return `
     <div class="p-5">
       <div class="flex items-center gap-2 flex-wrap mb-1">
-        <h3 class="font-extrabold text-lg">${esc(b.name)}</h3>
+        <h3 class="font-extrabold text-lg">${esc(names(b.name))}</h3>
         ${b.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t('Verified Buyer')}</span>` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">${t('Unverified Buyer')}</span>`}
       </div>
-      <p class="text-xs text-muted-foreground mb-3">${b.type} · ${t('Verify the full offer, not just the quoted price')}</p>
+      <p class="text-xs text-muted-foreground mb-3">${esc(sampleText(b.type))} · ${t('Verify the full offer, not just the quoted price')}</p>
 
       <h4 class="text-xs font-extrabold text-muted-foreground uppercase tracking-wide mb-1">${t('Business &amp; KYC')}</h4>
       <div class="card p-3 mb-3">
@@ -659,11 +659,11 @@ export function renderFpoOperatorProfile() {
     <div class="px-4 md:px-6">
       ${card(`
         <div class="flex items-center gap-3">
-          <div class="w-16 h-16 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-2xl font-extrabold shrink-0">${initials(op.fullName)}</div>
+          <div class="w-16 h-16 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-2xl font-extrabold shrink-0">${initials(names(op.fullName))}</div>
           <div class="flex-1 min-w-0">
-            <div class="font-extrabold text-lg">${esc(op.fullName)}</div>
-            <div class="text-xs text-muted-foreground font-semibold">${op.designation} · ${esc(F.name)}</div>
-            <div class="text-xs text-muted-foreground">${esc(op.phone)} · ${esc(op.location)}</div>
+            <div class="font-extrabold text-lg">${esc(names(op.fullName))}</div>
+            <div class="text-xs text-muted-foreground font-semibold">${esc(sampleText(op.designation))} · ${esc(names(F.name))}</div>
+            <div class="text-xs text-muted-foreground">${esc(op.phone)} · ${esc(names(op.location))}</div>
           </div>
           <button id="edit-profile-btn" class="text-xs font-bold text-primary shrink-0 inline-flex items-center gap-1">${icon('edit', 'w-3.5 h-3.5')}${t('Edit Profile')}</button>
         </div>
@@ -752,23 +752,23 @@ export function renderBuyerProfile() {
     <div class="px-4 md:px-6">
       ${card(`
         <div class="flex items-center gap-3">
-          <div class="w-16 h-16 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-2xl font-extrabold shrink-0">${initials(B.fullName)}</div>
+          <div class="w-16 h-16 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-2xl font-extrabold shrink-0">${initials(names(B.fullName))}</div>
           <div class="min-w-0 flex-1">
-            <div class="font-extrabold text-lg">${esc(B.fullName)}</div>
-            <div class="text-xs text-muted-foreground font-semibold">${esc(B.company)}${matched ? ` · ${matched.type}` : ''}</div>
-            <div class="text-xs text-muted-foreground">${esc(B.phone)} · ${esc(B.location)}</div>
+            <div class="font-extrabold text-lg">${esc(names(B.fullName))}</div>
+            <div class="text-xs text-muted-foreground font-semibold">${esc(names(B.company))}${matched ? ` · ${esc(sampleText(matched.type))}` : ''}</div>
+            <div class="text-xs text-muted-foreground">${esc(B.phone)} · ${esc(names(B.location))}</div>
           </div>
           <div class="flex flex-col items-end gap-1.5 shrink-0">
             ${B.verified && !realAccount() ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t('Verified')}</span>` : ''}
             <button id="edit-profile-btn" class="text-xs font-bold text-primary inline-flex items-center gap-1">${icon('edit', 'w-3.5 h-3.5')}${t('Edit Profile')}</button>
           </div>
         </div>
-        ${sourcingCrops.length ? `<div class="flex gap-1.5 flex-wrap mt-3">${sourcingCrops.map((c) => `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">${t('Sources')} ${c}</span>`).join('')}</div>` : ''}
+        ${sourcingCrops.length ? `<div class="flex gap-1.5 flex-wrap mt-3">${sourcingCrops.map((c) => `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">${t('Sources')} ${esc(t(c))}</span>`).join('')}</div>` : ''}
       `)}
     </div>
 
     <div class="px-4 md:px-6 mt-5 grid grid-cols-3 gap-3">
-      ${[[offers.length, 'Offers Sent'], [accepted.length, 'Lots Won'], [volumeSourced || (matched ? matched.volume : 0), volumeSourced ? 'Qtl Sourced' : 'Volume/Month']].map(([v, l]) => card(`<div class="text-center"><div class="text-lg font-extrabold text-primary">${v}</div><div class="text-[10px] text-muted-foreground font-semibold mt-0.5">${t(l)}</div></div>`)).join('')}
+      ${[[offers.length, 'Offers Sent'], [accepted.length, 'Lots Won'], [volumeSourced || (matched ? sampleText(matched.volume) : 0), volumeSourced ? 'Qtl Sourced' : 'Volume/Month']].map(([v, l]) => card(`<div class="text-center"><div class="text-lg font-extrabold text-primary">${v}</div><div class="text-[10px] text-muted-foreground font-semibold mt-0.5">${t(l)}</div></div>`)).join('')}
     </div>
 
     <div class="px-4 md:px-6 mt-6">
@@ -1013,7 +1013,7 @@ export function mspLineHtml(crop, price = null) {
   const verdict = !gap ? '' : gap.below
     ? `<span class="font-bold text-destructive"> · ${esc(tf('{amount} below MSP', { amount: inr(Math.abs(gap.diff)) }))}</span>`
     : `<span class="font-bold text-primary"> · ${esc(tf('{amount} above MSP', { amount: inr(gap.diff) }))}</span>`;
-  return `<div class="text-[11px] text-muted-foreground">${t('Support price (MSP)')}: <b class="text-foreground">${inr(msp.price)}</b>/qtl · ${esc(msp.season)}${verdict}
+  return `<div class="text-[11px] text-muted-foreground">${t('Support price (MSP)')}: <b class="text-foreground">${inr(msp.price)}</b>/${t('qtl')} · ${esc(sampleText(msp.season))}${verdict}
     · <a href="${esc(msp.url)}" target="_blank" rel="noopener noreferrer" class="underline">${t('source')}</a></div>`;
 }
 
@@ -1033,7 +1033,7 @@ export function priceCheckHtml({ crop, price, reports }) {
   }
   return `<div class="card p-4" id="price-check">
     <div class="flex items-center gap-2 mb-2"><span class="text-primary">${icon('scale', 'w-4 h-4')}</span><h3 class="font-extrabold text-sm">${t('Is this price fair?')}</h3></div>
-    ${Number(price) > 0 ? `<div class="text-xs mb-1">${t('Best bid')}: <b>${inr(price)}</b>/qtl ${esc(t(crop))}</div>` : ''}
+    ${Number(price) > 0 ? `<div class="text-xs mb-1">${t('Best bid')}: <b>${inr(price)}</b>/${t('qtl')} ${esc(t(crop))}</div>` : ''}
     ${lines.join('')}
     <div class="mt-2">${mspLineHtml(crop, price)}</div>
   </div>`;
@@ -1063,7 +1063,7 @@ export function openReportPriceModal(commodity, onDone) {
       <label for="rp-mandi" class="text-xs font-bold text-muted-foreground">${t('Market')}</label>
       <input id="rp-mandi" list="rp-mandis" maxlength="40" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" placeholder="${t('e.g. Lasalgaon')}" />
       <datalist id="rp-mandis">${commodity.mandis.map((m) => `<option value="${esc(m.name)}"></option>`).join('')}</datalist>
-      <label for="rp-price" class="text-xs font-bold text-muted-foreground">${esc(commodity.name)} — ${t('price per quintal (₹)')}</label>
+      <label for="rp-price" class="text-xs font-bold text-muted-foreground">${esc(names(commodity.name))} — ${t('price per quintal (₹)')}</label>
       <input id="rp-price" type="number" inputmode="decimal" min="1" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />
       <label for="rp-qty" class="text-xs font-bold text-muted-foreground">${t('Quantity sold (quintals, optional)')}</label>
       <input id="rp-qty" type="number" inputmode="decimal" min="0" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" />

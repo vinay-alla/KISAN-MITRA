@@ -1,7 +1,7 @@
 // @ts-check
 // The fpo members page.
 import * as D from '../data.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, names, dateText } from '../i18n.js';
 import { esc } from '../util.js';
 import { card, cropBadge, fpoLotStatusTone, pageWrap } from './shared.js';
 
@@ -31,11 +31,11 @@ export function renderFpoMembers() {
         ${cropBadge(m.crop)}
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="font-bold">${esc(m.farmer)}</span>
+            <span class="font-bold">${esc(names(m.farmer))}</span>
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${fpoLotStatusTone(m.status)}">${esc(t(m.status))}</span>
           </div>
           <div class="text-xs text-muted-foreground">${esc(t(m.crop))} · ${m.quantity} ${esc(t(m.unit))} · ${esc(t(m.grade))}</div>
-          <div class="text-xs text-muted-foreground">${m.id} · ${esc(tf('Pooled {date}', { date: m.pooledDate }))}</div>
+          <div class="text-xs text-muted-foreground">${m.id} · ${esc(tf('Pooled {date}', { date: dateText(m.pooledDate) }))}</div>
         </div>
       </div>`;
   }

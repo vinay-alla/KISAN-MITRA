@@ -1,7 +1,7 @@
 // @ts-check
 // The history page.
 import * as D from '../data.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, names, dateText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { allLots, allOrders } from '../remote.js';
 import { store } from '../store.js';
@@ -37,13 +37,13 @@ export function renderHistory() {
     const entries = [];
 
     if (isBuyer) {
-      store.get().offers.forEach((o) => entries.push({ sort: 3, html: row('package', 'bg-primary/10 text-primary', `${t('Offer:')} ${esc(t(o.crop))}`, `${o.lotId} · ${t(o.status)}`, inr(o.amount), o.date) }));
-      allOrders().forEach((o) => entries.push({ sort: 2, html: row('truck', 'bg-accent/20 text-accent-foreground', `${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}`, `${o.id} · ${t(D.ORDER_STAGES[o.stage])}`, inr(o.amount), o.date) }));
+      store.get().offers.forEach((o) => entries.push({ sort: 3, html: row('package', 'bg-primary/10 text-primary', `${t('Offer:')} ${esc(t(o.crop))}`, `${o.lotId} · ${t(o.status)}`, inr(o.amount), dateText(o.date)) }));
+      allOrders().forEach((o) => entries.push({ sort: 2, html: row('truck', 'bg-accent/20 text-accent-foreground', `${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}`, `${o.id} · ${t(D.ORDER_STAGES[o.stage])}`, inr(o.amount), dateText(o.date)) }));
     } else {
-      allLots().forEach((l) => entries.push({ sort: 1, html: row('package', 'bg-primary/10 text-primary', tf('{crop} Lot Created', { crop: t(l.crop) }), `${l.id} · ${l.quantity} ${esc(t(l.unit))} · ${esc(t(l.grade))}`, '', l.harvestDate) }));
+      allLots().forEach((l) => entries.push({ sort: 1, html: row('package', 'bg-primary/10 text-primary', tf('{crop} Lot Created', { crop: t(l.crop) }), `${l.id} · ${l.quantity} ${esc(t(l.unit))} · ${esc(t(l.grade))}`, '', dateText(l.harvestDate)) }));
       allOrders().forEach((o) => {
         const paid = o.stage >= D.ORDER_STAGES.length - 1;
-        entries.push({ sort: 3, html: row(paid ? 'checkCircle' : 'truck', paid ? 'bg-primary/10 text-primary' : 'bg-accent/20 text-accent-foreground', `${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}`, `${o.id} · ${esc(o.buyer)}`, inr(o.amount), t(D.ORDER_STAGES[o.stage])) });
+        entries.push({ sort: 3, html: row(paid ? 'checkCircle' : 'truck', paid ? 'bg-primary/10 text-primary' : 'bg-accent/20 text-accent-foreground', `${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}`, `${o.id} · ${esc(names(o.buyer))}`, inr(o.amount), t(D.ORDER_STAGES[o.stage])) });
       });
     }
 

@@ -1,7 +1,7 @@
 // @ts-check
 // The fpo home page.
 import * as D from '../data.js';
-import { greet, t } from '../i18n.js';
+import { greet, t, names, sampleText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { esc } from '../util.js';
 import { card, cropBadge, currentFpoOperator, fpoLotStatusTone, pageWrap } from './shared.js';
@@ -15,8 +15,8 @@ export function renderFpoOperatorHome() {
     <div class="relative z-10 px-4 md:px-6 pt-6 flex items-start justify-between">
       <div>
         <h1 class="font-display text-2xl font-extrabold text-white drop-shadow-md">${greet(op.name)}</h1>
-        <div class="text-xs text-white/90 font-semibold mt-0.5 drop-shadow">${op.designation} · ${esc(F.name)}</div>
-        <div class="inline-flex items-center gap-1.5 text-white/90 text-sm font-semibold mt-1 drop-shadow">${icon('pin', 'w-4 h-4')}${esc(op.location)}</div>
+        <div class="text-xs text-white/90 font-semibold mt-0.5 drop-shadow">${esc(sampleText(op.designation))} · ${esc(names(F.name))}</div>
+        <div class="inline-flex items-center gap-1.5 text-white/90 text-sm font-semibold mt-1 drop-shadow">${icon('pin', 'w-4 h-4')}${esc(names(op.location))}</div>
       </div>
       <div class="text-right bg-white/85 backdrop-blur rounded-xl px-2.5 py-1.5 shadow-soft shrink-0">
         <div class="text-xl font-extrabold text-primary">${op.weather == null ? '—' : `${op.weather}°C`}</div>
@@ -51,7 +51,7 @@ export function renderFpoOperatorHome() {
           ${cropBadge(m.crop)}
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-bold">${esc(m.farmer)}</span>
+              <span class="font-bold">${esc(names(m.farmer))}</span>
               <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${fpoLotStatusTone(m.status)}">${esc(t(m.status))}</span>
             </div>
             <div class="text-xs text-muted-foreground">${esc(t(m.crop))} · ${m.quantity} ${esc(t(m.unit))} · ${esc(t(m.grade))}</div>

@@ -4,7 +4,7 @@
 import { api } from '../api.js';
 import { aboveBelowChart, barChart, columnChart } from '../charts.js';
 import * as D from '../data.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, names } from '../i18n.js';
 import { icon } from '../icons.js';
 import { isRemote } from '../remote.js';
 import { store } from '../store.js';
@@ -110,7 +110,7 @@ function pendingCard(pending, title) {
   return card(`${heading(title)}
     ${pending.items.length ? `<div class="text-sm font-bold mb-1">${esc(inr(pending.amount))}</div><ul>${pending.items.map((s) => `
       <li class="py-1.5 border-b border-border last:border-0 flex justify-between gap-2 text-sm">
-        <span class="min-w-0"><b>${esc(t(s.crop))}</b> · ${esc(qtl(s.quantity))} · ${esc(s.party)}<span class="block text-[10px] text-muted-foreground">${esc(s.id)} · ${esc(stage(s))}${s.provisional ? ` · ${t('provisional')}` : ''}</span></span>
+        <span class="min-w-0"><b>${esc(t(s.crop))}</b> · ${esc(qtl(s.quantity))} · ${esc(names(s.party))}<span class="block text-[10px] text-muted-foreground">${esc(s.id)} · ${esc(stage(s))}${s.provisional ? ` · ${t('provisional')}` : ''}</span></span>
         <b class="shrink-0">${esc(inr(s.amount))}</b>
       </li>`).join('')}</ul>` : `<p class="text-sm text-muted-foreground">${t('Nothing is waiting for payment.')}</p>`}`, 'mt-3');
 }
@@ -198,10 +198,10 @@ export function fpoHtml(e) {
       : t('Add the name of your FPO to your profile first.')}</p>`);
   }
   const members = e.members.map((m) => `<li class="py-2 border-b border-border last:border-0 flex justify-between gap-2 text-sm">
-    <span class="min-w-0"><b>${esc(m.name)}</b><span class="block text-[10px] text-muted-foreground">${esc(tf('Paid sales: {n}', { n: m.sales }))} · ${esc(qtl(m.quantity))}${m.pooledQty ? ` · ${esc(tf('pooled {qty}', { qty: qtl(m.pooledQty) }))}` : ''}</span></span>
+    <span class="min-w-0"><b>${esc(names(m.name))}</b><span class="block text-[10px] text-muted-foreground">${esc(tf('Paid sales: {n}', { n: m.sales }))} · ${esc(qtl(m.quantity))}${m.pooledQty ? ` · ${esc(tf('pooled {qty}', { qty: qtl(m.pooledQty) }))}` : ''}</span></span>
     <b class="shrink-0 text-right">${esc(inr(m.amount))}${m.expectedPremium ? `<span class="block text-[10px] text-primary">+${esc(inr(m.expectedPremium))} ${t('expected')}</span>` : ''}</b></li>`).join('');
   const pools = e.pools.map((p) => `<li class="py-2 border-b border-border last:border-0 flex justify-between gap-2 text-sm">
-    <span class="min-w-0"><b>${esc(t(p.crop))}</b> · ${esc(p.buyer)}<span class="block text-[10px] text-muted-foreground">${esc(tf('members {mine} of {all} pooled', { mine: qtl(p.memberQty), all: qtl(p.pooledQty) }))} · +${esc(inr(p.uplift))}/${t('qtl')}</span></span>
+    <span class="min-w-0"><b>${esc(t(p.crop))}</b> · ${esc(names(p.buyer))}<span class="block text-[10px] text-muted-foreground">${esc(tf('members {mine} of {all} pooled', { mine: qtl(p.memberQty), all: qtl(p.pooledQty) }))} · +${esc(inr(p.uplift))}/${t('qtl')}</span></span>
     <b class="shrink-0">+${esc(inr(p.expectedPremium))}</b></li>`).join('');
   return `
     ${tiles([

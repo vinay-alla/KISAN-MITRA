@@ -66,7 +66,7 @@ function renderHeader(path) {
       <a href="#/" aria-label="${esc(t('Kisan Mitra — home'))}" class="flex items-center gap-2.5 shrink-0">
         <div class="w-9 h-9 rounded-full bg-white border border-border flex items-center justify-center shadow-soft">${kisanMitraMark('w-6 h-6')}</div>
         <span class="font-display font-extrabold text-lg tracking-tight whitespace-nowrap">${t('Kisan Mitra')}</span>
-        ${ROLE_BADGE[user?.role] ? `<span class="max-[420px]:hidden whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full bg-secondary/15 text-secondary">${ROLE_BADGE[user.role]}</span>` : ''}
+        ${ROLE_BADGE[user?.role] ? `<span class="max-[420px]:hidden whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full bg-secondary/15 text-secondary">${t(ROLE_BADGE[user.role])}</span>` : ''}
       </a>
 
       <nav aria-label="${esc(t('Main'))}" class="hidden lg:flex items-center gap-0.5">

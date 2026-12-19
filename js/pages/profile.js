@@ -1,6 +1,6 @@
 // @ts-check
 // The profile page.
-import { t, tf } from '../i18n.js';
+import { t, tf, names, dateText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { allLots, allOrders, endSession } from '../remote.js';
 import { store } from '../store.js';
@@ -48,11 +48,11 @@ function renderFarmerProfile() {
     <div class="px-4 md:px-6">
       ${card(`
         <div class="flex items-center gap-3">
-          <div class="w-16 h-16 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-2xl font-extrabold shrink-0">${initials(F.fullName)}</div>
+          <div class="w-16 h-16 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-2xl font-extrabold shrink-0">${initials(names(F.fullName))}</div>
           <div class="flex-1 min-w-0">
-            <div class="font-extrabold text-lg">${esc(F.fullName)}</div>
+            <div class="font-extrabold text-lg">${esc(names(F.fullName))}</div>
             <div class="text-xs text-muted-foreground">${esc(F.phone)}</div>
-            <div class="text-xs text-muted-foreground">${esc(F.location)} · ${tf('Member since {date}', { date: esc(F.memberSince) })}</div>
+            <div class="text-xs text-muted-foreground">${esc(names(F.location))} · ${tf('Member since {date}', { date: esc(dateText(F.memberSince)) })}</div>
           </div>
           <button id="edit-profile-btn" class="text-xs font-bold text-primary shrink-0 inline-flex items-center gap-1">${icon('edit', 'w-3.5 h-3.5')}${t('Edit Profile')}</button>
         </div>
@@ -88,7 +88,7 @@ function renderFarmerProfile() {
         <div class="flex items-center gap-3 mb-3">
           ${icon('users', 'w-5 h-5 text-primary')}
           <div>
-            <div class="font-bold text-sm">${F.fpo ? esc(F.fpo) : t('No FPO added')}</div>
+            <div class="font-bold text-sm">${F.fpo ? esc(names(F.fpo)) : t('No FPO added')}</div>
             <div class="text-xs text-muted-foreground">${t(st.fpoJoined !== false ? 'Active member' : 'Not a member')}</div>
           </div>
           <a href="#/fpo" class="ml-auto text-xs font-bold text-primary">${t('Manage')}</a>

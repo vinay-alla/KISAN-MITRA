@@ -1,7 +1,7 @@
 // @ts-check
 // The logistics page.
 import * as D from '../data.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, names, sampleText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { compareHoldPeriods, sharedTripCost, storageEconomics } from '../logic.js';
 import { liveTrips } from '../remote.js';
@@ -53,11 +53,11 @@ function storageResultHtml() {
   return `
     <div class="rounded-xl p-3 text-sm font-semibold ${tone}" role="status">${verdict}</div>
     <div class="mt-3">
-      ${row(t('Sell today (best mandi)'), `${money(r.sellNow)}/qtl`)}
-      ${row(`${t('Expected price in')} ${r.days} ${t('days')}`, `${money(r.projectedPrice)}/qtl`)}
+      ${row(t('Sell today (best mandi)'), `${money(r.sellNow)}/${t('qtl')}`)}
+      ${row(`${t('Expected price in')} ${r.days} ${t('days')}`, `${money(r.projectedPrice)}/${t('qtl')}`)}
       ${row(t('Spoilage loss'), `− ${money(r.spoilageLoss)} (${r.spoilPct.toFixed(1)}%)`, 'text-destructive')}
       ${row(`${t('Storage cost')} · ${esc(where)}`, `− ${money(r.storageCost)}`, 'text-destructive')}
-      ${row(t('Net if held'), `${money(r.netHold)}/qtl`, r.gainPerQtl >= 0 ? 'text-primary' : 'text-destructive')}
+      ${row(t('Net if held'), `${money(r.netHold)}/${t('qtl')}`, r.gainPerQtl >= 0 ? 'text-primary' : 'text-destructive')}
     </div>
     <div class="mt-3 overflow-x-auto"><table class="w-full text-xs">
       <thead><tr class="text-muted-foreground text-left"><th class="py-1 font-semibold">${t('Hold for')}</th><th class="py-1 font-semibold">${t('Per quintal')}</th><th class="py-1 font-semibold text-right">${t('Total')}</th></tr></thead>
@@ -71,14 +71,14 @@ function storageCalculatorHtml() {
     <div class="flex items-center gap-2 mb-3"><span class="text-primary">${icon('scale', 'w-5 h-5')}</span><h3 class="font-extrabold">${t('Is storing worth it?')}</h3></div>
     <div class="grid grid-cols-2 gap-3">
       <div><label for="sc-crop" class="text-xs font-bold text-muted-foreground">${t('Crop')}</label>
-        <select id="sc-crop" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1">${D.COMMODITIES.map((c) => `<option value="${esc(c.id)}" ${c.id === storageCalc.cropId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+        <select id="sc-crop" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1">${D.COMMODITIES.map((c) => `<option value="${esc(c.id)}" ${c.id === storageCalc.cropId ? 'selected' : ''}>${esc(names(c.name))}</option>`).join('')}</select></div>
       <div><label for="sc-qty" class="text-xs font-bold text-muted-foreground">${t('Quantity (quintals)')}</label>
         <input id="sc-qty" type="number" inputmode="decimal" min="1" max="100000" step="1" value="${esc(storageCalc.qty)}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1"></div>
     </div>
     <div class="mt-3"><label for="sc-fac" class="text-xs font-bold text-muted-foreground">${t('Storage')}</label>
       <select id="sc-fac" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1">
         <option value="best" ${storageCalc.facilityId === 'best' ? 'selected' : ''}>${t('Best match for this crop')}</option>
-        ${D.STORAGE_FACILITIES.map((f) => `<option value="${esc(f.id)}" ${f.id === storageCalc.facilityId ? 'selected' : ''}>${esc(f.name)} — ${money(f.ratePerDay)}/qtl/day</option>`).join('')}
+        ${D.STORAGE_FACILITIES.map((f) => `<option value="${esc(f.id)}" ${f.id === storageCalc.facilityId ? 'selected' : ''}>${esc(names(f.name))} — ${money(f.ratePerDay)}/qtl/day</option>`).join('')}
         <option value="farm" ${storageCalc.facilityId === 'farm' ? 'selected' : ''}>${t('Keep it at the farm (no storage cost)')}</option>
       </select></div>
     <div class="mt-3"><label for="sc-days" class="text-xs font-bold text-muted-foreground">${t('Hold for')}: <span id="sc-days-val">${storageCalc.days}</span> ${t('days')}</label>
@@ -127,8 +127,8 @@ function sharedTripCardHtml(trip, booking) {
     <div class="card p-4" data-trip="${esc(trip.id)}">
       <div class="flex items-start justify-between gap-2">
         <div>
-          <div class="font-bold">${esc(trip.route)}</div>
-          <div class="text-xs text-muted-foreground mt-0.5">${esc(trip.when)} · ${esc(trip.vehicle)}${provider ? ` · ${esc(provider.name)}` : ''}</div>
+          <div class="font-bold">${esc(names(trip.route))}</div>
+          <div class="text-xs text-muted-foreground mt-0.5">${esc(sampleText(trip.when))} · ${esc(sampleText(trip.vehicle))}${provider ? ` · ${esc(names(provider.name))}` : ''}</div>
         </div>
         <div class="text-right shrink-0"><div class="text-xs font-bold ${left ? 'text-primary' : 'text-destructive'}">${left ? `${left} ${t('qtl left')}` : t('Full')}</div></div>
       </div>
@@ -171,13 +171,13 @@ function wireSharedTrips(root, rerender) {
         const q = sharedTripCost(trip, qty);
         if (!q.fits) return;
         store.setSharedTripBooking(trip.id, { qty, perQtl: q.perQtl, myCost: q.myCost, at: Date.now() });
-        toast(tf('Seat booked: {qty} qtl on {route}', { qty, route: trip.route }), { tone: 'success', icon: 'truck' });
+        toast(tf('Seat booked: {qty} qtl on {route}', { qty, route: names(trip.route) }), { tone: 'success', icon: 'truck' });
         rerender();
       });
     }
     cardEl.querySelector('[data-cancel-trip]')?.addEventListener('click', () => {
       store.clearSharedTripBooking(trip.id);
-      toast(tf('Booking cancelled for {route}', { route: trip.route }), { icon: 'truck' });
+      toast(tf('Booking cancelled for {route}', { route: names(trip.route) }), { icon: 'truck' });
       rerender();
     });
   });
@@ -213,15 +213,15 @@ export function renderLogistics() {
         <div class="flex items-start justify-between gap-2">
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-bold">${esc(p.name)}</span>
+              <span class="font-bold">${esc(names(p.name))}</span>
               ${p.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t('Verified')}</span>` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">${t('Unverified')}</span>`}
             </div>
-            <div class="text-xs text-muted-foreground mt-0.5">${p.vehicle} · ${liveDist || p.distance} away${liveDist ? ' <span class="text-primary font-semibold">· live</span>' : ''}</div>
+            <div class="text-xs text-muted-foreground mt-0.5">${esc(sampleText(p.vehicle))} · ${esc(sampleText(`${liveDist || p.distance} away`))}${liveDist ? ` <span class="text-primary font-semibold">· ${t('Live').toLowerCase()}</span>` : ''}</div>
             <div class="mt-1">${stars(p.rating)}</div>
           </div>
           <div class="text-right shrink-0">
             <div class="font-extrabold text-primary">${money(p.ratePerKm)}<span class="text-xs font-bold text-muted-foreground">/km</span></div>
-            <div class="text-[10px] text-muted-foreground">${p.eta}</div>
+            <div class="text-[10px] text-muted-foreground">${esc(sampleText(p.eta))}</div>
           </div>
         </div>
         <div class="flex gap-2 mt-3">
@@ -239,15 +239,15 @@ export function renderLogistics() {
         <div class="flex items-start justify-between gap-2">
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-bold">${esc(s.name)}</span>
+              <span class="font-bold">${esc(names(s.name))}</span>
               ${s.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t('Verified')}</span>` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">${t('Unverified')}</span>`}
             </div>
-            <div class="text-xs text-muted-foreground mt-0.5">${s.type} · ${s.tempRange} · ${liveDist || s.distance} away${liveDist ? ' <span class="text-primary font-semibold">· live</span>' : ''}</div>
+            <div class="text-xs text-muted-foreground mt-0.5">${esc(sampleText(s.type))} · ${esc(sampleText(s.tempRange))} · ${esc(sampleText(`${liveDist || s.distance} away`))}${liveDist ? ` <span class="text-primary font-semibold">· ${t('Live').toLowerCase()}</span>` : ''}</div>
             <div class="mt-1">${stars(s.rating)}</div>
           </div>
           <div class="text-right shrink-0">
             <div class="font-extrabold text-primary">${money(s.ratePerDay)}<span class="text-xs font-bold text-muted-foreground">/qtl/day</span></div>
-            <div class="text-[10px] text-muted-foreground">${s.capacity}</div>
+            <div class="text-[10px] text-muted-foreground">${esc(sampleText(s.capacity))}</div>
           </div>
         </div>
         <div class="flex gap-1.5 flex-wrap mt-2">${s.suitableFor.map((c) => `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">${c}</span>`).join('')}</div>
@@ -292,7 +292,7 @@ export function renderLogistics() {
         openModal(`
           <div class="p-5">
             <h3 class="font-extrabold text-lg mb-1">${t('Confirm Transport Booking')}</h3>
-            <p class="text-sm text-muted-foreground mb-4">${tf('Book {name} ({vehicle}) at {rate}/km — {eta}?', { name: esc(p.name), vehicle: esc(p.vehicle), rate: money(p.ratePerKm), eta: esc(p.eta.toLowerCase()) })}</p>
+            <p class="text-sm text-muted-foreground mb-4">${tf('Book {name} ({vehicle}) at {rate}/km — {eta}?', { name: esc(names(p.name)), vehicle: esc(sampleText(p.vehicle)), rate: money(p.ratePerKm), eta: esc(sampleText(p.eta).toLowerCase()) })}</p>
             <div class="flex gap-2">
               <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Cancel')}</button>
               <button id="confirm-book" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Confirm')}</button>
@@ -312,7 +312,7 @@ export function renderLogistics() {
         openModal(`
           <div class="p-5">
             <h3 class="font-extrabold text-lg mb-1">${t('Confirm Storage Reservation')}</h3>
-            <p class="text-sm text-muted-foreground mb-4">${tf('Reserve space at {name} ({type}, {temp}) for {rate}/quintal/day?', { name: esc(s.name), type: esc(s.type), temp: esc(s.tempRange), rate: money(s.ratePerDay) })}</p>
+            <p class="text-sm text-muted-foreground mb-4">${tf('Reserve space at {name} ({type}, {temp}) for {rate}/quintal/day?', { name: esc(names(s.name)), type: esc(s.type), temp: esc(s.tempRange), rate: money(s.ratePerDay) })}</p>
             <div class="flex gap-2">
               <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Cancel')}</button>
               <button id="confirm-book" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Confirm')}</button>

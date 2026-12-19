@@ -1,7 +1,7 @@
 // @ts-check
 // The buyer browse page.
 import * as D from '../data.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, names, dateText, sampleText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { isRemote, marketLots } from '../remote.js';
 import { store } from '../store.js';
@@ -38,7 +38,7 @@ export function renderBrowseLots() {
                 <span class="font-bold">${esc(t(l.crop))}</span>
                 ${l.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t('Verified')}</span>` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">${t('Unverified')}</span>`}
               </div>
-              <div class="text-xs text-muted-foreground">${esc(l.farmer)}${l.fpo ? ` · ${esc(l.fpo)}` : ''}</div>
+              <div class="text-xs text-muted-foreground">${esc(names(l.farmer))}${l.fpo ? ` · ${esc(names(l.fpo))}` : ''}</div>
               ${l.farmerLotId && 'farmerReputation' in l ? `<div class="mt-1">${reputationChipHtml(l.farmerReputation)}</div>` : ''}
             </div>
           </div>
@@ -50,9 +50,9 @@ export function renderBrowseLots() {
         <div class="grid grid-cols-3 gap-2 mt-3 text-center text-xs">
           <div class="bg-muted rounded-lg p-2"><div class="text-[9px] text-muted-foreground">${t('Quantity')}</div><div class="font-bold">${l.quantity} ${esc(t(l.unit))}</div></div>
           <div class="bg-muted rounded-lg p-2"><div class="text-[9px] text-muted-foreground">${t('Grade')}</div><div class="font-bold">${esc(t(l.grade))}</div></div>
-          <div class="bg-muted rounded-lg p-2"><div class="text-[9px] text-muted-foreground">${t('Distance')}</div><div class="font-bold">${l.distance}</div></div>
+          <div class="bg-muted rounded-lg p-2"><div class="text-[9px] text-muted-foreground">${t('Distance')}</div><div class="font-bold">${esc(sampleText(l.distance))}</div></div>
         </div>
-        <div class="text-xs text-muted-foreground mt-2">${esc(l.location)} · ${esc(tf('Harvest {date}', { date: l.harvestDate }))}</div>
+        <div class="text-xs text-muted-foreground mt-2">${esc(names(l.location))} · ${esc(tf('Harvest {date}', { date: dateText(l.harvestDate) }))}</div>
         ${l.farmerLotId ? `<div class="text-[10px] font-semibold text-sky mt-1.5">${icon('trending', 'w-3 h-3 inline mr-0.5')}${t('Open for bidding — other buyers may be competing')}</div>` : ''}
         <button data-offer="${l.id}" class="w-full mt-3 bg-primary text-primary-foreground text-sm font-bold py-2.5 rounded-xl hover:opacity-90 transition">${l.farmerLotId ? t('Place Bid') : t('Make Offer')}</button>
         ${l.farmerLotId && isRemote() ? `<button data-contract="${esc(l.id)}" class="w-full mt-2 border border-primary text-primary text-sm font-bold py-2 rounded-lg hover:bg-primary-light transition">${t('Offer forward contract')}</button>` : ''}

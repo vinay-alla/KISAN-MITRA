@@ -3,7 +3,7 @@
 import { loadReports, reportsFor } from '../reports.js';
 import { isRemote } from '../remote.js';
 import * as D from '../data.js';
-import { t, tf, reasonText } from '../i18n.js';
+import { t, tf, reasonText, names, dateText, sampleText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { getOptions } from '../logic.js';
 import { store } from '../store.js';
@@ -30,7 +30,7 @@ export function renderLotDetail(id) {
   const liveBids = store.get().offers.filter((o) => o.farmerLotId === lot.id && o.status !== 'Declined');
   const bids = [
     ...((isRemote() ? [] : D.SEED_BIDS[lot.id]) || []).map((s) => ({ ...s, quantity: lot.quantity, unit: lot.unit, live: false })),
-    ...liveBids.map((o) => ({ id: o.id, buyerId: o.buyerId, buyer: o.buyer || o.farmer, price: o.price, quantity: o.quantity, unit: o.unit, time: o.date, live: true, rep: o.buyerReputation, repKnown: isRemote() })),
+    ...liveBids.map((o) => ({ id: o.id, buyerId: o.buyerId, buyer: o.buyer || o.farmer, price: o.price, quantity: o.quantity, unit: o.unit, time: dateText(o.date), live: true, rep: o.buyerReputation, repKnown: isRemote() })),
   ].sort((a, b) => b.price - a.price);
 
   function bidCard(bid, idx) {
@@ -41,7 +41,7 @@ export function renderLotDetail(id) {
         <div class="flex items-start justify-between gap-2">
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-bold">${esc(bid.buyer)}</span>
+              <span class="font-bold">${esc(names(bid.buyer))}</span>
               ${idx === 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">${t('Best Bid')}</span>` : ''}
               ${bid.live ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky/15 text-sky">${t('Live')}</span>` : ''}
               ${bid.repKnown ? reputationChipHtml(bid.rep) : ''}
@@ -50,7 +50,7 @@ export function renderLotDetail(id) {
           </div>
           <div class="text-right shrink-0">
             <div class="text-[10px] text-muted-foreground font-semibold">${t('Bid Price')}</div>
-            <div class="text-xl font-extrabold text-primary">${inr(bid.price)}<span class="text-xs font-semibold text-muted-foreground">/qtl</span></div>
+            <div class="text-xl font-extrabold text-primary">${inr(bid.price)}<span class="text-xs font-semibold text-muted-foreground">/${t('qtl')}</span></div>
           </div>
         </div>
         <div class="mt-2">${mspLineHtml(lot.crop, bid.price)}</div>
@@ -73,11 +73,11 @@ export function renderLotDetail(id) {
         <div class="flex items-start justify-between gap-2">
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-bold">${esc(t(o.label))}</span>
+              <span class="font-bold">${esc(sampleText(o.label))}</span>
               ${o.best ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">${t('BEST')}</span>` : ''}
               ${o.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t('Verified')}</span>` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">${t('Unverified')}</span>`}
             </div>
-            <div class="text-xs text-muted-foreground mt-1">${esc(t(o.buyer))} · ${o.distance} · ${esc(t(o.pickup))}</div>
+            <div class="text-xs text-muted-foreground mt-1">${esc(sampleText(o.buyer))} · ${esc(sampleText(o.distance))} · ${esc(sampleText(o.pickup))}</div>
             <div class="mt-1">${stars(o.reliability)}</div>
           </div>
           <div class="text-right shrink-0">
@@ -116,7 +116,7 @@ export function renderLotDetail(id) {
       <a href="#/lots" class="w-8 h-8 rounded-full ${hasHero ? 'bg-white/90 backdrop-blur' : 'border border-border'} flex items-center justify-center shrink-0">${icon('arrowLeft', 'w-4 h-4')}</a>
       <div>
         <h1 class="text-xl font-extrabold ${hasHero ? 'text-white drop-shadow-md' : ''}">${esc(t(lot.crop))} · ${lot.id}</h1>
-        <p class="text-sm ${hasHero ? 'text-white/90 drop-shadow' : 'text-muted-foreground'}">${lot.quantity} ${esc(t(lot.unit))} · ${esc(t(lot.grade))} · ${esc(tf('Harvest {date}', { date: lot.harvestDate }))}</p>
+        <p class="text-sm ${hasHero ? 'text-white/90 drop-shadow' : 'text-muted-foreground'}">${lot.quantity} ${esc(t(lot.unit))} · ${esc(t(lot.grade))} · ${esc(tf('Harvest {date}', { date: dateText(lot.harvestDate) }))}</p>
       </div>
       <span class="ml-auto text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${hasHero ? 'bg-white/90 backdrop-blur text-foreground' : statusTone(status)}">${esc(t(status))}</span>
     </div>
@@ -150,7 +150,7 @@ export function renderLotDetail(id) {
       openModal(`
         <div class="p-5">
           <h3 class="font-extrabold text-lg mb-1">${t('Accept This Bid')}</h3>
-          <p class="text-sm text-muted-foreground mb-4">${tf('Accept {buyer}\'s bid for {crop} at <b class="text-foreground">{price}/qtl</b> for {qty} {unit}? Other bids on this lot will be declined.', { buyer: esc(bid.buyer), crop: esc(t(lot.crop)), price: inr(bid.price), qty: esc(Math.min(Number(bid.quantity) || lot.quantity, lot.quantity)), unit: esc(lot.unit) })}</p>
+          <p class="text-sm text-muted-foreground mb-4">${tf('Accept {buyer}\'s bid for {crop} at <b class="text-foreground">{price}/qtl</b> for {qty} {unit}? Other bids on this lot will be declined.', { buyer: esc(names(bid.buyer)), crop: esc(t(lot.crop)), price: inr(bid.price), qty: esc(Math.min(Number(bid.quantity) || lot.quantity, lot.quantity)), unit: esc(lot.unit) })}</p>
           <div class="flex gap-2">
             <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Cancel')}</button>
             <button id="confirm-accept-bid" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Confirm')}</button>
@@ -180,7 +180,7 @@ export function renderLotDetail(id) {
       openModal(`
         <div class="p-5">
           <h3 class="font-extrabold text-lg mb-1">${t('Confirm Offer')}</h3>
-          <p class="text-sm text-muted-foreground mb-4">${tf('Accept {buyer}\'s offer for {crop} at <b class="text-foreground">{net}/qtl</b> net (after transport &amp; commission)?', { buyer: esc(opt.buyer), crop: esc(t(lot.crop)), net: inr(opt.net) })}</p>
+          <p class="text-sm text-muted-foreground mb-4">${tf('Accept {buyer}\'s offer for {crop} at <b class="text-foreground">{net}/qtl</b> net (after transport &amp; commission)?', { buyer: esc(names(opt.buyer)), crop: esc(t(lot.crop)), net: inr(opt.net) })}</p>
           <div class="flex gap-2">
             <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Cancel')}</button>
             <button id="confirm-accept" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Confirm')}</button>

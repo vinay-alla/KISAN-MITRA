@@ -2,7 +2,7 @@
 // The demand board: buyers say what they want; farmers see it and offer a lot.
 import * as D from '../data.js';
 import { api } from '../api.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, names } from '../i18n.js';
 import { icon } from '../icons.js';
 import { isRemote } from '../remote.js';
 import { store } from '../store.js';
@@ -27,9 +27,9 @@ export function farmerDemandHtml(d) {
     <div class="flex items-start justify-between gap-2">
       <div>
         <div class="font-bold">${esc(d.crop)} · ${esc(d.quantity)} qtl${d.grade && d.grade !== 'Any' ? ` · ${esc(t(d.grade))}` : ''}</div>
-        <div class="text-xs text-muted-foreground mt-0.5">${esc(d.buyer)} ${reputationChipHtml(d.buyerReputation)}</div>
+        <div class="text-xs text-muted-foreground mt-0.5">${esc(names(d.buyer))} ${reputationChipHtml(d.buyerReputation)}</div>
       </div>
-      <div class="text-right shrink-0"><div class="text-[10px] text-muted-foreground font-semibold">${t('Will pay up to')}</div><div class="font-extrabold text-primary">${inr(d.price)}<span class="text-xs font-semibold text-muted-foreground">/qtl</span></div></div>
+      <div class="text-right shrink-0"><div class="text-[10px] text-muted-foreground font-semibold">${t('Will pay up to')}</div><div class="font-extrabold text-primary">${inr(d.price)}<span class="text-xs font-semibold text-muted-foreground">/${t('qtl')}</span></div></div>
     </div>
     ${dateText(d.neededBy) ? `<div class="text-xs text-muted-foreground mt-2">${t('Needed by')} ${esc(dateText(d.neededBy))}</div>` : ''}
     ${d.note ? `<p class="text-sm mt-2 whitespace-pre-wrap break-words">${esc(d.note)}</p>` : ''}
@@ -88,7 +88,7 @@ export function renderDemands() {
       openModal(`
         <form class="p-5" id="supply-form">
           <h3 class="font-extrabold text-lg mb-1">${t('Offer a lot for this demand')}</h3>
-          <p class="text-xs text-muted-foreground mb-3">${esc(d.buyer)} · ${esc(t(d.crop))} ${esc(d.quantity)} qtl · ${t('up to')} ${inr(d.price)}/qtl. ${t('The buyer is told about your lot and can bid on it. Nothing is sold until you accept a bid.')}</p>
+          <p class="text-xs text-muted-foreground mb-3">${esc(names(d.buyer))} · ${esc(t(d.crop))} ${esc(d.quantity)} qtl · ${t('up to')} ${inr(d.price)}/${t('qtl')}. ${t('The buyer is told about your lot and can bid on it. Nothing is sold until you accept a bid.')}</p>
           <label for="sd-lot" class="text-xs font-bold text-muted-foreground">${t('Your lot')}</label>
           <select id="sd-lot" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-2">${lots.map((l) => `<option value="${esc(l.id)}">${esc(l.id)} · ${esc(l.quantity)} ${esc(t(l.unit))} · ${esc(t(l.grade))}</option>`).join('')}</select>
           <p id="sd-error" class="text-xs text-destructive font-semibold min-h-[1rem] mb-2" role="alert"></p>
@@ -113,7 +113,7 @@ export function renderDemands() {
           <h3 class="font-extrabold text-lg mb-3">${t('Post a demand')}</h3>
           <div class="grid grid-cols-2 gap-3">
             <div><label for="dm-crop" class="text-xs font-bold text-muted-foreground">${t('Crop')}</label>
-              <select id="dm-crop" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1">${D.COMMODITIES.map((c) => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('')}</select></div>
+              <select id="dm-crop" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1">${D.COMMODITIES.map((c) => `<option value="${esc(c.name)}">${esc(names(c.name))}</option>`).join('')}</select></div>
             <div><label for="dm-qty" class="text-xs font-bold text-muted-foreground">${t('Quantity (quintals)')}</label>
               <input id="dm-qty" type="number" inputmode="decimal" min="1" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" /></div>
             <div><label for="dm-price" class="text-xs font-bold text-muted-foreground">${t('Highest price per quintal (₹)')}</label>

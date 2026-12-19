@@ -6,7 +6,7 @@ import { productionMode } from '../production.js';
 import { loadReports, reportsFor } from '../reports.js';
 import * as D from '../data.js';
 import { forecastFor, outdatedForecastFor } from '../forecast.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, names, sampleText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { esc, inr, stateFromLocation } from '../util.js';
 import { cropBadge, cropThumb, currentFarmer, farmerReportsHtml, fetchLiveMandiPrices, fetchLiveTrend, fetchStoredPrices, mspLineHtml, openReportPriceModal, pageWrap, sellHoldCardHtml, sparkline, trendBadge } from './shared.js';
@@ -19,8 +19,8 @@ export function mandiRowHtml(m, i) {
   return `
     <div class="card p-3 flex items-center justify-between ${i === 0 ? 'border-primary/40' : ''}">
       <div>
-        <div class="font-bold text-sm flex items-center gap-2">${esc(m.name)} ${i === 0 ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">${t('TOP')}</span>` : ''}</div>
-        <div class="text-xs text-muted-foreground">${m.arrivals} · ${m.distance}</div>
+        <div class="font-bold text-sm flex items-center gap-2">${esc(names(m.name))} ${i === 0 ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">${t('TOP')}</span>` : ''}</div>
+        <div class="text-xs text-muted-foreground">${esc(sampleText(m.arrivals))} · ${esc(sampleText(m.distance))}</div>
       </div>
       <div class="text-right">
         <div class="font-extrabold">${inr(m.price)}</div>
@@ -101,7 +101,7 @@ export function renderMarket(initialId) {
         ${cropBadge(commodity.name, 'w-11 h-11', 'w-6 h-6')}
         <div>
           <div class="font-extrabold text-lg">${esc(t(commodity.name))}</div>
-          <div class="text-xs text-muted-foreground">${t('Best price today:')} <b class="text-foreground" id="today-price">${real ? '—' : inr(todayPrice)}</b>/${commodity.unit}</div>
+          <div class="text-xs text-muted-foreground">${t('Best price today:')} <b class="text-foreground" id="today-price">${real ? '—' : inr(todayPrice)}</b>/${t(commodity.unit)}</div>
         </div>
         <div class="ml-auto">${forecastFor(commodity.name) ? '' : trendBadge(commodity.forecast)}</div>
       </div>
