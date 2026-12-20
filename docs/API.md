@@ -230,7 +230,7 @@ python scripts/make_admin.py <phone> --revoke
 
 | | | |
 |---|---|---|
-| GET | `/admin/metrics` | `{metrics: {users, activeUsers, lots, bids, orders, firstBid, alertTriggers}, grievances, queues}` |
+| GET | `/admin/metrics` | `{metrics: {users, activeUsers, lots, bids, orders, firstBid, alertTriggers, assistant, daily, crops}, grievances, queues}`. `daily` is the last 14 Indian days (new accounts, lots, bids, orders); `crops` ranks crops by lots, bids and price alerts; `assistant` counts AI requests, never their text` |
 | GET | `/admin/kyc?status=pending` | applications with the applicant's name, phone and numbers, how many `documents` came with it and whether the `phoneVerified` |
 | GET | `/admin/kyc/{userId}/documents`, `/admin/kyc/documents/{id}` | the list of an applicant's documents; one document's bytes (`{document, data}`, base64). Both are written to the admin audit log |
 | POST | `/admin/kyc/{userId}/decision` | `{decision: "approve" \| "reject", note (required to reject), version}`; `409 stale_application` if the details changed since they were read |
