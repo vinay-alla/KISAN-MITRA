@@ -35,6 +35,9 @@ test('the overview shows the counted numbers and says what is left out', () => {
       lots: counts(4), bids: counts(3), orders: { ...counts(1), value: 64000 },
       firstBid: { lotsWithBids: 3, lotsWithoutBids: 1, averageHours: 6, medianHours: 4 },
       alertTriggers: { ...counts(2), byKind: { price_reached: 2 } },
+      assistant: { ...counts(5), byKind: { ai_chat: 5 } },
+      daily: [{ day: '2026-12-20', users: 0, lots: 2, bids: 1, orders: 0 }, { day: '2026-12-21', users: 1, lots: 1, bids: 3, orders: 1 }],
+      crops: [{ crop: 'Onion', lots: 2, bids: 3, alerts: 1 }, { crop: 'Tomato', lots: 1, bids: 0, alerts: 0 }],
     },
     grievances: { overdue: 2, avgFirstResponseHours: 10, avgResolutionHours: null, answered: 1, resolved: 0, targetHours: 48 },
     queues: { kyc: 1, grievances: 3, contractClaims: 0, chatReports: 2, suspended: 0 },
@@ -43,6 +46,14 @@ test('the overview shows the counted numbers and says what is left out', () => {
     assert.ok(html.includes(text), text);
   }
   assert.doesNotMatch(html, /undefined|NaN|\[object/);
+  for (const text of ['<svg', 'Last 14 days', 'New lots per day', 'Popular crops', 'Onion', '2 lots · 3 bids · 1 alerts', 'Assistant requests', 'not stored here']) {
+    assert.ok(html.includes(text), text);
+  }
+});
+
+test('the charts are left out, not broken, when the server sent no daily numbers', () => {
+  assert.equal(A.chartsHtml({}), '');
+  assert.doesNotMatch(A.chartsHtml({ daily: [], crops: [] }), /undefined|NaN/);
 });
 
 test('whatever people typed is escaped in every admin list', () => {

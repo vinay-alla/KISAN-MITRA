@@ -7,6 +7,7 @@ import { isRemote } from '../remote.js';
 import { closeModal, openModal, toast } from '../ui.js';
 import { esc, inr } from '../util.js';
 import { adminDocumentsHtml } from './kyc-documents.js';
+import { columnChart, barChart } from '../charts.js';
 import { card, pageWrap, sectionHead } from './shared.js';
 
 export const SECTIONS = [
@@ -53,6 +54,24 @@ const grid = (list) => `<div class="grid grid-cols-2 md:grid-cols-3 gap-3">${lis
 const heading = (text) => `<h2 class="font-extrabold mt-5 mb-2">${t(text)}</h2>`;
 const recent = (c) => tf('{week} in 7 days · {month} in 30 days', { week: c.last7, month: c.last30 });
 
+const plain = (n) => String(Math.round(Number(n) || 0));
+const chartCard = (title, chart) => (chart ? card(`<div class="text-xs font-bold text-muted-foreground mb-2">${t(title)}</div>${chart}`) : '');
+
+// Charts drawn from the same counted numbers: per day for the last two weeks, and the crops people use most.
+export function chartsHtml(m) {
+  const days = Array.isArray(m.daily) ? m.daily : [];
+  const perDay = (key, title) => chartCard(title, columnChart(
+    days.map((d) => ({ label: String(Number(d.day.slice(8))), value: d[key], title: `${d.day}: ${d[key]}` })), { label: t(title), format: plain }));
+  const crops = (Array.isArray(m.crops) ? m.crops : []).map((c) => {
+    const total = c.lots + c.bids + c.alerts;
+    return { label: t(c.crop), value: total, title: tf('{lots} lots · {bids} bids · {alerts} alerts', { lots: c.lots, bids: c.bids, alerts: c.alerts }) };
+  });
+  const popular = chartCard('Popular crops (lots, bids and price alerts together)', barChart(crops, { label: t('Popular crops (lots, bids and price alerts together)'), format: plain }));
+  if (!days.length && !crops.length) return '';
+  return `${heading('Last 14 days')}<div class="grid md:grid-cols-2 gap-3">${perDay('lots', 'New lots per day')}${perDay('bids', 'New bids per day')}${perDay('users', 'New accounts per day')}${perDay('orders', 'New orders per day')}</div>
+    ${heading('Popular crops')}${popular}`;
+}
+
 export function overviewHtml({ metrics: m, grievances: g, queues: q }) {
   const roles = Object.entries(m.users.byRole).map(([role, n]) => `${t(ROLE[role] || role)} ${n}`).join(' · ');
   const kinds = Object.entries(m.alertTriggers.byKind).map(([kind, n]) => `${t(ALERT_KIND[kind] || kind)} ${n}`).join(' · ');
@@ -75,7 +94,9 @@ export function overviewHtml({ metrics: m, grievances: g, queues: q }) {
     tile('Average time to first bid', durationText(m.firstBid.averageHours),
       tf('median {median} · lots with bids {with}, without {without}', { median: durationText(m.firstBid.medianHours), with: m.firstBid.lotsWithBids, without: m.firstBid.lotsWithoutBids })),
     tile('Alert triggers', String(m.alertTriggers.total), kinds || recent(m.alertTriggers)),
+    ...(m.assistant ? [tile('Assistant requests', String(m.assistant.total), `${recent(m.assistant)} · ${t('Counted, not read: what people ask is not stored here.')}`)] : []),
   ])}
+    ${chartsHtml(m)}
     ${heading('Grievance response times')}
     ${grid([
     tile('Average first response', durationText(g.avgFirstResponseHours), tf('over {n} answered', { n: g.answered })),
