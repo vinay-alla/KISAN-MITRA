@@ -100,6 +100,7 @@ test('measures like "1,200 qtl/month" and "8 km away" read in the chosen languag
     assert.equal(sampleText('8 km away'), '8 किमी दूर');
     assert.equal(sampleText('150 MT available'), '150 मीट्रिक टन उपलब्ध');
     assert.equal(sampleText('Exporter'), 'निर्यातक');
+    assert.equal(sampleText('Sharma Trading Co. (Local Trader)'), 'शर्मा ट्रेडिंग कं. (स्थानीय व्यापारी)');
     assert.equal(sampleText('FPO · 186 members'), 'एफपीओ · 186 सदस्य'.replace('एफपीओ', 'FPO'));
   });
 });

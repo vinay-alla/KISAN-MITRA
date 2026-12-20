@@ -6,7 +6,7 @@ What the server and the page do to protect people, what was scanned and found, a
 
 | Area | What happens | Where |
 |---|---|---|
-| Passwords | PBKDF2-HMAC-SHA-256, 200,000 rounds, per-user salt, constant-time check; unknown numbers cost the same time as known ones | `server/auth.py` |
+| Passwords | PBKDF2-HMAC-SHA-256, 200,000 rounds, per-user salt, constant-time check; unknown numbers cost the same time as known ones | `server/security.py` |
 | Phone codes | 6 digits, keyed hash bound to number and purpose, 5 minutes, one use, 5 guesses, limits per number and per address | `server/otp.py` |
 | Sessions | `HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS cookie plus a CSRF token on every write; Bearer tokens only for scripts and other origins | `server/sessions.py` |
 | Roles | every route says who may call it; checked in one place; the contract suite asserts the rule for all 134 routes | `server/core.py`, `tests/contract/` |

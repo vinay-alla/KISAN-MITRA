@@ -273,6 +273,7 @@ export default {
   "net (after transport &amp; commission)?": "நிகரம் (போக்குவரத்து &amp; கமிஷன் போக)?",
   "Quantity (Quintals)": "அளவு (குவிண்டால்)",
   "Harvest Date": "அறுவடைத் தேதி",
+  "Primary navigation": "முதன்மை வழிசெலுத்தல்",
   "Processor — full offer verified, not just quoted price": "செயலாக்குநர் — சொல்லப்பட்ட விலை மட்டுமல்ல, முழு சலுகையும் சரிபார்க்கப்பட்டது",
   "quintal": "குவிண்டால்",
   "Clear Sky": "தெளிவான வானம்",

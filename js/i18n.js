@@ -383,6 +383,7 @@ export const DICT = {
   'net (after transport &amp; commission)?': { hi: 'शुद्ध (परिवहन और कमीशन के बाद)?', mr: 'निव्वळ (वाहतूक आणि कमिशननंतर)?' },
   'Quantity (Quintals)': { hi: 'मात्रा (क्विंटल)', mr: 'प्रमाण (क्विंटल)' },
   'Harvest Date': { hi: 'कटाई की तारीख', mr: 'काढणीची तारीख' },
+  'Primary navigation': { hi: 'मुख्य नेविगेशन', mr: 'मुख्य नेव्हिगेशन' },
   'Processor — full offer verified, not just quoted price': { hi: 'प्रोसेसर — पूरा ऑफ़र सत्यापित, सिर्फ़ बताई गई कीमत नहीं', mr: 'प्रक्रियादार — पूर्ण ऑफर पडताळला, फक्त सांगितलेला भाव नाही' },
   'quintal': { hi: 'क्विंटल', mr: 'क्विंटल' },
   'Clear Sky': { hi: 'साफ़ आसमान', mr: 'निरभ्र आकाश' },
@@ -1430,7 +1431,8 @@ export function sampleText(str) {
   if (whole) return whole;
   const date = dateText(str);
   if (date !== str) return date;
-  return names(str.replace(MEASURE_PATTERN, (w) => DICT[w]?.[code] || w));
+  const inner = (text) => text.replace(/\(([^()]+)\)/g, (all, word) => (DICT[word]?.[code] ? `(${DICT[word][code]})` : all));   // "Sharma Trading Co. (Local Trader)"
+  return names(inner(str.replace(MEASURE_PATTERN, (w) => DICT[w]?.[code] || w)));
 }
 
 // t() for sentences with {placeholders}. Values are inserted as-is: escape the RESULT before using it in HTML.

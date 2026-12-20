@@ -273,6 +273,7 @@ export default {
   "net (after transport &amp; commission)?": "নিট (পরিবহন ও কমিশন বাদে)?",
   "Quantity (Quintals)": "পরিমাণ (কুইন্টাল)",
   "Harvest Date": "ফসল তোলার তারিখ",
+  "Primary navigation": "প্রধান নেভিগেশন",
   "Processor — full offer verified, not just quoted price": "প্রক্রিয়াকারী — শুধু উদ্ধৃত দাম নয়, পুরো অফার যাচাই করা",
   "quintal": "কুইন্টাল",
   "Clear Sky": "পরিষ্কার আকাশ",

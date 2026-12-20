@@ -180,6 +180,7 @@ function renderOverlay(path) {
 function renderBottomNav(path) {
   const user = store.get().user;
   const { bottom } = navFor(user);
+  bottomNavEl.setAttribute('aria-label', t('Primary navigation'));
   bottomNavEl.innerHTML = `
     <div class="grid grid-cols-5" role="list">
       ${bottom.map((n) => {

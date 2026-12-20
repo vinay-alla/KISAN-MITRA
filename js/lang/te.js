@@ -273,6 +273,7 @@ export default {
   "net (after transport &amp; commission)?": "నికరం (రవాణా &amp; కమీషన్ పోగా)?",
   "Quantity (Quintals)": "పరిమాణం (క్వింటాళ్లు)",
   "Harvest Date": "కోత తేదీ",
+  "Primary navigation": "ప్రధాన నావిగేషన్",
   "Processor — full offer verified, not just quoted price": "ప్రాసెసర్ — కోట్ చేసిన ధర మాత్రమే కాదు, పూర్తి ఆఫర్ ధృవీకరించబడింది",
   "quintal": "క్వింటాల్",
   "Clear Sky": "నిర్మలమైన ఆకాశం",
