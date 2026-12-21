@@ -52,6 +52,10 @@ def check(cfg: Config) -> tuple[list[str], list[str]]:
             warnings.append('Sign-up needs a phone code but KM_SMS_PROVIDER is not set, so nobody can register.')
         if cfg.sms_provider == 'msg91' and not (cfg.msg91_auth_key and cfg.msg91_template_id):
             errors.append('KM_SMS_PROVIDER=msg91 needs MSG91_AUTH_KEY and MSG91_TEMPLATE_ID.')
+        if cfg.mail_provider == 'smtp' and not (cfg.smtp_host and cfg.mail_from):
+            errors.append('KM_MAIL_PROVIDER=smtp needs KM_SMTP_HOST and KM_MAIL_FROM.')
+        if cfg.smtp_user and not cfg.smtp_password:
+            errors.append('KM_SMTP_USER is set without KM_SMTP_PASSWORD.')
         if cfg.metrics_token and len(cfg.metrics_token) < 24:
             errors.append('KM_METRICS_TOKEN is shorter than 24 characters. Use a long random one, or unset it to switch /metrics off.')
         if cfg.payments_enabled and not cfg.razorpay_webhook_secret:

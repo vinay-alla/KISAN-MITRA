@@ -8,6 +8,7 @@ import { toast } from '../ui.js';
 import { esc, initials } from '../util.js';
 import { api } from '../api.js';
 import { mountKyc } from './kyc.js';
+import { mountEmail } from './email-card.js';
 import { mountPrivacy } from './privacy-panel.js';
 import { card, currentFarmer, languageButtonsHtml, navigateTo, openEditProfileModal, pageWrap, prototypeDisclaimerHtml, renderBuyerProfile, renderFpoOperatorProfile } from './shared.js';
 
@@ -29,6 +30,8 @@ function withExtras(page, role) {
       const privacy = root.querySelector('#privacy-slot');
       if (privacy && api.online && !store.get().user?.isDemo) mountPrivacy(privacy);
       else if (privacy) privacy.innerHTML = legalLinksHtml();
+      const email = root.querySelector('#email-slot');
+      if (email && api.online && api.emailCodes && !store.get().user?.isDemo) mountEmail(email);
     },
   };
 }
@@ -99,6 +102,7 @@ function renderFarmerProfile() {
     <div class="px-4 md:px-6 mt-6">
       <button id="logout-btn" class="w-full inline-flex items-center justify-center gap-2 border border-destructive/40 text-destructive font-bold py-3 rounded-xl hover:bg-destructive/10 transition">${icon('logout', 'w-4 h-4')}${t('Log Out')}</button>
     </div>
+    <div class="px-4 md:px-6 mt-5" id="email-slot"></div>
     <div class="px-4 md:px-6 mt-5" id="privacy-slot"></div>
     ${prototypeDisclaimerHtml()}
   `);

@@ -8,6 +8,7 @@ What the server and the page do to protect people, what was scanned and found, a
 |---|---|---|
 | Passwords | PBKDF2-HMAC-SHA-256, 200,000 rounds, per-user salt, constant-time check; unknown numbers cost the same time as known ones | `server/security.py` |
 | Phone codes | 6 digits, keyed hash bound to number and purpose, 5 minutes, one use, 5 guesses, limits per number and per address | `server/otp.py` |
+| Email fallback | off unless a mail server is set; sign-in only (never sign-up or password reset); the address is stored only after its code is entered and needs the password to add or remove; a password reset removes it; an email code does not count as proof of the phone; the sign-in answer does not say whether an address exists; TLS required to a remote mail server | `server/mail.py`, `server/routes_otp.py` |
 | Sessions | `HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS cookie plus a CSRF token on every write; Bearer tokens only for scripts and other origins | `server/sessions.py` |
 | Roles | every route says who may call it; checked in one place; the contract suite asserts the rule for all 134 routes | `server/core.py`, `tests/contract/` |
 | Content-security policy | the page runs under `script-src 'self' https://checkout.razorpay.com`: no inline script, no `eval`, no CDN script. Styles are built ahead of time (`css/tailwind.css`); `style-src` still allows inline `style="…"` attributes because the app writes them. API answers carry `default-src 'none'` | `server/web.py` (`PAGE_CSP`, `API_CSP`) |
@@ -36,6 +37,7 @@ The scans are in CI (`security` job) and cover only what they know about: they d
 - **Style attributes** are still allowed inline, so an injected `style` could change how a page looks (not run code). Removing every `style="…"` from the JavaScript templates is a larger change than this step.
 - **The GitHub Pages demo cannot send headers**, so it runs without the policy. It holds no real accounts (demo mode only).
 - **Fonts** are loaded from Google Fonts, which tells Google a visitor opened the app. Self-hosting them would remove that; not done.
+- **Email sign-in timing:** the answer is the same with or without an address, but sending the message takes longer than not sending it, so a patient caller could tell. Text codes have the same property.
 - **No second factor** for admins; the admin role is protected by the same password sign-in as everyone, and `KM_ADMIN_KEY`, if set, is a shared secret.
 - **No malware scan** of uploaded files; no encryption of KYC numbers (PAN, GSTIN) in the database; bucket encryption depends on the bucket.
 - **Rate limits** exist for sign-in, codes, sign-up, AI and uploads; there is no network-level protection against floods (that belongs to the host or a CDN).

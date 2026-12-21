@@ -30,7 +30,7 @@ import stubs      # noqa: E402
 CLEARED = ('ANTHROPIC_API_KEY', 'DATA_GOV_IN_API_KEY', 'KM_VAPID_PUBLIC_KEY', 'KM_VAPID_PRIVATE_KEY', 'KM_VAPID_SUBJECT',
            'KM_PUSH_ALLOWED_HOSTS', 'KM_AI_BASE_URL', 'KM_MANDI_BASE_URL', 'KM_WEATHER_BASE_URL', 'KM_AI_MODEL', 'KM_AI_PER_HOUR',
            'KM_CORS_ORIGIN', 'KM_TRUST_PROXY', 'KM_PROXY_HOPS', 'KM_CLIENT_IP_HEADER', 'KM_FORECAST_PATH', 'KM_FORECAST_MAX_AGE_DAYS', 'KM_ALLOW_SYNTHETIC_FORECAST', 'KM_TOKEN_TTL',
-           'KM_SMS_PROVIDER', 'KM_DEV_SMS', 'KM_SMS_FILE', 'KM_SMS_BASE_URL', 'MSG91_AUTH_KEY', 'MSG91_TEMPLATE_ID', 'KM_REQUIRE_OTP', 'KM_OTP_TTL',
+           'KM_MAIL_PROVIDER', 'KM_MAIL_FILE', 'KM_SMTP_HOST', 'KM_SMTP_PORT', 'KM_SMTP_USER', 'KM_SMTP_PASSWORD', 'KM_MAIL_FROM', 'KM_SMS_PROVIDER', 'KM_DEV_SMS', 'KM_SMS_FILE', 'KM_SMS_BASE_URL', 'MSG91_AUTH_KEY', 'MSG91_TEMPLATE_ID', 'KM_REQUIRE_OTP', 'KM_OTP_TTL',
            'KM_OTP_RESEND', 'KM_OTP_PER_PHONE_HOUR', 'KM_OTP_PER_IP_HOUR', 'KM_COOKIE_SECURE', 'KM_KYC_MAX_BYTES',
            'KM_S3_ENDPOINT', 'KM_S3_BUCKET', 'KM_S3_REGION', 'KM_S3_ACCESS_KEY', 'KM_S3_SECRET_KEY', 'KM_RAZORPAY_KEY_ID', 'KM_RAZORPAY_KEY_SECRET',
            'KM_RAZORPAY_WEBHOOK_SECRET', 'KM_RAZORPAY_BASE_URL', 'KM_RAZORPAY_LIVE', 'KM_ADVANCE_PERCENT')
@@ -79,7 +79,7 @@ def one_pass(name, with_stubs, record, pattern, demo, payments=False):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         port, admin_key = free_port(), secrets.token_urlsafe(18)
         sms_file = str(Path(tmp) / 'sms.jsonl')      # the server's development sender writes each code here, and the tests read it back
-        env.update(KM_SMS_PROVIDER='file', KM_DEV_SMS='1', KM_SMS_FILE=sms_file, KM_OTP_RESEND='0', KM_OTP_PER_IP_HOUR='100000', KM_OTP_PER_PHONE_HOUR='100000')
+        env.update(KM_SMS_PROVIDER='file', KM_DEV_SMS='1', KM_SMS_FILE=sms_file, KM_OTP_RESEND='0', KM_MAIL_PROVIDER='file', KM_MAIL_FILE=str(Path(tmp) / 'mail.jsonl'), KM_OTP_PER_IP_HOUR='100000', KM_OTP_PER_PHONE_HOUR='100000')
         env.update(**private.env(), KM_JOBS_INLINE='1', KM_DEMO_MODE='1' if demo else '0', KM_REGISTER_LIMIT='100000', KM_ADMIN_KEY=admin_key,
                    KM_PRICE_CHECK_MINUTES='0', KM_CONTRACT_SWEEP_MINUTES='0', PYTHONIOENCODING='utf-8')
         extra = {}
@@ -116,7 +116,7 @@ def one_pass(name, with_stubs, record, pattern, demo, payments=False):
             wait_for(base, server)
             phone, password = make_admin(base, private.url, private.name, sms_file)
             run_env = {**env, **extra, 'KM_CONTRACT_BASE_URL': base, 'KM_CONTRACT_ADMIN_PHONE': phone, 'KM_CONTRACT_ADMIN_PASSWORD': password,
-                       'KM_CONTRACT_ADMIN_KEY': admin_key, 'KM_CONTRACT_SMS_FILE': sms_file, 'KM_CONTRACT_DATABASE_URL': private.url, 'KM_CONTRACT_DB_SCHEMA': private.name}
+                       'KM_CONTRACT_ADMIN_KEY': admin_key, 'KM_CONTRACT_SMS_FILE': sms_file, 'KM_CONTRACT_MAIL_FILE': env['KM_MAIL_FILE'], 'KM_CONTRACT_DATABASE_URL': private.url, 'KM_CONTRACT_DB_SCHEMA': private.name}
             if record:
                 run_env['KM_CONTRACT_RECORD'] = '1'
             print(f'\n== {name} ==', flush=True)

@@ -235,3 +235,40 @@ test('a buyer attaches a document to the business verification, sees it listed a
   await page.locator('[data-doc-remove]').click();
   await expect(page.locator('#kyc-docs-box')).toContainText('No documents attached yet');
 });
+
+test('a sign-in code can come by email, once an address has been proved on the profile page', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const number = await signUp(page, 'farmer');
+  const address = `farmer-${number}@example.org`;
+  const emailed = async () => {
+    for (let i = 0; i < 50; i += 1) {
+      const lines = fs.existsSync(process.env.KM_E2E_MAIL_FILE) ? fs.readFileSync(process.env.KM_E2E_MAIL_FILE, 'utf8').split(String.fromCharCode(10)).filter((l) => l.trim()) : [];
+      const mine = lines.map((l) => JSON.parse(l)).filter((m) => m.to === address);
+      if (mine.length) return /[0-9]{6}/.exec(mine[mine.length - 1].body)[0];
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error(`no email was sent to ${address}`);
+  };
+
+  await page.goto(`${APP}#/profile`);
+  await page.locator('#email-address').fill(address);
+  await page.locator('#email-password').fill('e2e-secret1');
+  await page.locator('#email-form button[type="submit"]').click();
+  await page.locator('#email-code').fill(await emailed());
+  await page.locator('#email-form button[type="submit"]').click();
+  await expect(page.locator('#email-slot')).toContainText(address);
+  fs.rmSync(process.env.KM_E2E_MAIL_FILE);
+
+  await signedOut(page);
+  await page.goto(`${APP}#/login`);
+  await page.reload();
+  await page.locator('[data-mode="login"]').click();
+  await page.locator('#lf-phone').fill(number);
+  await page.locator('#use-email-code').click();
+  await expect(page.locator('#app-main')).toContainText('email address on its account');
+  await page.locator('#lf-code').fill(await emailed());
+  await page.locator('#login-submit').click();
+  await expect(page.locator('h1').first()).toContainText('Pia');
+  expect(errors).toEqual([]);
+});

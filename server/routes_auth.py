@@ -3,7 +3,7 @@ import json
 import secrets
 from datetime import date
 
-from . import forecasts, messages, otp, privacy, sessions
+from . import forecasts, mail, messages, otp, privacy, sessions
 from .admin import suspended_error
 from .core import (NOT_SUSPENDED, account, audit, grievance_dict, lot_dict, offer_dict, order_dict, refuse_for_demo, reputations, require_role,
                    route, suspension, user_public)
@@ -43,6 +43,7 @@ def _user_by_id(ctx, uid):
 def health(ctx):
     features = {'storage': ctx.app.files is not None, 'payments': ctx.cfg.payments_enabled, 'ai': bool(ctx.cfg.ai_key), 'livePrices': bool(ctx.cfg.mandi_api_key), 'forecast': forecasts.is_live(ctx.db.conn(), ctx.cfg),
                 'realtime': True, 'demoAccounts': ctx.cfg.demo_mode, 'otp': otp.available(ctx.cfg), 'otpRequired': bool(ctx.cfg.require_otp),
+                'emailCodes': mail.configured(ctx.cfg),
                 'cookieSessions': True}
     return {'status': 'ok', 'time': iso(now_ms()), 'demoMode': ctx.cfg.demo_mode, 'liveMandi': features['livePrices'],
             'ai': features['ai'], 'forecast': features['forecast'], 'realtime': True, 'online': sum(ctx.app.hub.online().values()),
@@ -288,7 +289,8 @@ def remove_account(conn, uid, now) -> list:
     conn.execute('DELETE FROM otp_codes WHERE phone = (SELECT phone FROM users WHERE id = ?)', (uid,))      # codes are kept by number
     conn.execute('UPDATE audit_log SET ip = NULL WHERE user_id = ?', (uid,))
     conn.execute("UPDATE users SET deleted_at = ?, phone = ?, phone_display = '', full_name = 'Deleted user', name = 'Deleted user',"
-                 " password_hash = '', location = '', company = NULL, fpo = NULL, profile_json = '{}', policy_version = NULL, policy_accepted_at = NULL WHERE id = ?",
+                 " password_hash = '', location = '', company = NULL, fpo = NULL, profile_json = '{}', policy_version = NULL, policy_accepted_at = NULL,"
+                 " email = NULL, email_verified_at = NULL WHERE id = ?",
                  (now, f'deleted:{uid}', uid))
     return keys
 

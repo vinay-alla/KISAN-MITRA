@@ -56,7 +56,7 @@ Legend: ✅ working, built and tested (against the real database, and against a 
 | Feature | Status | Notes |
 |---|---|---|
 | Phone-code sign-up, login, password reset | ⚠️ | Built and tested. Codes go to a file or log in development; the MSG91 sender is written but **never called against MSG91** (needs a DLT-registered template) |
-| Email login | ❌ | **Does not exist.** No email field, no email sender anywhere. You asked for it as a fallback |
+| Email code as a fallback | ⚠️ | Added 21 December 2026: an account can prove an email address and have the sign-in code sent there. Sign-in only. Off without a mail server; **never run against a real one** |
 | Password login, logout, 7-day session expiry | ✅ | `KM_TOKEN_TTL` defaults to 7 days. Covered by `test_api.py`, `test_security.py`, contract tests |
 | Roles and route protection | ✅ | farmer, buyer, FPO operator, admin. Every route declares who may call it; a test checks all of about 135 routes. A farmer sees only their own lots, orders and chats (tested) |
 | Admin without a second factor | ⚠️ | Admin is a role plus the same password login; optional shared `KM_ADMIN_KEY`. No 2FA |
@@ -101,7 +101,7 @@ Legend: ✅ working, built and tested (against the real database, and against a 
 | Languages | ✅ / ⚠️ | **Six**: English, Hindi, Marathi, Bengali, Telugu, Tamil (you asked for three). All fixed text and the demo data are translated and tested. Translations are AI-written, **never reviewed by a native speaker** |
 | Mobile-first, installable, offline shell | ✅ | PWA with service worker; a Lighthouse or slow-3G measurement has **not** been done |
 | Loading, empty and error states on every screen | ⚠️ | Most pages have them; I have not audited every screen against that rule |
-| Admin metrics | ⚠️ | Real counts from the database (users by role, active users, lots, bids, orders and value, time to first bid, alert triggers). **Shown as numbers and tables, with no charts, and nothing on popular crops or assistant questions** |
+| Admin metrics | ✅ | Real counts from the database (users, lots, bids, orders, time to first bid, alerts), and since 21 December 2026 14-day charts, popular crops and a count of assistant requests (never their text) |
 | Admin: KYC, grievances, suspension, reported chats, contract claims, audit log, data health | ✅ | |
 | Feedback form | ✅ | Stored; read through the admin API |
 
@@ -198,8 +198,8 @@ Ordered by what stands between this project and "a stranger can use it". Each it
 
 ### Priority 2: things you asked for that do not exist (I can build these once you approve)
 
-6. **Email as a login fallback**: a table column, a code-by-email flow, a sender (SMTP or a provider). Needs a decision on the provider and on whether email may reset a password.
-7. **Admin dashboard charts**: users over time, bids and orders, **popular crops** (count lots, bids and price-alert targets by crop), **assistant questions** (a count only; storing question text has privacy consequences, so decide first). Real charts exist already for earnings (`js/charts.js`); this reuses them.
+6. ~~Email as a login fallback.~~ Built (21 December 2026), sign-in only. Needs you: a mail server or provider (`KM_SMTP_*` in `.env`) and one real test message.
+7. ~~Admin dashboard charts, popular crops, assistant request counts.~~ Built (21 December 2026).
 8. **A crops table and an advisories table** if you want crops and advice editable without a code change. Today there are five crops fixed in code. This is the only schema change I would propose; **I do not recommend redesigning the other 50 tables**, which are tested under load and concurrency.
 
 ### Priority 3: quality and polish
@@ -225,10 +225,10 @@ with fallbacks, a Claude assistant, a multilingual interface. Redoing them would
 
 ---
 
-## 6. Questions that need your answer before I build anything
+## 6. Decisions taken on 21 December 2026 (you told me to go ahead without waiting)
 
-1. Build items 6, 7 and 8 (email login, admin charts, crops and advisories tables)? Or go straight to the real-service proof in Priority 1, which needs your keys?
-2. Email provider: SMTP with an address you control, or a service such as Resend or SES? May an emailed code reset a password?
-3. For "popular crops" and "queries": count only (recommended), or store question text?
-4. Keep six languages, or trim to English, Hindi and Telugu? (Trimming removes work already done and tested; I recommend keeping six.)
-5. Is a Neon or Supabase database a real requirement? If yes I will test the code against one first; if not, keep PostgreSQL in Docker.
+- **Built:** email code fallback (sign-in only, not password reset), admin charts, popular crops, assistant request counts.
+- **Assistant questions** are counted, not stored.
+- **Six languages kept.**
+- **Not built: a crops or advisories table.** The five crops run through the forecasts, price ingestion and translations, so a table alone would not make a new crop work. It is worth doing only when you want a sixth crop.
+- **Not changed: the database host.** PostgreSQL stays; Neon or Supabase is untested.

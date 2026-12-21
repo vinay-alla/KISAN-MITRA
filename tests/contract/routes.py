@@ -15,6 +15,7 @@ ROUTES = {
     'POST /api/auth/otp/request': 'public', 'POST /api/auth/otp/verify': 'public', 'POST /api/auth/password/reset': 'public',
     'GET /api/me/export': 'user', 'POST /api/me/policy': 'user',
     'POST /api/me/onboarding': 'user', 'POST /api/me/phone/request': 'user', 'POST /api/me/phone/verify': 'user',
+    'POST /api/me/email/request': 'user', 'POST /api/me/email/verify': 'user', 'DELETE /api/me/email': 'user',
     'POST /api/stream/ticket': 'user', 'GET /api/stream': 'ticket',
     # marketplace
     'GET /api/lots': (F,), 'POST /api/lots': (F,), 'GET /api/lots/{id}': 'user', 'PATCH /api/lots/{id}': (F,), 'DELETE /api/lots/{id}': (F,),

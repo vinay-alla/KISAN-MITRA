@@ -262,6 +262,37 @@
    "type": "application/json"
   }
  },
+ "DELETE /api/me/email [access]": {
+  "allowed": [
+   "buyer",
+   "farmer",
+   "fpo_operator"
+  ],
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ]
+  }
+ },
+ "DELETE /api/me/email [ok]": {
+  "request": {
+   "auth": "farmer",
+   "body": {
+    "password": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "email": "null"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
  "DELETE /api/pools/{id}/contribution [access]": {
   "allowed": [
    "farmer"
@@ -1847,6 +1878,7 @@
   "response": {
    "body": {
     "user": {
+     "email": "null",
      "fullName": "string",
      "id": "number",
      "isAdmin": "boolean",
@@ -1888,6 +1920,36 @@
    "requestId": true,
    "retryAfter": false,
    "status": 403,
+   "type": "application/json"
+  }
+ },
+ "GET /api/auth/me [with-email]": {
+  "request": {
+   "auth": "farmer",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "user": {
+     "email": "string",
+     "fullName": "string",
+     "id": "number",
+     "isAdmin": "boolean",
+     "language": "string",
+     "location": "string",
+     "memberSince": "string",
+     "name": "string",
+     "onboarded": "boolean",
+     "phone": "string",
+     "phoneVerified": "boolean",
+     "policyVersion": "null",
+     "role": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
    "type": "application/json"
   }
  },
@@ -3658,6 +3720,7 @@
      "ai": "boolean",
      "cookieSessions": "boolean",
      "demoAccounts": "boolean",
+     "emailCodes": "boolean",
      "forecast": "boolean",
      "livePrices": "boolean",
      "otp": "boolean",
@@ -4282,6 +4345,8 @@
      "company": "null",
      "created_at": "number",
      "deleted_at": "null",
+     "email": "null",
+     "email_verified_at": "null",
      "fpo": "null",
      "full_name": "string",
      "id": "number",
@@ -5429,6 +5494,7 @@
     "unreadNotifications": "number",
     "user": {
      "company": "string",
+     "email": "null",
      "fullName": "string",
      "id": "number",
      "isAdmin": "boolean",
@@ -5517,6 +5583,7 @@
     "unreadNotifications": "number",
     "user": {
      "company": "string",
+     "email": "null",
      "fullName": "string",
      "id": "number",
      "isAdmin": "boolean",
@@ -5739,6 +5806,7 @@
     "unreadChats": "number",
     "unreadNotifications": "number",
     "user": {
+     "email": "null",
      "fpo": "string",
      "fullName": "string",
      "id": "number",
@@ -5863,6 +5931,7 @@
     "unreadChats": "number",
     "unreadNotifications": "number",
     "user": {
+     "email": "null",
      "fullName": "string",
      "id": "number",
      "isAdmin": "boolean",
@@ -6162,6 +6231,7 @@
    "body": {
     "user": {
      "designation": "string",
+     "email": "null",
      "fpo": "string",
      "fullName": "string",
      "id": "number",
@@ -7130,6 +7200,7 @@
     "expiresAt": "string",
     "token": "string",
     "user": {
+     "email": "null",
      "fullName": "string",
      "id": "number",
      "isAdmin": "boolean",
@@ -7349,6 +7420,28 @@
    "type": "application/json"
   }
  },
+ "POST /api/auth/otp/request [login-by-email]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "channel": "string",
+    "phone": "string",
+    "purpose": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "expiresIn": "number",
+    "resendIn": "number",
+    "sent": "boolean"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
  "POST /api/auth/otp/request [login]": {
   "request": {
    "auth": "none",
@@ -7436,6 +7529,44 @@
    "type": "application/json"
   }
  },
+ "POST /api/auth/otp/verify [login-by-email]": {
+  "request": {
+   "auth": "none",
+   "body": {
+    "channel": "string",
+    "code": "string",
+    "phone": "string",
+    "purpose": "string",
+    "role": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "expiresAt": "string",
+    "token": "string",
+    "user": {
+     "email": "string",
+     "fullName": "string",
+     "id": "number",
+     "isAdmin": "boolean",
+     "language": "string",
+     "location": "string",
+     "memberSince": "string",
+     "name": "string",
+     "onboarded": "boolean",
+     "phone": "string",
+     "phoneVerified": "boolean",
+     "policyVersion": "null",
+     "role": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
  "POST /api/auth/otp/verify [login-no-account]": {
   "request": {
    "auth": "none",
@@ -7477,6 +7608,7 @@
     "expiresAt": "string",
     "token": "string",
     "user": {
+     "email": "null",
      "fullName": "string",
      "id": "number",
      "isAdmin": "boolean",
@@ -9757,6 +9889,144 @@
    "type": "application/json"
   }
  },
+ "POST /api/me/email/request [access]": {
+  "allowed": [
+   "buyer",
+   "farmer",
+   "fpo_operator"
+  ],
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ]
+  }
+ },
+ "POST /api/me/email/request [bad-address]": {
+  "request": {
+   "auth": "farmer",
+   "body": {
+    "email": "string",
+    "password": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_email",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
+ "POST /api/me/email/request [ok]": {
+  "request": {
+   "auth": "farmer",
+   "body": {
+    "email": "string",
+    "password": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "expiresIn": "number",
+    "resendIn": "number",
+    "sent": "boolean"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/me/email/request [wrong-password]": {
+  "request": {
+   "auth": "farmer",
+   "body": {
+    "email": "string",
+    "password": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_credentials",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 403,
+   "type": "application/json"
+  }
+ },
+ "POST /api/me/email/verify [access]": {
+  "allowed": [
+   "buyer",
+   "farmer",
+   "fpo_operator"
+  ],
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ]
+  }
+ },
+ "POST /api/me/email/verify [ok]": {
+  "request": {
+   "auth": "farmer",
+   "body": {
+    "code": "string",
+    "email": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "email": "string"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/me/email/verify [wrong-code]": {
+  "request": {
+   "auth": "farmer",
+   "body": {
+    "code": "string",
+    "email": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_code",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 400,
+   "type": "application/json"
+  }
+ },
  "POST /api/me/onboarding [access]": {
   "allowed": [
    "buyer",
@@ -9826,6 +10096,7 @@
   "response": {
    "body": {
     "user": {
+     "email": "null",
      "fpo": "string",
      "fullName": "string",
      "id": "number",

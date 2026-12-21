@@ -20,7 +20,7 @@ export class ApiError extends Error {
   }
 }
 
-const mode = { online: false, demoMode: false, liveMandi: false, ai: false, forecast: false, otp: false, otpRequired: false, cookieSessions: false, payments: false, storage: false, policyVersion: '', policyRequired: false };
+const mode = { online: false, demoMode: false, liveMandi: false, ai: false, forecast: false, otp: false, otpRequired: false, emailCodes: false, cookieSessions: false, payments: false, storage: false, policyVersion: '', policyRequired: false };
 let onUnauthorized = null;
 
 function safeGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -59,6 +59,7 @@ export const api = {
   get forecast() { return mode.forecast; },
   get otp() { return mode.otp; },                         // the server can send phone codes
   get otpRequired() { return mode.otpRequired; },         // and sign-up needs one
+  get emailCodes() { return mode.emailCodes; },           // ... or send a sign-in code by email, as a fallback
   get payments() { return mode.payments; },               // buyers can pay the advance on an order online (Razorpay)
   get policyVersion() { return mode.policyVersion; },     // the privacy notice and terms in force
   get policyRequired() { return mode.policyRequired; },   // sign-up and further use need them accepted
@@ -89,6 +90,7 @@ export const api = {
       mode.forecast = !!body?.forecast;
       mode.otp = !!body?.features?.otp;
       mode.otpRequired = !!body?.features?.otpRequired;
+      mode.emailCodes = !!body?.features?.emailCodes;
       mode.cookieSessions = !!body?.features?.cookieSessions;
       mode.payments = !!body?.features?.payments;
       mode.storage = !!body?.features?.storage;
