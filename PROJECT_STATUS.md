@@ -36,8 +36,8 @@ docker compose up -d --build    # then open http://127.0.0.1:8800 and press "Try
 ```
 
 Without Docker: `pip install -r requirements.txt`, set `KM_DATABASE_URL` and `KM_REDIS_URL`, `alembic upgrade head`, `python devserver.py`.
-Tests: `node --test` (328), `python -m unittest discover -s server/tests -t .` (636 at the last full run, about 10 minutes, needs
-PostgreSQL and Redis), `python -m unittest discover -s ml/tests -t .` (36), `npm run typecheck`, `npm run test:e2e` (43, needs Docker).
+Tests: `node --test` (329), `python -m unittest discover -s server/tests -t .` (655 at the last full run, about 10 minutes, needs
+PostgreSQL and Redis), `python -m unittest discover -s ml/tests -t .` (36), `npm run typecheck`, `npm run test:e2e` (44, needs Docker).
 
 **Why not Supabase or Neon.** The database is already PostgreSQL and is reached through one URL (`KM_DATABASE_URL`), so a Neon or
 Supabase database should work by changing that value. I have **not** tried it: the code uses row locks, advisory locks and per-test
@@ -142,7 +142,7 @@ No unused JavaScript or Python module found (checked by looking for any importer
 - `scripts/sqlite_to_postgres.py` and `scripts/legacy_sqlite_schema.py`: migration tools for a SQLite database that no longer exists. Keep only if anyone has an old file.
 - `data/kisanmitra.db` (+ `-shm`, `-wal`) on this machine: a leftover SQLite file; git-ignored, so not in a clone.
 - `.gitignore` still describes `data/` as the "SQLite database".
-- Docs that no longer matched the code, fixed 21 December 2026: `docs/SECURITY.md` pointed to `server/auth.py` (it is `server/security.py`); `docs/DATABASE.md` said 41 tables (there are 50). Still open: the README test counts are 314 front end and 28 end-to-end (now 328 and 43); they are written by `scripts/readme_results.py`, which runs the whole server suite (about 10 minutes), so refresh them with that script, not by hand.
+- Docs that no longer matched the code, fixed 21 December 2026: `docs/SECURITY.md` pointed to `server/auth.py` (it is `server/security.py`); `docs/DATABASE.md` said 41 tables (there are 50). The README test counts were refreshed with `scripts/readme_results.py`.
 - `README.md` roadmap items overlap with `docs/LAUNCH.md`; two lists of the same open work.
 
 ---
