@@ -1164,9 +1164,7 @@
       "total": "number"
      },
      "assistant": {
-      "byKind": {
-       "*": "number"
-      },
+      "byKind": {},
       "last30": "number",
       "last7": "number",
       "total": "number"
@@ -1270,9 +1268,7 @@
       "total": "number"
      },
      "assistant": {
-      "byKind": {
-       "*": "number"
-      },
+      "byKind": {},
       "last30": "number",
       "last7": "number",
       "total": "number"

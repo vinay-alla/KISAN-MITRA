@@ -134,7 +134,9 @@ class Populated(ContractCase):
         self.need('POST', '/api/alerts', {'crop': 'Onion', 'radiusKm': 500, 'lat': 20.0, 'lon': 73.79, 'near': 'Nashik', 'targetPrice': 900000, 'watchRise': False}, farmer)
         self.check('GET /api/alerts', farmer, case='populated')
         self.history()
-        self.check('GET /api/admin/metrics', self.admin(), case='populated')
+        # whether the AI stand-in was called depends on which tests ran before, so that map is not recorded
+        self.check('GET /api/admin/metrics', self.admin(), case='populated',
+                   focus=lambda b: {**b, 'metrics': {**b['metrics'], 'assistant': {**b['metrics']['assistant'], 'byKind': {}}}})
 
     def test_admin_grievances(self):
         admin = self.admin()

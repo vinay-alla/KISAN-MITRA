@@ -754,7 +754,8 @@ class Admin(Base):
         self.history()
         # which alert kinds have fired depends on what else has run, so that map is recorded in test_populated.py
         self.check('GET /api/admin/metrics', self.admin(),
-                   focus=lambda b: {**b, 'metrics': {**b['metrics'], 'alertTriggers': {**b['metrics']['alertTriggers'], 'byKind': {}}}})
+                   focus=lambda b: {**b, 'metrics': {**b['metrics'], 'alertTriggers': {**b['metrics']['alertTriggers'], 'byKind': {}},
+                                                      'assistant': {**b['metrics']['assistant'], 'byKind': {}}}})
 
     def test_audit(self):
         u = self.farmer()
