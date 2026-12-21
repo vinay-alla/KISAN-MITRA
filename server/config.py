@@ -105,6 +105,14 @@ class Config:
         self.msg91_auth_key = (overrides.get('msg91_auth_key', env('MSG91_AUTH_KEY', '')) or '').strip()
         self.msg91_template_id = (overrides.get('msg91_template_id', env('MSG91_TEMPLATE_ID', '')) or '').strip()
         # Sign-up needs a verified phone unless demo mode is on (a visitor to the demo has no phone to verify).
+        # email, only as a fallback for sign-in codes (see mail.py)
+        self.mail_provider = (overrides.get('mail_provider', env('KM_MAIL_PROVIDER', '')) or '').strip().lower()
+        self.smtp_host = overrides.get('smtp_host') or env('KM_SMTP_HOST') or ''
+        self.smtp_port = int(overrides.get('smtp_port') or env('KM_SMTP_PORT') or 587)
+        self.smtp_user = overrides.get('smtp_user') or env('KM_SMTP_USER') or ''
+        self.smtp_password = overrides.get('smtp_password') or env('KM_SMTP_PASSWORD') or ''
+        self.mail_from = overrides.get('mail_from') or env('KM_MAIL_FROM') or ''
+        self.mail_file = overrides.get('mail_file') or env('KM_MAIL_FILE') or ''
         self.require_otp = overrides.get('require_otp', _flag('KM_REQUIRE_OTP', not self.demo_mode))
         self.otp_ttl_s = int(overrides.get('otp_ttl_s') or env('KM_OTP_TTL') or 300)
         self.otp_max_attempts = int(overrides.get('otp_max_attempts') or 5)

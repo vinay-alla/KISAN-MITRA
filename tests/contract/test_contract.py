@@ -211,6 +211,23 @@ class Accounts(Base):
         self.check('POST /api/me/phone/verify', u, case='wrong-code', body={'code': '000000' if harness.inbox(u.phone)[-1] != '000000' else '111111'}, status=400)
         self.check('POST /api/me/phone/verify', u, body={'code': harness.inbox(u.phone)[-1]})
 
+    def test_email_for_sign_in_codes(self):
+        if not harness.MAIL_FILE:
+            self.skipTest('needs the server to write its emails to a file (run_local.py does)')
+        u = self.farmer()
+        address = f'{u.phone}@example.org'
+        self.check('POST /api/me/email/request', u, case='bad-address', body={'email': 'nope', 'password': PASSWORD}, status=400)
+        self.check('POST /api/me/email/request', u, case='wrong-password', body={'email': address, 'password': 'not-it-at-all'}, status=403)
+        self.check('POST /api/me/email/request', u, body={'email': address, 'password': PASSWORD})
+        code = harness.mail_inbox(address)[-1]
+        self.check('POST /api/me/email/verify', u, case='wrong-code', body={'email': address, 'code': '000000' if code != '000000' else '111111'}, status=400)
+        self.check('POST /api/me/email/verify', u, body={'email': address, 'code': code})
+        self.check('GET /api/auth/me', u, case='with-email')
+        self.check('POST /api/auth/otp/request', case='login-by-email', body={'phone': u.phone, 'purpose': 'login', 'channel': 'email'})
+        self.check('POST /api/auth/otp/verify', case='login-by-email', body={'phone': u.phone, 'purpose': 'login', 'channel': 'email',
+                                                                             'code': harness.mail_inbox(address)[-1], 'role': 'farmer'})
+        self.check('DELETE /api/me/email', u, body={'password': PASSWORD})
+
     def test_onboarding(self):
         f = self.farmer()
         self.check('POST /api/me/onboarding', f, case='no-location', body={}, status=400)

@@ -136,10 +136,11 @@ export function renderLogin() {
       }));
       fieldsEl.querySelector('#use-code')?.addEventListener('click', () => startFlow('login'));
       fieldsEl.querySelector('#forgot-password')?.addEventListener('click', () => startFlow('reset'));
+      fieldsEl.querySelector('#use-email-code')?.addEventListener('click', () => startFlow('login', 'email'));
     }
 
     /* ---- one-time codes: sign up (when the server requires one), log in with a code, forgot password ---- */
-    /** @type {null | {kind: 'signup' | 'login' | 'reset', phone: string, stage: 'code' | 'password', body?: object, proof?: string}} */
+    /** @type {null | {kind: 'signup' | 'login' | 'reset', phone: string, stage: 'code' | 'password', body?: object, proof?: string, channel?: 'sms' | 'email'}} */
     let flow = null;
     let stopCountdown = () => {};
 
@@ -151,12 +152,12 @@ export function renderLogin() {
 
     function showCodeStep() {
       if (!flow) return;
-      fieldsEl.innerHTML = codeStepHtml(flow.phone);
+      fieldsEl.innerHTML = codeStepHtml(flow.phone, flow.channel);
       fieldsEl.querySelector('#change-number').addEventListener('click', leaveFlow);
       fieldsEl.querySelector('#resend-code').addEventListener('click', async () => {
         if (!flow || busy) return;
         clearError();
-        try { stopCountdown(); stopCountdown = countdown(fieldsEl.querySelector('#resend-code'), await askForCode(flow.phone, flow.kind)); } catch (e) { showError(e.message); }
+        try { stopCountdown(); stopCountdown = countdown(fieldsEl.querySelector('#resend-code'), await askForCode(flow.phone, flow.kind, flow.channel)); } catch (e) { showError(e.message); }
       });
       stopCountdown = countdown(fieldsEl.querySelector('#resend-code'), startingWait);
       styleButtons();
@@ -165,11 +166,11 @@ export function renderLogin() {
 
     let startingWait = 30;
     // Asks for a code for `phone` and moves to the code screen.
-    async function beginCodeStep(kind, phone, body) {
+    async function beginCodeStep(kind, phone, body, /** @type {'sms' | 'email'} */ channel = 'sms') {
       setBusy(true);
       try {
-        startingWait = await askForCode(phone, kind);
-        flow = { kind, phone, stage: 'code', body };
+        startingWait = await askForCode(phone, kind, channel);
+        flow = { kind, phone, stage: 'code', body, channel };
         setBusy(false);
         showCodeStep();
       } catch (e) {
@@ -178,11 +179,12 @@ export function renderLogin() {
       }
     }
 
-    function startFlow(kind) {
+    /** @param {'login' | 'reset'} kind  @param {'sms' | 'email'} [channel] */
+    function startFlow(kind, channel = 'sms') {
       clearError();
       const phone = fieldsEl.querySelector('#lf-phone')?.value.trim() || '';
       if (!isValidIndianMobile(phone)) { showError('Enter a valid 10-digit mobile number (starting 6–9).'); return; }
-      beginCodeStep(kind, phone);
+      beginCodeStep(kind, phone, undefined, channel);
     }
 
     async function submitFlow() {
@@ -205,7 +207,7 @@ export function renderLogin() {
       const code = readCode(fieldsEl.querySelector('#lf-code').value);
       if (!code) { showError('Enter the 6-digit code.'); return; }
       const { kind, phone } = flow;
-      if (kind === 'login') { await viaApi(() => remoteLoginWithCode({ phone, code, role })); return; }
+      if (kind === 'login') { await viaApi(() => remoteLoginWithCode({ phone, code, role, channel: flow.channel })); return; }
       setBusy(true);
       try {
         const { proof } = await api.post('api/auth/otp/verify', { phone, purpose: kind, code }, { auth: false });

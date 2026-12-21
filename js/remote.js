@@ -322,8 +322,8 @@ export async function remoteLogin({ phone, password, role }) {
 }
 
 // Sign-in with a code sent to the phone (the code was asked for with purpose 'login').
-export async function remoteLoginWithCode({ phone, code, role }) {
-  return startSession(await api.post('api/auth/otp/verify', { phone, code, role, purpose: 'login', ...api.sessionRequest() }, { auth: false }));
+export async function remoteLoginWithCode({ phone, code, role, channel }) {
+  return startSession(await api.post('api/auth/otp/verify', { phone, code, role, purpose: 'login', ...(channel === 'email' ? { channel } : {}), ...api.sessionRequest() }, { auth: false }));
 }
 
 // `proof` comes from a verified sign-up code when the server requires one.

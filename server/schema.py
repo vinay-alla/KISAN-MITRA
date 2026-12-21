@@ -25,7 +25,7 @@ NAMING = {
 }
 
 USER_ROLES = ('farmer', 'buyer', 'fpo_operator')
-OTP_PURPOSES = ('signup', 'login', 'reset', 'verify')
+OTP_PURPOSES = ('signup', 'login', 'reset', 'verify', 'email', 'email_login')
 KYC_DOCUMENT_KINDS = ('pan', 'gstin', 'fssai', 'registration', 'other')
 KYC_DOCUMENT_TYPES = ('image/jpeg', 'image/png', 'application/pdf')
 FILE_KINDS = ('lot_photo', 'chat_image', 'crop_thumbnail', 'kyc_document')
@@ -145,6 +145,8 @@ class User(Base):
     onboarded_at = stamp(nullable=True)            # the first-run screens were completed
     policy_version = optional(Text)                # the privacy notice and terms this person accepted ...
     policy_accepted_at = stamp(nullable=True)      # ... and when
+    email = optional(Text)                         # optional, only ever stored once a code sent to it was entered
+    email_verified_at = stamp(nullable=True)
     __table_args__ = (one_of('role', USER_ROLES), one_of('language', LANGUAGES), zero_or_one('is_demo'))
 
 

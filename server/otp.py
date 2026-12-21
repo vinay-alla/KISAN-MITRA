@@ -6,18 +6,20 @@
 - Asking: a number may ask once per `otp_resend_s`, `otp_per_phone_hour` times an hour, and an address `otp_per_ip_hour` times an
   hour, so the SMS bill cannot be run up by one caller and a number cannot be flooded with messages.
 - Proof of a verified number for sign-up and password reset is a signed, 10-minute token (`phone_proof`) that the next call presents.
+- A code can also go by email (`deliver`), for signing in only, to an address the account has already proved. Such codes have their
+  own purpose, so one never counts as proof of the phone number.
 """
 import hmac
 import secrets
 
-from . import sms
+from . import mail, sms
 from .util import ApiError, now_ms
 
 PROOF_TTL_S = 600
 
 
-def _hash(app, phone, purpose, code):
-    return app.signer.derive(f'otp|{phone}|{purpose}|{code}')
+def _hash(app, phone, purpose, code, bind=''):
+    return app.signer.derive(f'otp|{phone}|{purpose}|{code}' + (f'|{bind}' if bind else ''))
 
 
 def available(cfg) -> bool:
@@ -29,9 +31,10 @@ def require_available(cfg):
         raise ApiError(503, 'otp_unavailable', 'Phone verification is not available on this server right now.')
 
 
-def request_code(ctx, phone, purpose, *, send=True):
+def request_code(ctx, phone, purpose, *, send=True, deliver=None, bind=''):
     """Makes and sends a code. With send=False (the number has no account to sign in to) everything but the message happens, so the
-    answer and the limits are the same for numbers that exist and numbers that do not."""
+    answer and the limits are the same for numbers that exist and numbers that do not. `deliver(code)` sends it some other way than
+    SMS; `bind` ties the code to something more than the number (the email address being proved)."""
     cfg, db = ctx.cfg, ctx.db
     bucket = f'otp-ip|{ctx.ip}'
     wait = ctx.app.limiter.blocked_for(bucket, cfg.otp_per_ip_hour, 3600)
@@ -48,20 +51,23 @@ def request_code(ctx, phone, purpose, *, send=True):
     code = f'{secrets.randbelow(10 ** 6):06d}'
     with db.transaction() as c:
         row = c.execute('INSERT INTO otp_codes(phone, purpose, code_hash, created_at, expires_at, ip) VALUES (?,?,?,?,?,?) RETURNING id',
-                        (phone, purpose, _hash(ctx.app, phone, purpose, code), now, now + cfg.otp_ttl_s * 1000, ctx.ip)).fetchone()
+                        (phone, purpose, _hash(ctx.app, phone, purpose, code, bind), now, now + cfg.otp_ttl_s * 1000, ctx.ip)).fetchone()
     if send:
         try:
-            sms.send_code(cfg, phone, code)
-        except sms.SmsError as e:
+            if deliver:
+                deliver(code)
+            else:
+                sms.send_code(cfg, phone, code)
+        except (sms.SmsError, mail.MailError) as e:
             db.write('UPDATE otp_codes SET consumed_at = ? WHERE id = ?', (now_ms(), row['id']))
             if not cfg.quiet:
                 import sys
                 print(f'otp: could not send a code: {e}', file=sys.stderr)         # never the code or the number
-            raise ApiError(502, 'sms_failed', 'The code could not be sent. Try again in a minute.')
+            raise ApiError(502, 'email_failed' if deliver else 'sms_failed', 'The code could not be sent. Try again in a minute.')
     return {'sent': True, 'expiresIn': cfg.otp_ttl_s, 'resendIn': cfg.otp_resend_s}
 
 
-def check_code(ctx, phone, purpose, code):
+def check_code(ctx, phone, purpose, code, bind=''):
     """True and the code is used up, or ApiError(400, 'invalid_code'). The same answer for a wrong code, an old one, a used one and none."""
     cfg, db = ctx.cfg, ctx.db
     wrong = ApiError(400, 'invalid_code', 'That code is not right or has expired. Ask for a new one.')
@@ -75,7 +81,7 @@ def check_code(ctx, phone, purpose, code):
     if not db.one('UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ? AND attempts < ? AND consumed_at IS NULL RETURNING id',
                   (row['id'], cfg.otp_max_attempts)):
         raise wrong
-    if not hmac.compare_digest(row['code_hash'], _hash(ctx.app, phone, purpose, code)):
+    if not hmac.compare_digest(row['code_hash'], _hash(ctx.app, phone, purpose, code, bind)):
         raise wrong
     won = db.one('UPDATE otp_codes SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL RETURNING id', (now, row['id']))
     if not won:            # two requests with the right code at once: only one gets in

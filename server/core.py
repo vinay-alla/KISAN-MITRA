@@ -133,6 +133,7 @@ def is_admin(conn, user_id) -> bool:
 def account(db, row) -> dict:
     """The signed-in person's own profile (user_public plus what only they need to know)."""
     return {**user_public(row), 'isAdmin': is_admin(db.conn(), row['id']),      # always sent: a removed role must not linger
+            'email': row['email'] if row['email_verified_at'] is not None else None,    # never shown to other people
             'policyVersion': row['policy_version']}          # the privacy notice and terms they accepted, or null
 
 

@@ -6,6 +6,7 @@ forward contract's delivery window into the past (see backdate_contract), which 
 import functools
 import json
 import os
+import re
 import secrets
 import unittest
 import urllib.error
@@ -29,6 +30,7 @@ RAZORPAY_KEY_SECRET = os.environ.get('KM_CONTRACT_RAZORPAY_KEY_SECRET', '')
 RAZORPAY_WEBHOOK_SECRET = os.environ.get('KM_CONTRACT_RAZORPAY_WEBHOOK_SECRET', '')
 RECORD = os.environ.get('KM_CONTRACT_RECORD') == '1'
 SMS_FILE = os.environ.get('KM_CONTRACT_SMS_FILE', '')      # where the server's development sender writes each code (run_local.py sets it)
+MAIL_FILE = os.environ.get('KM_CONTRACT_MAIL_FILE', '')    # the same for email
 SNAPSHOTS = Path(__file__).with_name('snapshots.json')
 
 PASSWORD = 'contract-test-1'      # a made-up password for the accounts these tests create
@@ -92,6 +94,15 @@ def inbox(phone):
         return []
     with open(SMS_FILE, encoding='utf-8') as f:
         return [m['code'] for m in map(json.loads, filter(None, (line.strip() for line in f))) if m['phone'] == phone]
+
+
+def mail_inbox(address):
+    """The codes the server "emailed" to this address, oldest first."""
+    if not MAIL_FILE or not os.path.exists(MAIL_FILE):
+        return []
+    with open(MAIL_FILE, encoding='utf-8') as f:
+        messages = [json.loads(line) for line in f if line.strip()]
+    return [re.search(r'\d{6}', m['body']).group() for m in messages if m['to'] == address]
 
 
 def get_proof(phone):

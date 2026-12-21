@@ -44,6 +44,7 @@ Built for Smart India Hackathon 2026, **Problem Statement 26132** (*strengthenin
 | Farmer-reported prices, "Is this price fair?" and ratings | **Real** with the backend, but only as good as the number of users reporting: a comparison needs reports from 3 farmers. Nothing is shown from invented data |
 | MSP figures (wheat, soybean, cotton) | **Hand-entered** and checked against the linked PIB press releases on 2 December 2026; they must be updated by hand each season. None shown for onion or tomato (no MSP) |
 | Phone codes and password reset | **Built** with the backend. Here the codes go to a development sender; sending real SMS (MSG91) is written but **has never been run against the real service** |
+| Email code as a sign-in fallback | **Built**, off unless a mail server (`KM_SMTP_*`) is configured. Tested with a stand-in; **never run against a real mail service** |
 | Advance payments | Razorpay **test mode only**, off unless keys are set; tested against a stand-in, never against Razorpay. No refunds and no payouts to farmers |
 
 ## ✨ What it does
@@ -132,11 +133,11 @@ The naive baseline is the price on the same weekday a week before the day being 
 
 | Suite | Tests |
 |---|---:|
-| Front end (`node --test`) | 314 |
-| API (`unittest`) | 631 |
+| Front end (`node --test`) | 329 |
+| API (`unittest`) | 655 |
 | ML pipeline (`unittest`) | 36 |
-| Browser end-to-end (Playwright) | 28 |
-| **Total** | **1009** |
+| Browser end-to-end (Playwright) | 44 |
+| **Total** | **1064** |
 
 Interface languages: 6 (English, हिंदी, বাংলা, मराठी, తెలుగు, தமிழ்).
 
