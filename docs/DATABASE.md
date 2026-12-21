@@ -5,7 +5,7 @@ PostgreSQL 16. Written in step P2 of [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md); w
 
 | Piece | File | What it does |
 |---|---|---|
-| Tables | `server/schema.py` | The 41 tables as SQLAlchemy models: types, keys, checks, indexes |
+| Tables | `server/schema.py` | The 50 tables as SQLAlchemy models: types, keys, checks, indexes |
 | Migrations | `server/migrations/` | Alembic. `alembic upgrade head` creates or updates the tables |
 | Runtime layer | `server/db.py` | A pooled connection per request thread; runs the SQL the routes write |
 | Old data | `scripts/sqlite_to_postgres.py` | Copies a pre-P2 SQLite file in, with counts and a report |

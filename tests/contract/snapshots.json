@@ -1163,11 +1163,34 @@
       "last7": "number",
       "total": "number"
      },
+     "assistant": {
+      "byKind": {},
+      "last30": "number",
+      "last7": "number",
+      "total": "number"
+     },
      "bids": {
       "last30": "number",
       "last7": "number",
       "total": "number"
      },
+     "crops": [
+      {
+       "alerts": "number",
+       "bids": "number",
+       "crop": "string",
+       "lots": "number"
+      }
+     ],
+     "daily": [
+      {
+       "bids": "number",
+       "day": "string",
+       "lots": "number",
+       "orders": "number",
+       "users": "number"
+      }
+     ],
      "firstBid": {
       "averageHours": "number",
       "lotsWithBids": "number",
@@ -1244,11 +1267,34 @@
       "last7": "number",
       "total": "number"
      },
+     "assistant": {
+      "byKind": {},
+      "last30": "number",
+      "last7": "number",
+      "total": "number"
+     },
      "bids": {
       "last30": "number",
       "last7": "number",
       "total": "number"
      },
+     "crops": [
+      {
+       "alerts": "number",
+       "bids": "number",
+       "crop": "string",
+       "lots": "number"
+      }
+     ],
+     "daily": [
+      {
+       "bids": "number",
+       "day": "string",
+       "lots": "number",
+       "orders": "number",
+       "users": "number"
+      }
+     ],
      "firstBid": {
       "averageHours": "number",
       "lotsWithBids": "number",

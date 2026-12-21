@@ -383,6 +383,7 @@ export const DICT = {
   'net (after transport &amp; commission)?': { hi: 'शुद्ध (परिवहन और कमीशन के बाद)?', mr: 'निव्वळ (वाहतूक आणि कमिशननंतर)?' },
   'Quantity (Quintals)': { hi: 'मात्रा (क्विंटल)', mr: 'प्रमाण (क्विंटल)' },
   'Harvest Date': { hi: 'कटाई की तारीख', mr: 'काढणीची तारीख' },
+  'Primary navigation': { hi: 'मुख्य नेविगेशन', mr: 'मुख्य नेव्हिगेशन' },
   'Processor — full offer verified, not just quoted price': { hi: 'प्रोसेसर — पूरा ऑफ़र सत्यापित, सिर्फ़ बताई गई कीमत नहीं', mr: 'प्रक्रियादार — पूर्ण ऑफर पडताळला, फक्त सांगितलेला भाव नाही' },
   'quintal': { hi: 'क्विंटल', mr: 'क्विंटल' },
   'Clear Sky': { hi: 'साफ़ आसमान', mr: 'निरभ्र आकाश' },
@@ -1227,6 +1228,16 @@ export const DICT = {
   'Average time to first bid': { hi: 'पहली बोली तक औसत समय', mr: 'पहिल्या बोलीपर्यंतचा सरासरी वेळ' },
   'median {median} · lots with bids {with}, without {without}': { hi: 'मध्यिका {median} · बोली वाले लॉट {with}, बिना बोली {without}', mr: 'मध्यक {median} · बोली असलेले लॉट {with}, बोली नसलेले {without}' },
   'Alert triggers': { hi: 'अलर्ट बजे', mr: 'अलर्ट वाजले' },
+  'Last 14 days': { hi: 'पिछले 14 दिन', mr: 'मागील 14 दिवस' },
+  'New lots per day': { hi: 'रोज़ नई लॉट', mr: 'रोज नवीन लॉट' },
+  'New bids per day': { hi: 'रोज़ नई बोलियाँ', mr: 'रोज नवीन बोली' },
+  'New accounts per day': { hi: 'रोज़ नए खाते', mr: 'रोज नवीन खाती' },
+  'New orders per day': { hi: 'रोज़ नए ऑर्डर', mr: 'रोज नवीन ऑर्डर' },
+  'Popular crops': { hi: 'लोकप्रिय फसलें', mr: 'लोकप्रिय पिके' },
+  'Popular crops (lots, bids and price alerts together)': { hi: 'लोकप्रिय फसलें (लॉट, बोलियाँ और भाव अलर्ट मिलाकर)', mr: 'लोकप्रिय पिके (लॉट, बोली आणि भाव अलर्ट मिळून)' },
+  '{lots} lots · {bids} bids · {alerts} alerts': { hi: '{lots} लॉट · {bids} बोलियाँ · {alerts} अलर्ट', mr: '{lots} लॉट · {bids} बोली · {alerts} अलर्ट' },
+  'Assistant requests': { hi: 'सहायक के अनुरोध', mr: 'सहाय्यकाच्या विनंत्या' },
+  'Counted, not read: what people ask is not stored here.': { hi: 'सिर्फ़ गिनती है: लोग क्या पूछते हैं, यह यहाँ सहेजा नहीं जाता।', mr: 'फक्त मोजणी: लोक काय विचारतात ते येथे साठवले जात नाही.' },
   'Grievance response times': { hi: 'शिकायत पर जवाब का समय', mr: 'तक्रारीला उत्तराचा वेळ' },
   'Average first response': { hi: 'पहले जवाब का औसत समय', mr: 'पहिल्या उत्तराचा सरासरी वेळ' },
   'over {n} answered': { hi: '{n} जवाब दी गई शिकायतों पर', mr: 'उत्तर दिलेल्या {n} तक्रारींवर' },
@@ -1430,7 +1441,8 @@ export function sampleText(str) {
   if (whole) return whole;
   const date = dateText(str);
   if (date !== str) return date;
-  return names(str.replace(MEASURE_PATTERN, (w) => DICT[w]?.[code] || w));
+  const inner = (text) => text.replace(/\(([^()]+)\)/g, (all, word) => (DICT[word]?.[code] ? `(${DICT[word][code]})` : all));   // "Sharma Trading Co. (Local Trader)"
+  return names(inner(str.replace(MEASURE_PATTERN, (w) => DICT[w]?.[code] || w)));
 }
 
 // t() for sentences with {placeholders}. Values are inserted as-is: escape the RESULT before using it in HTML.

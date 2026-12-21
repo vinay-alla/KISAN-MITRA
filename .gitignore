@@ -20,7 +20,7 @@ node_modules/
 .claude/
 *.log
 
-# Backend runtime data (SQLite database, generated secret)
+# Local runtime data (an old SQLite file from before PostgreSQL may still be here)
 data/
 *.db
 *.db-wal

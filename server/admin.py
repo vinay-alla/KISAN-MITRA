@@ -4,7 +4,7 @@ Nothing here is estimated. Every number is counted from this database, and the s
 left out so that sample data never shows up as usage.
 """
 import threading
-from datetime import timedelta
+from datetime import date, timedelta
 
 from . import contracts, messages
 from .alerts import today_ist
@@ -214,6 +214,9 @@ def metrics(db, now=None, today=None):
     alerts = _counts(db, alert_source, 'e.at', week, month)
     alerts['byKind'] = {r['kind']: r['n'] for r in db.all(f'SELECT e.kind, COUNT(*) AS n FROM {alert_source} GROUP BY e.kind')}
     first_day = db.one('SELECT MIN(day) AS d FROM user_activity')['d']
+    ai_source = "audit_log a JOIN users u ON u.id = a.user_id WHERE u.is_demo = 0 AND a.action IN ('ai_chat', 'ai_grade', 'ai_parse_lot')"
+    assistant = _counts(db, ai_source, 'a.at', week, month)
+    assistant['byKind'] = {r['action']: r['n'] for r in db.all(f'SELECT a.action, COUNT(*) AS n FROM {ai_source} GROUP BY a.action')}
     return {
         'users': users,
         'activeUsers': {'today': active(1), 'last7': active(7), 'last30': active(30), 'countedSince': first_day},
@@ -224,7 +227,50 @@ def metrics(db, now=None, today=None):
                      'averageHours': round(sum(spans) / len(spans) / _HOUR, 1) if spans else None,
                      'medianHours': None if median is None else round(median / _HOUR, 1)},
         'alertTriggers': alerts,
+        'assistant': assistant,           # how many requests, never what was asked
+        'daily': daily(db, now, today),
+        'crops': popular_crops(db),
     }
+
+
+DAILY_DAYS = 14
+_IST_OFFSET = 19_800_000        # 5 h 30 min
+_EPOCH = date(1970, 1, 1)
+
+
+def daily(db, now, today, days=DAILY_DAYS):
+    """New accounts, lots, bids and orders for each of the last `days` days (Indian dates, oldest first), demo accounts left out."""
+    since = now - (days + 1) * _DAY
+    sources = {
+        'users': ('users u WHERE u.is_demo = 0 AND u.deleted_at IS NULL', 'u.created_at'),
+        'lots': ('lots l JOIN users u ON u.id = l.user_id WHERE u.is_demo = 0 AND l.deleted_at IS NULL', 'l.created_at'),
+        'bids': ('offers o JOIN users u ON u.id = o.buyer_id WHERE u.is_demo = 0', 'o.created_at'),
+        'orders': ('orders o JOIN users u ON u.id = o.farmer_id WHERE u.is_demo = 0 AND o.deleted_at IS NULL', 'o.created_at'),
+    }
+    labels = [(today - timedelta(days=days - 1 - i)).isoformat() for i in range(days)]
+    series = {day: {k: 0 for k in sources} for day in labels}
+    for kind, (source, column) in sources.items():
+        for row in db.all(f'SELECT {column} AS at FROM {source} AND {column} >= ?', (since,)):
+            day = (_EPOCH + timedelta(days=(row['at'] + _IST_OFFSET) // _DAY)).isoformat()
+            if day in series:
+                series[day][kind] += 1
+    return [{'day': day, **series[day]} for day in labels]
+
+
+def popular_crops(db, limit=8):
+    """The crops people list, bid on and watch, most used first (demo accounts left out)."""
+    lots = db.all('SELECT l.crop AS crop, COUNT(*) AS n FROM lots l JOIN users u ON u.id = l.user_id'
+                  ' WHERE u.is_demo = 0 AND l.deleted_at IS NULL GROUP BY l.crop')
+    bids = db.all('SELECT l.crop AS crop, COUNT(*) AS n FROM offers o JOIN lots l ON l.id = o.lot_id JOIN users u ON u.id = o.buyer_id'
+                  ' WHERE u.is_demo = 0 GROUP BY l.crop')
+    watched = db.all('SELECT p.crop AS crop, COUNT(*) AS n FROM price_alerts p JOIN users u ON u.id = p.user_id'
+                     ' WHERE u.is_demo = 0 GROUP BY p.crop')
+    table = {}
+    for field, rows in (('lots', lots), ('bids', bids), ('alerts', watched)):
+        for r in rows:
+            table.setdefault(r['crop'], {'crop': r['crop'], 'lots': 0, 'bids': 0, 'alerts': 0})[field] = r['n']
+    ranked = sorted(table.values(), key=lambda c: (-(c['lots'] + c['bids'] + c['alerts']), c['crop']))
+    return ranked[:limit]
 
 
 def queues(db):

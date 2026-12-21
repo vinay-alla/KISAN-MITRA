@@ -552,6 +552,30 @@ class Metrics(AdminHelpers, ApiTestCase):
         self.assertEqual(m['activeUsers']['today'], 7)
         self.assertEqual(m['activeUsers']['countedSince'], alerts.today_ist().isoformat())
         self.assertEqual(out['queues']['grievances'], 0)
+        # the same counts, day by day and crop by crop
+        today = alerts.today_ist().isoformat()
+        days = m['daily']
+        self.assertEqual(len(days), 14)
+        self.assertEqual(days[-1]['day'], today)
+        self.assertEqual(sum(d['lots'] for d in days), 4 - 1)       # the quiet lot was made 20 days ago
+        self.assertEqual((sum(d['bids'] for d in days), sum(d['orders'] for d in days)), (3, 1))
+        self.assertEqual(sum(d['users'] for d in days), 7)
+        crops = {c['crop']: c for c in m['crops']}
+        self.assertEqual(crops['Onion']['alerts'], 1)
+        self.assertEqual(sum(c['lots'] for c in crops.values()), 4)
+        self.assertEqual(sum(c['bids'] for c in crops.values()), 3)
+        self.assertEqual(m['crops'], sorted(m['crops'], key=lambda c: (-(c['lots'] + c['bids'] + c['alerts']), c['crop'])))
+        self.assertEqual(m['assistant'], {'total': 0, 'last7': 0, 'last30': 0, 'byKind': {}})
+
+
+class AssistantUse(AdminHelpers, ApiTestCase):
+    def test_assistant_use_is_counted_but_never_what_was_asked(self):
+        admin, _, _ = self.admin()
+        farmer, user, _ = self.register('farmer')
+        for action in ('ai_chat', 'ai_chat', 'ai_grade'):
+            self.db().write('INSERT INTO audit_log(at, user_id, action, entity) VALUES (?,?,?,?)', (now_ms(), user['id'], action, 'ai'))
+        got = self.ok('GET', '/api/admin/metrics', token=admin)['metrics']['assistant']
+        self.assertEqual(got, {'total': 3, 'last7': 3, 'last30': 3, 'byKind': {'ai_chat': 2, 'ai_grade': 1}})
 
 
 class ActiveUsers(AdminHelpers, ApiTestCase):

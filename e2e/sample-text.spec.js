@@ -22,7 +22,7 @@ async function sampleStrings() {
     names: Object.keys(names).filter((n) => n.length > 5),
     dates: ['24 May 2026', '18 May 2026', '2 May 2026', '2 Jun 2026', 'Mar 2024', 'Jan 2024', 'Jan 2022'],
     sentences: ['Prices rising on festival demand', 'moisture-retentive', 'Reduce irrigation', 'Partly Cloudy', 'Feels like', 'Mini Truck', 'Pickup in', 'Cold Storage',
-      'Individual Farmer', 'Top Rated', 'FPO Partner', 'Bulk Buyer', 'qtl', 'Rabi', 'Kharif', 'Zaid', 'Tomorrow ·', 'Heavy rainfall'],
+      'Individual Farmer', 'Local Trader', 'Top Rated', 'FPO Partner', 'Bulk Buyer', 'qtl', 'Rabi', 'Kharif', 'Zaid', 'Tomorrow ·', 'Heavy rainfall'],
   };
 }
 
