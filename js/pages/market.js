@@ -1,5 +1,6 @@
 // @ts-check
 // The market page.
+import { api } from '../api.js';
 import { store } from '../store.js';
 import { isRemote } from '../remote.js';
 import { productionMode } from '../production.js';
@@ -196,6 +197,7 @@ export function renderMarket(initialId) {
       const note = bodyEl.querySelector('#trend-note');
       if (!chart || !note) return;
       try {
+        if (!api.liveMandi) throw new Error('No live feed here');      // asking would only leave an error in the console
         const live = await fetchLiveTrend(commodity.name, stateFromLocation(currentFarmer().location));
         if (current !== commodity) return;
         chart.innerHTML = sparkline(live.prices, live.labels);
@@ -213,6 +215,7 @@ export function renderMarket(initialId) {
       if (!badge || !list) return;
       badge.innerHTML = liveBadgeHtml('loading');
       try {
+        if (!api.liveMandi) throw new Error('No live feed here');
         const state = stateFromLocation(currentFarmer().location);
         const liveMandis = await fetchLiveMandiPrices(commodity.name, state);
         if (current !== commodity) return; // user switched crops while this was in flight

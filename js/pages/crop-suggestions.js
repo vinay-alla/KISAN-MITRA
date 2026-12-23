@@ -34,14 +34,15 @@ export function renderCropSuggestions() {
             <p class="text-xs text-muted-foreground mt-1">${esc(sampleText(s.note))}</p>
           </div>
         </div>
-        ${commodity ? `
+        ${commodity?.mandis.length ? `
         <div class="flex items-center justify-between mt-3 bg-primary-light rounded-xl p-2.5">
           <div class="text-xs">
             <div class="text-muted-foreground">${t('Current market price')}</div>
             <div class="font-extrabold text-primary">${inr(commodity.mandis[0].price)}/${t(commodity.unit)}</div>
           </div>
           ${trendBadge(commodity.forecast)}
-        </div>
+        </div>` : ''}
+        ${commodity ? `
         <a href="#/market/${commodity.id}" class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-primary">${icon('chevronRight', 'w-3.5 h-3.5')}${t('View market details')}</a>` : ''}
       </div>`;
   }
