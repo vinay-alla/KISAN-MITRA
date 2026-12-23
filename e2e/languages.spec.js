@@ -15,6 +15,7 @@ const ALLOWED = new RegExp(`\\b(?:${[
   'Kisan Mitra', 'English', 'Anthropic', 'Claude', 'MSG91', 'Razorpay', 'Open-Meteo', 'OpenStreetMap', 'Google', 'GitHub', 'data\\.gov\\.in',
   'FPOs?', 'PAN', 'GSTIN', 'FSSAI', 'KYC', 'SMS', 'UPI', 'OTP', 'AI', 'eNAM', 'e-NAM', 'SIH', 'MSP', 'GPS', 'CSV', 'JPG', 'PNG', 'PDF', '\\d+ ?MB',
   '(?:LOT|ORD|TXN|GRV|CT|DM|AL)-[\\w-]+', 'FM\\d+',
+  '\\d{2}[A-Z]{5}\\d{4}[A-Z]\\d[A-Z]\\d', '[A-Z]{5}\\d{4}[A-Z]',       // a GSTIN and a PAN
 ].join('|')})\\b`, 'g');
 
 // Goes to a route (or stays, without one), lets the page draw, and returns every text and label on it.
@@ -92,6 +93,52 @@ for (const [code, language] of Object.entries(LANGUAGES)) {
     }
     expect([...left]).toEqual([]);
     expect(errors).toEqual([]);
+  });
+
+  test(`every button's window and message is free of English in ${code}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const left = new Set();
+    let windows = 0;
+    for (const role of ['farmer', 'buyer', 'fpo_operator']) {
+      await page.goto(`${STATIC}#/login`);
+      await page.evaluate(() => localStorage.clear());
+      await page.reload();
+      await page.locator(`[data-role="${role}"]`).click();
+      await page.locator('#demo-login').click();
+      await expect(page.locator('#app-header')).toBeVisible();
+      await useLanguage(page, language);
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('lang', code);
+      const start = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+      const pressed = new Set();
+      for (const route of [...(await routeTable(page)).filter((r) => !['/login', '/welcome'].includes(r)), ...DETAILS[role]]) {
+        await textsOn(page, route);
+        // one button of each kind: twenty "Place Bid" buttons open the same window
+        const kinds = await page.evaluate(() => [...document.querySelectorAll('#app-main button:not([disabled])')].map((b) =>
+          `${b.id}|${Object.keys(b.dataset).join()}|${b.id || Object.keys(b.dataset).length ? '' : b.textContent.trim()}|${b.type}`));
+        for (const [index, kind] of kinds.entries()) {
+          if (pressed.has(kind) || /lang/i.test(kind)) continue;
+          pressed.add(kind);
+          await page.evaluate(async ({ at, hash, kept }) => {
+            document.querySelector('#modal-root')?.replaceChildren();
+            document.querySelector('#toast-root')?.replaceChildren();
+            const { store } = await import(new URL('js/store.js', location.href).href);
+            store.set(JSON.parse(JSON.parse(kept)['kisanmitra:state:v3']));          // what the last button changed is undone
+            if (location.hash !== `#${hash}`) location.hash = `#${hash}`; else window.dispatchEvent(new HashChangeEvent('hashchange'));
+            await new Promise((next) => { setTimeout(next, 30); });
+            document.querySelectorAll('#app-main button:not([disabled])')[at]?.click();
+            await new Promise((next) => { setTimeout(next, 60); });
+          }, { at: index, hash: route, kept: start });
+          windows += await page.locator('#modal-root > *').count() ? 1 : 0;
+          for (const text of await englishOn(page)) left.add(`${role} ${route} ${kind}: ${text}`);
+        }
+      }
+    }
+    expect([...left]).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(windows, 'windows opened').toBeGreaterThan(15);
   });
 
   test(`the screens that need a server are free of English in ${code}`, async ({ page }) => {

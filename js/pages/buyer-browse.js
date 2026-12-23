@@ -74,23 +74,23 @@ export function renderBrowseLots() {
         const bidding = !!lot.farmerLotId;
         openModal(`
           <div class="p-5">
-            <h3 class="font-extrabold text-lg mb-1">${bidding ? 'Place a Bid' : 'Make an Offer'}</h3>
-            <p class="text-sm text-muted-foreground mb-4">${esc(t(lot.crop))} · ${lot.quantity} ${esc(t(lot.unit))} ${esc(tf('from {name}', { name: lot.farmer }))}${bidding ? ` — ${t('visible to the farmer alongside other buyers’ bids')}` : ''}</p>
-            <label class="text-xs font-bold text-muted-foreground">${bidding ? 'Your Bid Price (per quintal)' : 'Your Offer Price (per quintal)'}</label>
+            <h3 class="font-extrabold text-lg mb-1">${bidding ? t('Place a Bid') : t('Make an Offer')}</h3>
+            <p class="text-sm text-muted-foreground mb-4">${esc(t(lot.crop))} · ${lot.quantity} ${esc(t(lot.unit))} ${esc(tf('from {name}', { name: names(lot.farmer) }))}${bidding ? ` — ${t('visible to the farmer alongside other buyers’ bids')}` : ''}</p>
+            <label class="text-xs font-bold text-muted-foreground">${bidding ? t('Your Bid Price (per quintal)') : t('Your Offer Price (per quintal)')}</label>
             <input id="offer-price" type="number" min="1" value="${esc(lot.askingPrice || '')}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />
             <label class="text-xs font-bold text-muted-foreground">${esc(tf('Quantity Required ({unit})', { unit: t(lot.unit) }))}</label>
             <input id="offer-qty" type="number" min="1" value="${esc(lot.quantity)}" max="${esc(lot.quantity)}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-2" />
             <p class="text-xs text-destructive font-semibold min-h-[1rem] mb-2" data-form-error role="alert"></p>
             <div class="flex gap-2">
               <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Cancel')}</button>
-              <button id="send-offer" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${bidding ? 'Submit Bid' : 'Send Offer'}</button>
+              <button id="send-offer" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${bidding ? t('Submit Bid') : t('Send Offer')}</button>
             </div>
           </div>`, {
           onMount: (m) => m.querySelector('#send-offer').addEventListener('click', () => {
             const price = toNumber(m.querySelector('#offer-price').value, 0);
             const qty = toNumber(m.querySelector('#offer-qty').value, 0);
             const errEl = m.querySelector('[data-form-error]');
-            if (!(price > 0)) { errEl.textContent = 'Enter a price above zero.'; m.querySelector('#offer-price').focus(); return; }
+            if (!(price > 0)) { errEl.textContent = t('Enter a price above zero.'); m.querySelector('#offer-price').focus(); return; }
             if (!(qty > 0) || qty > lot.quantity) { errEl.textContent = tf('Enter a quantity between 1 and {max} {unit}.', { max: lot.quantity, unit: t(lot.unit) }); m.querySelector('#offer-qty').focus(); return; }
             store.addOffer({
               id: newId('OFR'),
@@ -99,7 +99,7 @@ export function renderBrowseLots() {
               buyer: currentBuyer().company, buyerId: D.BUYERS.find((b) => b.name === currentBuyer().company)?.id || null,
             });
             closeModal();
-            toast(bidding ? tf("Bid submitted on {name}'s lot", { name: lot.farmer }) : tf('Offer sent to {name}', { name: lot.farmer }), { tone: 'success', icon: 'checkCircle' });
+            toast(bidding ? tf("Bid submitted on {name}'s lot", { name: names(lot.farmer) }) : tf('Offer sent to {name}', { name: names(lot.farmer) }), { tone: 'success', icon: 'checkCircle' });
             navigateTo('#/offers', true);
           }),
         });

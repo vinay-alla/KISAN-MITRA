@@ -70,7 +70,7 @@ export function renderQualityCheck() {
       if (isRemote() && api.ai) {
         try {
           const image = await compactImageDataUrl(file, 1000, 0.8);
-          if (!image) throw new Error('That photo is too large to analyse. Try a smaller one.');
+          if (!image) throw new Error(t('That photo is too large to analyse. Try a smaller one.'));
           const r = await api.post('api/ai/grade', { image });
           factors = QUALITY_FACTORS.map((f) => {
             const x = r.factors[f.key];

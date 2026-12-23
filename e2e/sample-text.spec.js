@@ -15,7 +15,7 @@ const ROUTES = {
   buyer: [...common, 'browse', 'offers', 'farmers', 'lots/LOT-2242'],
   fpo_operator: [...common, 'fpo-members', 'browse'],
 };
-// The assistant's canned replies are written in English for now; every other page must be clear of them.
+// The assistant is left out here because its replies depend on what is asked; tests/advice-i18n.test.js and e2e/languages.spec.js cover them.
 
 async function sampleStrings() {
   const root = path.resolve(import.meta.dirname, '..', 'js');

@@ -37,7 +37,7 @@ export function renderCropSuggestions() {
         ${commodity?.mandis.length ? `
         <div class="flex items-center justify-between mt-3 bg-primary-light rounded-xl p-2.5">
           <div class="text-xs">
-            <div class="text-muted-foreground">${t('Current market price')}</div>
+            <div class="text-muted-foreground">${t('Sample market price')}</div>
             <div class="font-extrabold text-primary">${inr(commodity.mandis[0].price)}/${t(commodity.unit)}</div>
           </div>
           ${trendBadge(commodity.forecast)}
@@ -48,7 +48,7 @@ export function renderCropSuggestions() {
   }
 
   const html = pageWrap(`
-    ${sectionHead('Suggested Crops for Next Season', 'Based on your soil type, location and the coming season, with live market context')}
+    ${sectionHead('Suggested Crops for Next Season', 'Based on your soil type, location and the coming season')}
     <div class="px-4 md:px-6">
       ${card(`
         <div class="flex items-start justify-between gap-3 flex-wrap">

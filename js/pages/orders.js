@@ -104,11 +104,14 @@ export function renderOrders() {
       }));
       list.querySelectorAll('[data-record]').forEach((btn) => btn.addEventListener('click', () => {
         const o = orders.find((x) => x.id === btn.dataset.record);
-        const text = `Order ${o.id}\nLot: ${o.lotId}\nCrop: ${esc(t(o.crop))} (${o.quantity} ${esc(t(o.unit))})\nBuyer: ${esc(names(o.buyer))}\nRate: ${inr(o.rate)}/${t('qtl')}\nAmount: ${inr(o.amount)}\nDate: ${esc(dateText(o.date))}`;
+        const text = [
+          [t('Order ID'), o.id], [t('Lot'), o.lotId], [t('Crop'), `${t(o.crop)} (${o.quantity} ${t(o.unit)})`], [t('Buyer'), names(o.buyer)],
+          [t('Rate'), `${inr(o.rate)}/${t('qtl')}`], [t('Amount'), inr(o.amount)], [t('Order Date'), dateText(o.date)],
+        ].map(([label, value]) => `${label}: ${value}`).join('\n');
         openModal(`
           <div class="p-5">
             <h3 class="font-extrabold text-lg mb-3">${t('Digital Transaction Record')}</h3>
-            <pre class="text-xs bg-muted rounded-xl p-3 whitespace-pre-wrap font-sans">${text}</pre>
+            <pre class="text-xs bg-muted rounded-xl p-3 whitespace-pre-wrap font-sans">${esc(text)}</pre>
             <div class="flex gap-2 mt-4">
               <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Close')}</button>
               <button id="copy-record" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Copy')}</button>

@@ -222,7 +222,7 @@ export function renderLogin() {
     }
 
     function showError(msg) {
-      errorEl.textContent = msg;
+      errorEl.textContent = t(msg);
       errorEl.classList.remove('hidden');
     }
     function clearError() { errorEl.classList.add('hidden'); errorEl.textContent = ''; }

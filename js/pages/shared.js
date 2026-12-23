@@ -221,7 +221,7 @@ export function wireLanguageButtons(root) {
       return;
     }
     toast(tf('Language set to {lang}', { lang: b.dataset.lang }), { tone: 'success', icon: 'languages' });
-    navigateTo('#/profile', true);
+    navigateTo(location.hash || '#/', true);
   }));
 }
 
@@ -245,9 +245,10 @@ async function reverseGeocode(lat, lon) {
   if (!res.ok) throw new Error('Could not resolve an address for your location.');
   const data = await res.json();
   const a = data.address || {};
-  const place = a.village || a.town || a.city || a.suburb || a.county || a.state_district || 'Your Location';
-  const state = a.state || a.country || '';
-  return state ? `${place}, ${state}` : place;
+  const place = a.village || a.town || a.city || a.suburb || a.county || a.state_district || '';
+  const found = [place, a.state || a.country].filter(Boolean).join(', ');
+  if (!found) throw new Error('Could not resolve an address for your location.');
+  return found;
 }
 
 function weatherIconFor(code) {
@@ -450,6 +451,8 @@ export function statusTone(status) {
 
 /* ---------------- PAYMENT RECEIPT ---------------- */
 
+const receiptFooter = () => esc(tf('Made on {date} by Kisan Mitra. No signature is needed.', { date: localDate(new Date(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }));
+
 export function receiptModalHtml(o, farmer) {
   return `
     <div class="p-5">
@@ -457,7 +460,7 @@ export function receiptModalHtml(o, farmer) {
         <div class="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">${icon('receipt', 'w-5 h-5')}</div>
         <div class="min-w-0">
           <h3 class="font-extrabold text-lg">${t('Payment Receipt')}</h3>
-          <p class="text-xs text-muted-foreground">Kisan Mitra · Receipt #${o.id}-RCPT</p>
+          <p class="text-xs text-muted-foreground">${t('Kisan Mitra')} · ${t('Receipt')} #${esc(o.id)}-RCPT</p>
         </div>
         <span class="ml-auto text-[10px] font-bold px-2 py-1 rounded-full bg-primary/10 text-primary shrink-0">${t('PAID')}</span>
       </div>
@@ -476,10 +479,10 @@ export function receiptModalHtml(o, farmer) {
         <span class="font-bold">${t('Total Paid')}</span>
         <span class="text-2xl font-extrabold text-primary">${inr(o.amount)}</span>
       </div>
-      <p class="text-[10px] text-muted-foreground mt-3">Generated ${new Date().toLocaleString('en-IN')} · Digitally generated receipt from Kisan Mitra.</p>
+      <p class="text-[10px] text-muted-foreground mt-3">${receiptFooter()}</p>
       <div class="flex gap-2 mt-4">
-        <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Close')}</button>
-        <button id="print-receipt" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold flex items-center justify-center gap-1.5">${icon('receipt', 'w-4 h-4')}${t('Print or save as PDF')}</button>
+        <button data-close class="border border-border rounded-xl px-4 py-2.5 font-semibold">${t('Close')}</button>
+        <button id="print-receipt" class="flex-1 min-w-0 bg-primary text-primary-foreground rounded-xl px-2 py-2.5 font-semibold flex items-center justify-center gap-1.5">${icon('receipt', 'w-4 h-4 shrink-0')}${t('Print or save as PDF')}</button>
       </div>
     </div>`;
 }
@@ -502,7 +505,7 @@ export function openPrintableReceipt(o, farmer) {
     <div class="row"><span>${t('Rate')}</span><b>${inr(o.rate)}/${t('qtl')}</b></div>
     <div class="row"><span>${t('Order Date')}</span><b>${esc(dateText(o.date))}</b></div>
     <div class="total"><span>${t('Total Paid')}</span><span>${inr(o.amount)}</span></div>
-    <p class="footer">${esc(tf('Made on {date} by Kisan Mitra. No signature is needed.', { date: localDate(new Date(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }))}</p>
+    <p class="footer">${receiptFooter()}</p>
     </body></html>`);
   win.document.close();
   win.focus();
@@ -525,15 +528,15 @@ function verifyStatusChip(status) {
     not_applicable: { cls: 'bg-muted text-muted-foreground', icon: 'check', label: 'N/A' },
   };
   const s = map[status] || map.not_verified;
-  return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${s.cls} shrink-0">${icon(s.icon, 'w-3 h-3')}${s.label}</span>`;
+  return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${s.cls} shrink-0">${icon(s.icon, 'w-3 h-3')}${t(s.label)}</span>`;
 }
 
 function verifyRow(label, status, detail) {
   return `
     <div class="flex items-start justify-between gap-3 py-2 border-b border-border last:border-0">
       <div class="min-w-0">
-        <div class="text-sm font-semibold">${label}</div>
-        ${detail ? `<div class="text-xs text-muted-foreground mt-0.5">${detail}</div>` : ''}
+        <div class="text-sm font-semibold">${t(label)}</div>
+        ${detail ? `<div class="text-xs text-muted-foreground mt-0.5">${esc(sampleText(detail))}</div>` : ''}
       </div>
       ${verifyStatusChip(status)}
     </div>`;
@@ -570,7 +573,7 @@ function buyerVerificationHtml(b) {
       <div class="card p-3 mb-4 space-y-3">
         <div class="flex items-center justify-between text-sm">
           <span class="text-muted-foreground">${t('Historical Transaction Record')}</span>
-          <span class="font-bold">${k.transactions ?? 0} orders · ${k.transactionVolume || '—'}</span>
+          <span class="font-bold">${esc(tf('{n} orders', { n: k.transactions ?? 0 }))} · ${esc(sampleText(k.transactionVolume || '—'))}</span>
         </div>
         <div>
           <div class="flex items-center justify-between text-sm"><span class="text-muted-foreground">${t('Payment-Performance Score')}</span><span class="font-bold">${k.paymentScore ?? '—'}/100</span></div>
@@ -582,7 +585,7 @@ function buyerVerificationHtml(b) {
         </div>
         <div class="flex items-center justify-between text-sm">
           <span class="text-muted-foreground">${t('Dispute History')}</span>
-          <span class="font-bold ${k.disputes ? 'text-accent-foreground' : 'text-primary'}">${k.disputes ? `${k.disputes} raised · ${k.disputesResolved ?? 0} resolved` : 'None on record'}</span>
+          <span class="font-bold ${k.disputes ? 'text-accent-foreground' : 'text-primary'}">${k.disputes ? esc(tf('{raised} raised · {resolved} resolved', { raised: k.disputes, resolved: k.disputesResolved ?? 0 })) : t('None on record')}</span>
         </div>
       </div>
       <button data-close class="w-full border border-border rounded-xl py-2.5 font-semibold">${t('Close')}</button>
@@ -622,7 +625,7 @@ export function openEditProfileModal(fields) {
     <div class="p-5">
       <h3 class="font-extrabold text-lg mb-3">${t('Edit Profile')}</h3>
       ${fields.map((f) => `
-        <label class="text-xs font-bold text-muted-foreground">${f.label}</label>
+        <label class="text-xs font-bold text-muted-foreground" for="ep-${f.key}">${t(f.label)}</label>
         <input id="ep-${f.key}" value="${esc(f.value)}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />
       `).join('')}
       <div class="flex gap-2">
@@ -858,7 +861,7 @@ export function validLotDraft(d) {
 export function grievanceOwner() { return phoneKey(store.get().user?.phone); }
 function grievanceReferences() {
   const map = new Map();
-  allOrders().forEach((o) => { if (!map.has(o.id)) map.set(o.id, `${o.id} · ${esc(t(o.crop))} · ${o.buyer || ''}`.replace(/ · $/, '')); });
+  allOrders().forEach((o) => { if (!map.has(o.id)) map.set(o.id, `${o.id} · ${esc(t(o.crop))} · ${esc(names(o.buyer || ''))}`.replace(/ · $/, '')); });
   return [...map];
 }
 
