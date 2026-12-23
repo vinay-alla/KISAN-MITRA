@@ -1,9 +1,10 @@
 // The app's pages under the server's content-security policy (the demo-off server, port 8812): nothing the app does is blocked by
 // the policy, the stylesheet is the built one, and the page still looks styled.
 import { test, expect } from '@playwright/test';
+import { at } from './ports.js';
 import { signUp } from './helpers.js';
 
-const APP = 'http://127.0.0.1:8812/';
+const APP = at(8812);
 const PATHS = { farmer: ['/', '/market', '/lots', '/orders', '/profile', '/quality-check', '/crop-health', '/weather', '/assistant', '/grievances', '/alerts', '/chats', '/contracts', '/earnings'],
   buyer: ['/', '/browse', '/offers', '/farmers', '/demands', '/contracts'] };
 

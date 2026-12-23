@@ -98,3 +98,15 @@ test('no page template has a bare English label right after an interpolation (su
   }
   assert.deepEqual([...new Set(offenders)], []);
 });
+
+test('no page writes a unit in English next to a number it shows', () => {
+  const RAW_UNIT = /\$\{(?:[^{}]|\{[^{}]*\})*\}(?:<[^>]*>)?\s?\/?(qtl|km|kg|quintals?)\b|>\/(qtl|km|kg|day)\b/gi;
+  const offenders = [];
+  for (const file of sources.filter((f) => f.includes(`${path.sep}pages${path.sep}`))) {
+    for (const [index, line] of fs.readFileSync(file, 'utf8').split('\n').entries()) {
+      if (/^\s*(["'`]).*\1,$/.test(line)) continue;       // the English version of a built-in assistant reply
+      for (const match of line.matchAll(RAW_UNIT)) offenders.push(`${path.relative(ROOT, file)}:${index + 1}: ${match[0].slice(-60)}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});

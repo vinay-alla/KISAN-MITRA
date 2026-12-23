@@ -24,7 +24,7 @@ export function renderFarmerSuppliers() {
               <div class="mt-1">${stars(s.reliability)} <span class="text-xs text-muted-foreground">${t('reliability')}</span></div>
             </div>
           </div>
-          <div class="flex gap-1.5 flex-wrap mt-2">${s.crops.map((c) => `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">${c}</span>`).join('')}</div>
+          <div class="flex gap-1.5 flex-wrap mt-2">${s.crops.map((c) => `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">${esc(t(c))}</span>`).join('')}</div>
           <div class="text-xs text-muted-foreground mt-2">${t('Volume:')} <b class="text-foreground">${esc(sampleText(s.volume))}</b></div>
           <button data-view="${esc(s.name)}" class="w-full mt-3 border border-primary text-primary text-sm font-bold py-2 rounded-lg hover:bg-primary-light transition">${t('View Their Lots')}</button>
         </div>`).join('')}

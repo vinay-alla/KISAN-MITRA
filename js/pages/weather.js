@@ -34,7 +34,7 @@ export function renderWeather() {
         </div>
         <div class="grid grid-cols-3 gap-2 mt-4">
           <div class="bg-muted rounded-xl p-2.5 text-center"><div class="text-[10px] text-muted-foreground font-semibold">${t('Humidity')}</div><div class="font-bold text-sm mt-0.5">${num(w.humidity, '%')}</div></div>
-          <div class="bg-muted rounded-xl p-2.5 text-center"><div class="text-[10px] text-muted-foreground font-semibold">${t('Wind')}</div><div class="font-bold text-sm mt-0.5">${num(w.wind, ' km/h')}</div></div>
+          <div class="bg-muted rounded-xl p-2.5 text-center"><div class="text-[10px] text-muted-foreground font-semibold">${t('Wind')}</div><div class="font-bold text-sm mt-0.5">${num(w.wind, ` ${t('km/h')}`)}</div></div>
           <div class="bg-sky-light rounded-xl p-2.5 text-center"><div class="text-[10px] text-sky font-semibold">${t('Rain Chance')}</div><div class="font-bold text-sm mt-0.5 text-sky">${num(w.rainChance, '%')}</div></div>
         </div>
       `)}

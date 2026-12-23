@@ -1,6 +1,7 @@
 // Names, places, dates and notes in the demo data read in the chosen language.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import './helpers/env.js';
 
 const { DICT, names, dateText, sampleText } = await import('../js/i18n.js');
@@ -103,4 +104,15 @@ test('measures like "1,200 qtl/month" and "8 km away" read in the chosen languag
     assert.equal(sampleText('Sharma Trading Co. (Local Trader)'), 'शर्मा ट्रेडिंग कं. (स्थानीय व्यापारी)');
     assert.equal(sampleText('FPO · 186 members'), 'एफपीओ · 186 सदस्य'.replace('एफपीओ', 'FPO'));
   });
+});
+
+test('every mandi the server knows and every market with a forecast has a name in each language', () => {
+  const places = fs.readFileSync(new URL('../server/places.py', import.meta.url), 'utf8').match(/PLACES = \{([\s\S]*?)\n\}/)[1];
+  const known = [...places.matchAll(/'([^']+)': \(/g)].map((m) => m[1]);
+  const forecasts = JSON.parse(fs.readFileSync(new URL('../server/forecasts.json', import.meta.url), 'utf8'));
+  const markets = [...new Set(forecasts.series.map((f) => f.mandi))];
+  assert.ok(known.length > 10 && markets.length > 3);
+  for (const code of ['hi', 'mr', 'bn', 'te', 'ta']) {
+    inLanguage(code, () => assert.deepEqual([...known, ...markets].filter((name) => /[A-Za-z]{2}/.test(names(name))), [], code));
+  }
 });

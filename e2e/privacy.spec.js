@@ -1,11 +1,12 @@
 // Privacy in a real browser, on a server that requires consent (port 8815): the notice can be read before signing in, sign-up needs the
 // box ticked, a person can download their data and delete their account, and a new version of the notice is asked for once.
 import { test, expect } from '@playwright/test';
+import { at } from './ports.js';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { codeFor, phone } from './helpers.js';
 
-const APP = 'http://127.0.0.1:8815/';
+const APP = at(8815);
 
 async function fillSignUp(page, name, number) {
   await page.goto(`${APP}#/login`);

@@ -25,7 +25,7 @@ export function renderCropSuggestions() {
           ${cropBadge(s.name, 'w-12 h-12', 'w-6 h-6')}
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-bold">${esc(names(s.name))}</span>
+              <span class="font-bold">${esc(t(s.name))}</span>
               ${bestMatch
                 ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary text-primary-foreground">${icon('badgeCheck', 'w-3 h-3')}${t('Best Match for Your Soil')}</span>`
                 : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">${t('Also Suitable')}</span>`}

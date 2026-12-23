@@ -91,7 +91,6 @@ export const DICT = {
   'I have read the': { hi: 'मैंने पढ़ा है:', mr: 'मी वाचले आहे:' },
   'and the': { hi: 'और', mr: 'आणि' },
   'Tick the box to accept the privacy notice and terms.': { hi: 'गोपनीयता सूचना और शर्तें स्वीकार करने के लिए बॉक्स पर टिक करें।', mr: 'गोपनीयता सूचना आणि अटी स्वीकारण्यासाठी चौकटीत खूण करा.' },
-  'Draft: written by the developers and not yet reviewed by a lawyer. The Hindi and Marathi texts are machine-assisted translations. Other languages show the English text.': { hi: 'मसौदा: डेवलपरों ने लिखा है, अभी किसी वकील ने नहीं देखा। हिंदी और मराठी पाठ मशीन-सहायता से अनुवादित हैं। अन्य भाषाओं में अंग्रेज़ी पाठ दिखता है।', mr: 'मसुदा: डेव्हलपरांनी लिहिला आहे, अजून कोणत्याही वकिलाने पाहिलेला नाही. हिंदी आणि मराठी मजकूर यंत्र-सहाय्याने भाषांतरित आहेत. इतर भाषांत इंग्रजी मजकूर दिसतो.' },
   'Advance of {amount} paid': { hi: '{amount} का अग्रिम चुका दिया गया', mr: '{amount} चा आगाऊ भरणा झाला' },
   'Advance of {amount} due from the buyer': { hi: 'खरीदार से {amount} का अग्रिम बाकी है', mr: 'खरेदीदाराकडून {amount} आगाऊ रक्कम बाकी आहे' },
   'Pay advance {amount}': { hi: '{amount} अग्रिम चुकाएँ', mr: '{amount} आगाऊ भरा' },
@@ -1227,6 +1226,16 @@ export const DICT = {
   'Bids': { hi: 'बोलियाँ', mr: 'बोली' },
   'Average time to first bid': { hi: 'पहली बोली तक औसत समय', mr: 'पहिल्या बोलीपर्यंतचा सरासरी वेळ' },
   'median {median} · lots with bids {with}, without {without}': { hi: 'मध्यिका {median} · बोली वाले लॉट {with}, बिना बोली {without}', mr: 'मध्यक {median} · बोली असलेले लॉट {with}, बोली नसलेले {without}' },
+  'Skip to main content': { hi: 'मुख्य सामग्री पर जाएँ', mr: 'मुख्य मजकुरावर जा' },
+  'km/h': { hi: 'किमी/घंटा', mr: 'किमी/तास' },
+  'This clears your account and all saved data in this browser. Continue?': { hi: 'इससे इस ब्राउज़र में आपका खाता और सारा सहेजा डेटा मिट जाएगा। जारी रखें?', mr: 'यामुळे या ब्राउझरमधील तुमचे खाते आणि सर्व जतन केलेला डेटा पुसला जाईल. पुढे जायचे?' },
+  'Draft: written by the developers in English and not yet reviewed by a lawyer. The texts in the other five languages are machine-assisted translations that no native speaker has checked.': { hi: 'मसौदा: डेवलपरों ने अंग्रेज़ी में लिखा है, अभी किसी वकील ने नहीं देखा। बाकी पाँच भाषाओं के पाठ मशीन की मदद से किए अनुवाद हैं जिन्हें किसी मातृभाषी ने नहीं जाँचा है।', mr: 'मसुदा: डेव्हलपरांनी इंग्रजीत लिहिला आहे, अजून कोणत्याही वकिलाने पाहिलेला नाही. इतर पाच भाषांतील मजकूर यंत्राच्या मदतीने केलेली भाषांतरे आहेत, ती कोणत्याही मातृभाषिकाने तपासलेली नाहीत.' },
+  'Agmarknet daily mandi prices via data.gov.in (third-party mirror, see ml/data_sources.json)': { hi: 'data.gov.in के ज़रिए एगमार्कनेट के रोज़ के मंडी भाव (किसी और की रखी प्रति से)', mr: 'data.gov.in द्वारे अॅगमार्कनेटचे रोजचे मंडी भाव (तृतीय पक्षाच्या प्रतीतून)' },
+  'e.g. Ramesh Patil': { hi: 'जैसे Ramesh Patil', mr: 'उदा. Ramesh Patil' },
+  'e.g. Vikram Kulkarni': { hi: 'जैसे Vikram Kulkarni', mr: 'उदा. Vikram Kulkarni' },
+  'e.g. Anjali Shah': { hi: 'जैसे Anjali Shah', mr: 'उदा. Anjali Shah' },
+  'day': { hi: 'दिन', mr: 'दिवस' },
+  'm': { hi: 'मी.', mr: 'मी.' },
   'Alert triggers': { hi: 'अलर्ट बजे', mr: 'अलर्ट वाजले' },
   'Enter the 6-digit code.': { hi: '6 अंकों का कोड डालें।', mr: '6 अंकी कोड टाका.' },
   'Email me a code instead': { hi: 'इसके बजाय ईमेल पर कोड भेजें', mr: 'त्याऐवजी ईमेलवर कोड पाठवा' },
@@ -1447,7 +1456,7 @@ export function dateText(str) {
 }
 
 // Words inside a measure such as "1,200 qtl/month" or "Mini Truck (3 tonne) · 8 km away".
-const MEASURE_WORDS = ['qtl', 'km', 'MT', 'month', 'week', 'members', 'available', 'away'];
+const MEASURE_WORDS = ['qtl', 'km', 'm', 'MT', 'month', 'week', 'members', 'available', 'away'];
 const MEASURE_PATTERN = new RegExp(`(?<![\\p{L}\\p{N}])(${MEASURE_WORDS.join('|')})(?![\\p{L}\\p{N}])`, 'gu');
 // Text that comes from the demo data: a whole sentence that has a translation, else its names, dates and measures.
 export function sampleText(str) {

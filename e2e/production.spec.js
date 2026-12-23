@@ -1,10 +1,11 @@
 // A server with demo mode off (KM_DEMO_MODE=0, port 8812): every page opens without a script error, and none of the
 // built-in sample people, prices, providers or listings is on screen. Empty states say so instead.
 import { test, expect } from '@playwright/test';
+import { at } from './ports.js';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 
-const APP = 'http://127.0.0.1:8812/';
+const APP = at(8812);
 const phone = (first) => `${first}${String(Date.now()).slice(-6)}${String(Math.floor(Math.random() * 900) + 100)}`;
 
 // Words that only appear in the built-in sample catalogue (js/data.js, server/seed.json).

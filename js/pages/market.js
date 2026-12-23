@@ -6,7 +6,7 @@ import { productionMode } from '../production.js';
 import { loadReports, reportsFor } from '../reports.js';
 import * as D from '../data.js';
 import { forecastFor, outdatedForecastFor } from '../forecast.js';
-import { t, tf, names, sampleText } from '../i18n.js';
+import { dateText, t, tf, names, sampleText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { esc, inr, stateFromLocation } from '../util.js';
 import { cropBadge, cropThumb, currentFarmer, farmerReportsHtml, fetchLiveMandiPrices, fetchLiveTrend, fetchStoredPrices, mspLineHtml, openReportPriceModal, pageWrap, sellHoldCardHtml, sparkline, trendBadge } from './shared.js';
@@ -49,21 +49,21 @@ function forecastChartSvg(f) {
   const band = [...points.map((p, i) => at(i, p.high)), ...points.map((p, i) => at(i, p.low)).reverse()].join(' ');
   const end = points[points.length - 1];
   return `
-    <svg viewBox="0 0 ${W} ${H}" class="block w-full max-w-lg mx-auto h-auto text-primary" role="img" aria-label="${esc(`${f.mandi}: ${inr(f.lastPrice)} → ${inr(end.price)} (${inr(end.low)}–${inr(end.high)})`)}">
+    <svg viewBox="0 0 ${W} ${H}" class="block w-full max-w-lg mx-auto h-auto text-primary" role="img" aria-label="${esc(`${names(f.mandi)}: ${inr(f.lastPrice)} → ${inr(end.price)} (${inr(end.low)}–${inr(end.high)})`)}">
       <polygon points="${band}" fill="currentColor" opacity="0.15"></polygon>
       <polyline points="${points.map((p, i) => at(i, p.price)).join(' ')}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></polyline>
       <circle cx="${x(0).toFixed(1)}" cy="${y(f.lastPrice).toFixed(1)}" r="3.5" fill="currentColor"></circle>
     </svg>
-    <div class="flex justify-between text-[10px] text-muted-foreground"><span>${esc(f.lastDate)} · ${inr(f.lastPrice)}</span><span>${esc(end.date)} · ${inr(end.price)}</span></div>`;
+    <div class="flex justify-between text-[10px] text-muted-foreground"><span>${esc(dateText(f.lastDate))} · ${inr(f.lastPrice)}</span><span>${esc(dateText(end.date))} · ${inr(end.price)}</span></div>`;
 }
 
 function outdatedPanelHtml(f) {
   return `
     <div class="bg-muted rounded-xl p-3 mt-3">
       <div class="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">${icon('clock', 'w-3.5 h-3.5')}${t('Past forecast — out of date')}</div>
-      <p class="text-[11px] text-muted-foreground mt-0.5 mb-2">${esc(tf('{mandi} · prices up to {date}', { mandi: f.mandi, date: f.dataThrough }))}. ${t('Too old to base a decision on; shown for reference only.')}</p>
+      <p class="text-[11px] text-muted-foreground mt-0.5 mb-2">${esc(tf('{mandi} · prices up to {date}', { mandi: names(f.mandi), date: dateText(f.dataThrough) }))}. ${t('Too old to base a decision on; shown for reference only.')}</p>
       ${forecastChartSvg(f)}
-      <p class="text-[10px] text-muted-foreground mt-1">${t('Prices from')}: ${esc(f.source || '')}</p>
+      <p class="text-[10px] text-muted-foreground mt-1">${t('Prices from')}: ${esc(t(f.source || ''))}</p>
     </div>`;
 }
 
@@ -82,10 +82,10 @@ function forecastPanelHtml(commodity) {
     <div class="bg-primary-light rounded-xl p-3 mt-5">
       <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
         <div class="flex items-center gap-1.5 text-xs font-bold text-primary">${icon('zap', 'w-3.5 h-3.5')}${t('Price forecast')}</div>
-        <span class="text-[10px] font-semibold text-muted-foreground">${esc(tf('{mandi} · prices up to {date}', { mandi: f.mandi, date: f.dataThrough }))}</span>
+        <span class="text-[10px] font-semibold text-muted-foreground">${esc(tf('{mandi} · prices up to {date}', { mandi: names(f.mandi), date: dateText(f.dataThrough) }))}</span>
       </div>
       ${forecastChartSvg(f)}
-      <p class="text-[10px] text-muted-foreground mt-1">${t('Shaded area: 80% likely range')} · ${t('Prices from')}: ${esc(f.source || '')}</p>
+      <p class="text-[10px] text-muted-foreground mt-1">${t('Shaded area: 80% likely range')} · ${t('Prices from')}: ${esc(t(f.source || ''))}</p>
       ${f.method === 'model' ? '' : `<p class="text-[11px] font-semibold mt-1">${t('No model beat the simple estimate for this market in testing, so the simple estimate is shown.')}</p>`}
     </div>`;
 }

@@ -32,11 +32,11 @@ export function stars(rating) {
 // CROP_STYLE), falling back to a tinted circle with a flat line-art icon otherwise.
 export function cropBadge(cropName, box = 'w-12 h-12', iconSize = 'w-6 h-6', userPhoto = null) {
   if (pictureSrc(userPhoto)) {
-    return `<img src="${esc(pictureSrc(userPhoto))}" alt="${esc(cropName)}" class="${box} rounded-xl object-cover shrink-0 ring-1 ring-black/5" />`;
+    return `<img src="${esc(pictureSrc(userPhoto))}" alt="${esc(t(cropName))}" class="${box} rounded-xl object-cover shrink-0 ring-1 ring-black/5" />`;
   }
   const s = D.cropStyle(cropName);
   if (s.photo) {
-    return `<img src="${s.photo}" alt="${esc(cropName)}" class="${box} rounded-xl object-cover shrink-0 ring-1 ring-black/5" />`;
+    return `<img src="${s.photo}" alt="${esc(t(cropName))}" class="${box} rounded-xl object-cover shrink-0 ring-1 ring-black/5" />`;
   }
   return `<div class="${box} rounded-xl flex items-center justify-center shrink-0" style="background:${s.bg};color:${s.fg}">${icon(s.icon, iconSize)}</div>`;
 }

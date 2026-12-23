@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import { hashPassword, verifyPassword } from '../crypto.js';
 import * as D from '../data.js';
-import { t, tf } from '../i18n.js';
+import { names, t, tf } from '../i18n.js';
 import { icon, kisanMitraMark } from '../icons.js';
 import { remoteLogin, remoteLoginWithCode, remoteRegister } from '../remote.js';
 import { store } from '../store.js';
@@ -28,17 +28,17 @@ export function renderLogin() {
         <div class="w-full max-w-sm">
           <div class="grid grid-cols-3 gap-2 mb-4">
             <button data-role="farmer" class="role-card flex flex-col items-center gap-1.5 py-3 px-1" data-active="true">
-              <img src="./assets/people/farmer.jpg" alt="Farmer" class="role-avatar" />
+              <img src="./assets/people/farmer.jpg" alt="${esc(t('Farmer'))}" class="role-avatar" />
               <span class="font-display font-bold text-xs text-center">${t('Farmer')}</span>
               <span class="text-[9px] text-center">${t('Sell my produce')}</span>
             </button>
             <button data-role="buyer" class="role-card flex flex-col items-center gap-1.5 py-3 px-1" data-active="false">
-              <img src="./assets/people/buyer.jpg" alt="Buyer" class="role-avatar" />
+              <img src="./assets/people/buyer.jpg" alt="${esc(t('Buyer'))}" class="role-avatar" />
               <span class="font-display font-bold text-xs text-center">${t('Buyer')}</span>
               <span class="text-[9px] text-center">${t('Source produce')}</span>
             </button>
             <button data-role="fpo_operator" class="role-card flex flex-col items-center gap-1.5 py-3 px-1" data-active="false">
-              <img src="./assets/people/fpo-operator.jpg" alt="FPO Operator" class="role-avatar" />
+              <img src="./assets/people/fpo-operator.jpg" alt="${esc(t('FPO Operator'))}" class="role-avatar" />
               <span class="font-display font-bold text-xs text-center">${t('FPO Operator')}</span>
               <span class="text-[9px] text-center">${t('Pool &amp; sell lots')}</span>
             </button>
@@ -102,12 +102,12 @@ export function renderLogin() {
       const namePlaceholder = role === 'farmer' ? 'e.g. Ramesh Patil' : role === 'fpo_operator' ? 'e.g. Vikram Kulkarni' : 'e.g. Anjali Shah';
       const phonePlaceholder = role === 'farmer' ? '+91 98765 43210' : role === 'fpo_operator' ? '+91 99887 66554' : '+91 91234 56789';
       const companyField = role === 'buyer'
-        ? `<div><label class="text-xs font-bold text-muted-foreground">${t('Company / Firm')}</label><input id="lf-company" placeholder="${esc(t('e.g. AgroFresh Exports Pvt Ltd'))}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" /></div>`
+        ? `<div><label class="text-xs font-bold text-muted-foreground">${t('Company / Firm')}</label><input id="lf-company" placeholder="${esc(names(t('e.g. AgroFresh Exports Pvt Ltd')))}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" /></div>`
         : role === 'fpo_operator'
-        ? `<div><label class="text-xs font-bold text-muted-foreground">${t('FPO Name')}</label><input id="lf-fpo" placeholder="${esc(t('e.g. Nashik Valley Farmers FPO'))}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" /></div>`
+        ? `<div><label class="text-xs font-bold text-muted-foreground">${t('FPO Name')}</label><input id="lf-fpo" placeholder="${esc(names(t('e.g. Nashik Valley Farmers FPO')))}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" /></div>`
         : '';
       return `
-        <div><label class="text-xs font-bold text-muted-foreground">${t('Full Name')}</label><input id="lf-name" placeholder="${namePlaceholder}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" /></div>
+        <div><label class="text-xs font-bold text-muted-foreground">${t('Full Name')}</label><input id="lf-name" placeholder="${esc(names(t(namePlaceholder)))}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" /></div>
         <div><label class="text-xs font-bold text-muted-foreground">${t('Phone Number')}</label><input id="lf-phone" placeholder="${phonePlaceholder}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1" /></div>
         ${companyField}
         ${locationField}
@@ -231,9 +231,9 @@ export function renderLogin() {
       roleBtns.forEach((b) => { b.dataset.active = String(b.dataset.role === role); });
       modeBtns.forEach((b) => { b.className = `mode-btn rounded-lg py-2 text-sm font-bold transition ${b.dataset.mode === mode ? 'bg-card shadow text-primary' : 'text-muted-foreground'}`; });
       submitBtn.textContent = flow ? t(flow.stage === 'password' ? 'Set a new password' : 'Verify and continue') : mode === 'signup' ? t('Create my account') : t('Log In');
-      demoBtn.textContent = t(role === 'farmer' ? 'Try Demo Farmer Account (Ramesh Patil)'
+      demoBtn.textContent = names(t(role === 'farmer' ? 'Try Demo Farmer Account (Ramesh Patil)'
         : role === 'fpo_operator' ? 'Try Demo FPO Operator Account (Vikram Kulkarni)'
-        : 'Try Demo Buyer Account (AgroFresh Exports)');
+        : 'Try Demo Buyer Account (AgroFresh Exports)'));
       demoBtn.classList.toggle('hidden', (api.online && !api.demoMode) || !!flow);   // the server has switched demo accounts off
     }
 

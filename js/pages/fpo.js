@@ -99,14 +99,14 @@ function wirePools(root, joinedFpo) {
       const mine = Math.max(0, Number(store.get().poolContributions[pool.id]) || 0);
       const max = poolableQty(pool.crop) || mine;
       if (!(qty > 0)) { errEl.textContent = t('Enter a quantity above zero.'); return; }
-      if (qty > max) { errEl.textContent = tf('You only have {qty} qtl of {crop} listed.', { qty: max, crop: pool.crop }); return; }
+      if (qty > max) { errEl.textContent = tf('You only have {qty} qtl of {crop} listed.', { qty: max, crop: t(pool.crop) }); return; }
       store.setPoolContribution(pool.id, qty);
-      toast(tf('{qty} qtl pooled for {crop}', { qty, crop: pool.crop }), { tone: 'success', icon: 'users' });
+      toast(tf('{qty} qtl pooled for {crop}', { qty, crop: t(pool.crop) }), { tone: 'success', icon: 'users' });
       rerender();
     });
     cardEl.querySelector('[data-pool-leave]')?.addEventListener('click', () => {
       store.clearPoolContribution(pool.id);
-      toast(tf('Left the {crop} pool', { crop: pool.crop }), { icon: 'users' });
+      toast(tf('Left the {crop} pool', { crop: t(pool.crop) }), { icon: 'users' });
       rerender();
     });
   });

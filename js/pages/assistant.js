@@ -159,7 +159,7 @@ export function agentExtrasHtml(msg) {
     ${draft ? `
       <div class="mt-2 rounded-xl border border-primary/40 bg-card p-2.5">
         <div class="text-[11px] font-bold text-muted-foreground">${t('Draft lot — not created yet')}</div>
-        <div class="font-bold text-sm">${esc(t(draft.crop))} · ${esc(draft.quantity)} qtl · ${esc(t(draft.grade))}</div>
+        <div class="font-bold text-sm">${esc(t(draft.crop))} · ${esc(draft.quantity)} ${t('qtl')} · ${esc(t(draft.grade))}</div>
         <button type="button" data-draft="${esc(JSON.stringify({ crop: draft.crop, quantity: draft.quantity, grade: draft.grade }))}" class="mt-2 w-full bg-primary text-primary-foreground text-xs font-bold py-2 rounded-lg hover:opacity-90 transition">${t('Review and create')}</button>
       </div>` : ''}
     ${sources.length ? `<div class="mt-2 text-[10px] text-muted-foreground">${t('Sources')}: ${sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" class="underline">${esc(s.title || s.url)}</a>`).join(' · ')}</div>` : ''}`;

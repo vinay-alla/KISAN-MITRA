@@ -1,11 +1,14 @@
 // @ts-check
-// The privacy notice and the terms of use, in English, Hindi and Marathi.
+// The privacy notice and the terms of use, in all six languages (Bengali, Telugu and Tamil are in js/lang/legal/).
 //
 // THESE ARE DRAFTS. They describe what the software really does (see docs/PRIVACY.md) and were written by the developers, not by a lawyer;
-// the Hindi and Marathi texts are machine-assisted translations. A qualified person must review all three before the service is offered to the public.
+// the other texts are machine-assisted translations. A qualified person must review all of them before the service is offered to the public.
 // The screen says so, in the reader's language. When the text changes in a way that matters, raise POLICY_VERSION in server/config.py:
 // everybody is then asked to accept again.
 import { currentLangCode, t } from '../i18n.js';
+import * as BN from '../lang/legal/bn.js';
+import * as TA from '../lang/legal/ta.js';
+import * as TE from '../lang/legal/te.js';
 import { esc } from '../util.js';
 import { pageWrap } from './shared.js';
 
@@ -194,7 +197,7 @@ const TERMS = {
   },
 };
 
-const DRAFT_NOTE = 'Draft: written by the developers and not yet reviewed by a lawyer. The Hindi and Marathi texts are machine-assisted translations. Other languages show the English text.';
+const DRAFT_NOTE = 'Draft: written by the developers in English and not yet reviewed by a lawyer. The texts in the other five languages are machine-assisted translations that no native speaker has checked.';
 
 /** Minimal, safe formatting: "## heading", "- item", **bold**; everything is escaped first. */
 function format(lines) {
@@ -221,11 +224,13 @@ function page(texts) {
     <div class="px-4 md:px-6 pt-6 pb-10 max-w-3xl mx-auto">
       <a href="#/" class="text-xs font-bold text-primary">← ${t('Back')}</a>
       <h1 class="font-display text-2xl md:text-3xl font-extrabold mt-2">${esc(text.title)}</h1>
-      <div class="card p-3 mt-3 text-xs bg-accent-light text-accent-foreground font-semibold">${t('Draft: written by the developers and not yet reviewed by a lawyer. The Hindi and Marathi texts are machine-assisted translations. Other languages show the English text.')}</div>
+      <div class="card p-3 mt-3 text-xs bg-accent-light text-accent-foreground font-semibold">${t('Draft: written by the developers in English and not yet reviewed by a lawyer. The texts in the other five languages are machine-assisted translations that no native speaker has checked.')}</div>
       <div class="mt-3 space-y-2 leading-relaxed">${format(text.body)}</div>
     </div>`);
   return { html };
 }
+
+for (const [code, texts] of Object.entries({ bn: BN, te: TE, ta: TA })) { PRIVACY[code] = texts.PRIVACY; TERMS[code] = texts.TERMS; }
 
 export const renderPrivacy = () => page(PRIVACY);
 export const renderTerms = () => page(TERMS);

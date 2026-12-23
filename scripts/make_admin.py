@@ -38,6 +38,7 @@ def set_admin(db, phone, revoke=False) -> str:
 
 
 def main(argv=None):
+    sys.stdout.reconfigure(errors='replace') if hasattr(sys.stdout, 'reconfigure') else None      # a console that cannot show a Hindi name must not turn success into an error
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('phone', help='phone number the account signs in with')
     parser.add_argument('--revoke', action='store_true', help='take the admin role away')

@@ -1,9 +1,12 @@
 // The demo (no backend, as on GitHub Pages) in each language: no sample name, place, date or note stays in English.
 import { test, expect } from '@playwright/test';
+import { at } from './ports.js';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
-const STATIC = 'http://127.0.0.1:8811/index.html';
+const STATIC = at(8811, '/index.html');
+test.describe.configure({ mode: 'parallel' });
+
 const LANGUAGES = { hi: 'हिंदी', mr: 'मराठी', bn: 'বাংলা', te: 'తెలుగు', ta: 'தமிழ்' };
 const common = ['', 'profile', 'weather', 'history', 'alerts', 'market', 'market/tomato', 'market/onion', 'market/wheat', 'market/cotton', 'market/soybean',
   'grievances', 'contracts', 'earnings', 'logistics', 'fpo', 'orders', 'lots', 'demands'];
@@ -50,7 +53,7 @@ for (const [code, language] of Object.entries(LANGUAGES)) {
         const text = await page.evaluate(() => `${document.querySelector('header')?.innerText || ''}\n${document.querySelector('#app-main')?.innerText || ''}`);
         for (const word of [...sample.names, ...sample.dates, ...sample.sentences]) {
           if (word === 'qtl' ? /\bqtl\b/.test(text) : text.includes(word)) problems.push(`${route}: "${word}"`);
-        if (/\d km(?!\/)/.test(text)) problems.push(`${route}: km`);
+        if (/\bkm\b/.test(text)) problems.push(`${route}: km`);          // also km/h and /km
         }
       }
       expect(problems).toEqual([]);

@@ -21,6 +21,7 @@ const headerEl = document.getElementById('app-header');
 const mainEl = document.getElementById('app-main');
 const bottomNavEl = document.getElementById('bottom-nav');
 const overlayEl = document.getElementById('menu-overlay');
+const skipLinkEl = document.querySelector('.skip-link');
 
 let menuOpen = false;
 let moreOpen = false; // desktop "More" dropdown
@@ -180,7 +181,6 @@ function renderOverlay(path) {
 function renderBottomNav(path) {
   const user = store.get().user;
   const { bottom } = navFor(user);
-  bottomNavEl.setAttribute('aria-label', t('Primary navigation'));
   bottomNavEl.innerHTML = `
     <div class="grid grid-cols-5" role="list">
       ${bottom.map((n) => {
@@ -214,7 +214,7 @@ function errorPageHtml() {
 function wireErrorPage(root) {
   root.querySelector('#err-retry')?.addEventListener('click', () => location.reload());
   root.querySelector('#err-reset')?.addEventListener('click', () => {
-    if (window.confirm('This clears your account and all saved data in this browser. Continue?')) {
+    if (window.confirm(t('This clears your account and all saved data in this browser. Continue?'))) {
       store.resetAll();
       location.hash = '#/login';
       location.reload();
@@ -284,6 +284,8 @@ function render() {
   menuOpen = false;
   moreOpen = false;
   document.documentElement.lang = currentLangCode();
+  bottomNavEl.setAttribute('aria-label', t('Primary navigation'));
+  if (skipLinkEl) skipLinkEl.textContent = t('Skip to main content');
 
   // Error boundary: a bug in one page must never leave the user on a blank screen.
   let result;
@@ -326,7 +328,7 @@ function askForPolicy() {
 window.addEventListener('km:policy', askForPolicy);
 
 // The skip link must not touch location.hash — that is the router's state.
-document.querySelector('.skip-link')?.addEventListener('click', (e) => {
+skipLinkEl?.addEventListener('click', (e) => {
   e.preventDefault();
   mainEl.focus({ preventScroll: false });
 });

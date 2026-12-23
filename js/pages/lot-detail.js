@@ -150,7 +150,7 @@ export function renderLotDetail(id) {
       openModal(`
         <div class="p-5">
           <h3 class="font-extrabold text-lg mb-1">${t('Accept This Bid')}</h3>
-          <p class="text-sm text-muted-foreground mb-4">${tf('Accept {buyer}\'s bid for {crop} at <b class="text-foreground">{price}/qtl</b> for {qty} {unit}? Other bids on this lot will be declined.', { buyer: esc(names(bid.buyer)), crop: esc(t(lot.crop)), price: inr(bid.price), qty: esc(Math.min(Number(bid.quantity) || lot.quantity, lot.quantity)), unit: esc(lot.unit) })}</p>
+          <p class="text-sm text-muted-foreground mb-4">${tf('Accept {buyer}\'s bid for {crop} at <b class="text-foreground">{price}/qtl</b> for {qty} {unit}? Other bids on this lot will be declined.', { buyer: esc(names(bid.buyer)), crop: esc(t(lot.crop)), price: inr(bid.price), qty: esc(Math.min(Number(bid.quantity) || lot.quantity, lot.quantity)), unit: esc(t(lot.unit)) })}</p>
           <div class="flex gap-2">
             <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Cancel')}</button>
             <button id="confirm-accept-bid" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Confirm')}</button>
