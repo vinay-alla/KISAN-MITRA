@@ -13,4 +13,4 @@ rq>=3.0,<4
 # Encrypts PAN, GSTIN and authenticator keys in the database (server/vault.py), and Web Push messages.
 cryptography>=42,<52
 boto3>=1.40,<2
-Pillow>=11,<14
+Pillow>=13,<14

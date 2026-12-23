@@ -1,6 +1,6 @@
 # Project status: Kisan Mitra
 
-Updated 23 December 2026, on branch `finish-kisan-mitra`. "Stand-in" means a local fake of an outside service used by the tests.
+Updated 24 December 2026, on branch `finish-kisan-mitra`. "Stand-in" means a local fake of an outside service used by the tests.
 
 **In one paragraph.** The marketplace works end to end on one machine: accounts, lots, bids, orders, chat, contracts, admin, live updates and six languages, on PostgreSQL and
 Redis, with about 1,100 automated tests. **It has never been deployed, and no outside service (data.gov.in, Claude, MSG91, Razorpay, email, S3) has ever been called for real**, because
@@ -41,7 +41,7 @@ How to run it: [README.md](README.md#-run-it). Commands: [CLAUDE.md](CLAUDE.md).
 | Price forecast | ⚠️ | Out of date. Overall error 10.33% against 10.06% for a 7-day average; better than every simple method only for soybean and wheat |
 | Assistant, photo grading, crop check, speak a lot | ⚠️ | Never run against Claude; accuracy not measured; crop notes not reviewed by an agronomist |
 | Weather and place names | ✅ | Open-Meteo and OpenStreetMap, no key |
-| Six languages | ⚠️ | Every screen is opened in every language by a test that fails on English. No native speaker has read the translations |
+| Six languages | ⚠️ | Tests open every screen, press every button and question the assistant in every language, and fail on English. About 120 rarer server errors are still English. No native speaker has read the translations |
 | Loading, empty and error states | ✅ | Checked on every screen by a test |
 | Offline shell and updates | ✅ | The cache is named after the files' contents, so a new version is always picked up |
 | Speed on slow 3G | ⚠️ | Main content after 10.7 s, was 26.2 s. Better, not fast ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)) |
@@ -52,7 +52,9 @@ How to run it: [README.md](README.md#-run-it). Commands: [CLAUDE.md](CLAUDE.md).
 |---|---|
 | `CLAUDE.md` with commands and architecture | `tests/docs.test.js` checks that the files it names exist |
 | Cache version made from file contents | `tests/service-worker.test.js`, `e2e/offline.spec.js` |
-| Every screen in every language, no English sample text; km/h translated | `e2e/sample-text.spec.js`, `e2e/languages.spec.js` |
+| Every screen, window and message in every language, no English sample text; km/h translated | `e2e/sample-text.spec.js`, `e2e/languages.spec.js`, `tests/i18n-coverage.test.js` |
+| One whole deal, on a computer, a 375-pixel phone and in Hindi | `e2e/full-deal.spec.js` |
+| No error in the browser console on any screen, for any role, in all three modes | `e2e/quiet.spec.js` |
 | Loading, empty and error states | `e2e/states.spec.js` |
 | Two-step sign-in for admins | `server/tests/test_second_factor.py`, `e2e/admin-second-step.spec.js` |
 | PAN and GSTIN encrypted, old rows migrated | `server/tests/test_vault.py` |
@@ -68,6 +70,8 @@ How to run it: [README.md](README.md#-run-it). Commands: [CLAUDE.md](CLAUDE.md).
 - **Security:** no outside review. No malware scan of uploads. Scanned documents and chats are not encrypted by the app. A suspended person can sign up with another number.
   The GitHub Pages demo cannot send security headers. Full list: [docs/SECURITY.md](docs/SECURITY.md).
 - **Inline styles** stay allowed only on a server with online payment switched on, because Razorpay's own script needs them.
+- **A known hole in Pillow 13.0.0** (CVE-2026-137940), the newest version, has no fix yet. The app never uses the affected part (`ImageMath`) and accepts only JPEG, PNG and
+  WebP, but `scripts/security_scan.sh` and the CI security job fail until Pillow releases one ([OWNER_TODO.md](OWNER_TODO.md)).
 - **Measured on one development machine only**, both load and page speed.
 - `data/kisanmitra.db` on the developer's machine is a file from before PostgreSQL. It is ignored by git and used by nothing; `scripts/legacy/` can still import it.
 
