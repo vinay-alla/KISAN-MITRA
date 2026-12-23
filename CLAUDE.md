@@ -24,6 +24,7 @@ npx playwright test e2e/csp.spec.js -g "part of a title" # one browser test
 python tests/contract/run_local.py                       # HTTP contract; --record rewrites tests/contract/snapshots.json
 
 npm run build:css                    # after adding a Tailwind class; css/tailwind.css is committed
+npm run build:sw                     # last, after changing anything in index.html, css/, js/ or assets/: names the offline cache after the files
 bash scripts/security_scan.sh        # pip-audit, npm audit, bandit, secret patterns
 python scripts/readme_results.py     # reruns suites and rewrites the README results block (never edit it by hand)
 ```
@@ -50,7 +51,7 @@ Outside services (Claude in `ai.py`, MSG91 in `sms.py`, `mail.py`, Razorpay in `
 - **Escaping.** Templates are strings: pass any value through `esc()`. A test renders every page with hostile input.
 - **A new route** needs an entry in `tests/contract/routes.py` and a contract check. A new `/api/health` flag, or a new "switched off" 503 code, is listed in `test_api.py` / `test_fuzz.py`.
 - **A new column or table** is listed in `server/tests/test_schema.py`, and in `server/privacy.py` (export and erase) if it holds personal data.
-- **A new JavaScript file** is listed in `APP_SHELL` in `sw.js`.
+- **A new JavaScript file** is listed in `APP_SHELL` in `sw.js`, and the version line there is generated (`npm run build:sw`), never typed.
 - Sample data shown to a user must be labelled as sample data; unmeasured quality is stated as not measured.
 
 ## Where to look

@@ -1,7 +1,10 @@
 // Kisan Mitra service worker — keeps the app shell usable on flaky/low-connectivity rural
 // networks: the UI, icons and photos load instantly from cache, while data-ish requests
 // (page navigation, live weather/geocoding) still prefer the network when it's available.
-const CACHE = 'kisan-mitra-v27';
+// VERSION is worked out from the contents of the app's files (`npm run build:sw`), never typed by hand: a deploy that changes any
+// file changes this line, the browser sees a new worker, and the new worker starts with a new, complete cache.
+const VERSION = 'b37dc220deed';
+const CACHE = `kisan-mitra-${VERSION}`;
 
 // Relative URLs resolve against this file's location, so the app works both at a domain
 // root (python devserver) and under a sub-path (GitHub Pages project site: /<repo>/).
@@ -71,8 +74,12 @@ const APP_SHELL = [
 ];
 
 self.addEventListener('install', (event) => {
+  // `reload` goes past the browser's own HTTP cache, which may still hold the previous files. If anything is missing the install
+  // fails on purpose: the worker that is already running, and its complete cache, stay in charge until the next try.
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(APP_SHELL)).catch(() => {}),
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: 'reload' }))))
+      .catch((error) => caches.delete(CACHE).then(() => { throw error; })),
   );
   self.skipWaiting();
 });
@@ -118,16 +125,16 @@ self.addEventListener('fetch', (event) => {
   // a cached response can't pin stale prices.
   if (url.pathname.includes('/api/')) return;
 
-  // App shell + local assets: cache-first, so the interface loads instantly and works offline.
+  // App shell + local assets: cache-first, so the interface loads instantly and works offline. Only this version's cache is
+  // read, and a cached file is not refreshed one by one: files of two versions must never be mixed. New files arrive together,
+  // with a new worker.
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const network = fetch(req)
-        .then((res) => {
-          if (res && res.ok) caches.open(CACHE).then((cache) => cache.put(req, res.clone()));
-          return res;
-        })
-        .catch(() => cached);
-      return cached || network;
-    }),
+    caches.match(req, { cacheName: CACHE }).then((cached) => cached || fetch(req).then((res) => {
+      if (res && res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});      // a full disk must not break the page
+      }
+      return res;
+    })),
   );
 });
