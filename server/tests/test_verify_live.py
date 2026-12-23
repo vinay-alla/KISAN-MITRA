@@ -12,7 +12,7 @@ from unittest import mock
 from scripts import verify_live
 from server.config import Config
 from server.tests.razorpay_standin import StandInRazorpay
-from server.tests.s3 import StandInS3
+from server.tests.s3 import BUCKET, StandInS3
 
 BLANK = {'demo_mode': True, 'mandi_api_key': '', 'ai_key': '', 'msg91_auth_key': '', 'msg91_template_id': '', 'razorpay_key_id': '', 'razorpay_key_secret': '',
          'razorpay_webhook_secret': '', 'smtp_password': '', 's3_bucket': '', 's3_access_key': '', 's3_secret_key': '', 'mail_provider': '', 'sms_provider': ''}
@@ -172,10 +172,13 @@ class VerifyLive(unittest.TestCase):
         s3 = StandInS3()
         s3.start()
         self.addCleanup(s3.stop)
+        s3.client().put_object(Bucket=BUCKET, Key='someone/elses-photo', Body=b'x')      # and in one long run, the photos of other tests
+        before = s3.keys()
+        self.assertIn('someone/elses-photo', before)
         code, lines, _ = self.run_it(cfg(**s3.config()))
         self.assertEqual(code, 0, lines['S3'])
         self.assertIn('pass', lines['S3'])
-        self.assertEqual(list(s3.keys()), [], 'nothing is left behind')
+        self.assertEqual(s3.keys(), before, 'its own object is gone, and nothing else is touched')
         code, lines, _ = self.run_it(cfg(**{**s3.config(), 's3_bucket': 'no-such-bucket'}))
         self.assertIn('fail', lines['S3'])
 

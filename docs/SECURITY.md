@@ -1,6 +1,6 @@
 # Security
 
-What the server and the page do to protect people, what was scanned and found, and what has **not** been checked. Last scan: 12 December 2026 (`bash scripts/security_scan.sh`).
+What the server and the page do to protect people, what was scanned and found, and what has **not** been checked. Last scan: 24 December 2026 (`bash scripts/security_scan.sh`).
 
 ## Where it is enforced
 
@@ -17,18 +17,18 @@ What the server and the page do to protect people, what was scanned and found, a
 | Other headers | `X-Content-Type-Options`, `X-Frame-Options: DENY`, `frame-ancestors 'none'`, strict `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin-allow-popups` (so Razorpay's window can open), `Strict-Transport-Security` only on HTTPS | `server/web.py` |
 | Uploads | pictures are decoded and re-encoded (camera data such as GPS removed); KYC documents are typed by their first bytes, size-limited, owner/admin only, never given a public address; stored pictures are served with `sandbox` and `nosniff` | `server/files.py`, `routes_files.py`, `routes_kyc_docs.py` |
 | Payments | money counts only after a checked signature (checkout answer or webhook, own secrets), each webhook event once, amounts matched, one paid payment per order enforced by the database; live keys refused unless `KM_RAZORPAY_LIVE=1` | `server/payments.py` |
-| SQL | every value is a bound parameter. 47 f-string queries exist; each interpolates only table or column names from constants in the code, or a list of `?` placeholders (reviewed one by one, see below) | all of `server/` |
+| SQL | every value is a bound parameter. 54 built queries exist; each interpolates only table, column or condition text written in the code, or a list of `?` placeholders (reviewed one by one, see below) | all of `server/` |
 | Outgoing calls | only configured http(s) addresses; a start-up check refuses `file:` and similar | `server/settings_check.py` |
 | Settings | on start, unsafe combinations stop the process and list what to change (`*` as the CORS origin, short admin key or secret, half-set-up S3, Razorpay, push or SMS, live payments without a webhook secret); softer problems are warnings. Run `python -m server.settings_check` to see them | `server/settings_check.py` |
 | What the web server publishes | only `index.html`, `manifest.json`, `sw.js`, `css/`, `js/`, `assets/` (not `docs/`, `server/`, tests or dotfiles; tested) | `server/web.py` |
 
-## Scans (this machine, 12 December 2026)
+## Scans (this machine, 24 December 2026)
 
 | Scan | Result |
 |---|---|
-| `pip-audit` on `requirements.txt`, `requirements-push.txt`, `requirements-dev.txt` | no known vulnerabilities |
+| `pip-audit` on `requirements.txt`, `requirements-push.txt`, `requirements-dev.txt` | **1 known, no fix published yet:** CVE-2026-137940 in Pillow 13.0.0, the newest version. A crafted TIFF can crash a program that uses Pillow's `ImageMath`. The app does not use it, and an upload meets only the JPEG, PNG and WebP parsers (`process_image` in `server/files.py`, tested). Older versions have dozens of known holes, so `requirements.txt` no longer allows them. The scan keeps failing until there is a fix; see [OWNER_TODO.md](../OWNER_TODO.md) |
 | `npm audit` | 0 vulnerabilities |
-| `bandit` on `server/`, `scripts/`, `ml/` (11,280 lines), medium and high | 0 high. 9 medium "URL open" warnings (B310): each opens a configured http(s) base address, now checked at start, marked `# nosec B310`. 49 medium "SQL string" warnings (B608): reviewed (the newest two: table names read from the database's own catalogue in `scripts/restore_check.py`, and table and column names from constants in `server/privacy.py`), all interpolate code constants, catalogue names or placeholder lists, none a request value; values are always bound |
+| `bandit` on `server/`, `scripts/`, `ml/` (13,166 lines), medium and high | 0 high. "URL open" (B310), medium: the server's calls open a configured http(s) address that is checked at start and are marked `# nosec B310`; 2 more are in `scripts/rehearsal.py` and `scripts/chaos_check.py`, which call only this machine. 54 medium "SQL string" warnings (B608), all read again on 24 December: they interpolate names and conditions written in the code, names from the database's own catalogue, or placeholder lists, never a value or a key from a request; values are always bound |
 | Secret patterns in tracked files (AWS keys, private keys, `rzp_live_`, Anthropic, Slack and GitHub tokens) and tracked `.env` files | none |
 
 The scans are in CI (`security` job) and cover only what they know about: they do not replace a review by a person who attacks systems for a living.
