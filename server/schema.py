@@ -102,6 +102,11 @@ def positive(column):
     return CheckConstraint(f'{column} > 0', name=f'{column}_positive')
 
 
+def encrypted(column):
+    """Only what vault.py wrote: a readable value is refused by the database itself."""
+    return CheckConstraint(f"{column} LIKE 'enc:v1:%'", name=f'{column}_encrypted')
+
+
 def not_negative(column):
     return CheckConstraint(f'{column} >= 0', name=f'{column}_not_negative')
 
@@ -268,7 +273,7 @@ class KycApplication(Base):
     reviewed_at = stamp(nullable=True)
     reviewed_by = user_ref(nullable=True)
     __table_args__ = (one_of('kind', ('buyer', 'fpo')), one_of('status', ('pending', 'approved', 'rejected')),
-                      Index(None, 'status'))
+                      encrypted('pan'), encrypted('gstin'), Index(None, 'status'))
 
 
 class UserActivity(Base):

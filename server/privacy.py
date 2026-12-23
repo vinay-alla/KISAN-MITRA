@@ -10,6 +10,7 @@ import datetime
 import decimal
 
 from .util import now_ms
+from .vault import SEALED
 
 DAY_MS = 86_400_000
 
@@ -122,7 +123,7 @@ def _plain(value):
     return value
 
 
-def build_export(db, uid: int) -> dict:
+def build_export(db, uid: int, vault) -> dict:
     """Everything the server holds about this person, as plain JSON. Secrets (the password hash, session ids, push keys) and file
     contents are left out; files are listed."""
     out = {'exportedAt': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
@@ -131,7 +132,8 @@ def build_export(db, uid: int) -> dict:
     for name, table, columns, left_out in EXPORT:
         where = ' OR '.join(f'{c} = ?' for c in columns)
         rows = db.all(f'SELECT * FROM {table} WHERE {where}', tuple(uid for _ in columns))      # table and column names are the constants above
-        shown = [{k: _plain(v) for k, v in dict(r).items() if k not in left_out} for r in rows]
+        opened = {column for t, column, _ in SEALED if t == table}
+        shown = [{k: vault.unseal(v, f'{table}.{k}', uid) if k in opened else _plain(v) for k, v in dict(r).items() if k not in left_out} for r in rows]
         out[name] = shown[0] if name in ('account', 'verification') and len(shown) == 1 else shown
     return out
 

@@ -1,11 +1,13 @@
 """scripts/sqlite_to_postgres.py: copies an old SQLite file into PostgreSQL, checks the counts, and never loses a row quietly."""
 import hashlib
 import io
+import os
 import sqlite3
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from sqlalchemy import create_engine, text
 
@@ -15,6 +17,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import sqlite_to_postgres  # noqa: E402
 from legacy_sqlite_schema import SQLITE_SCHEMA  # noqa: E402
 from server.tests.testdb import TestSchema  # noqa: E402
+from server.vault import Vault  # noqa: E402
 
 MS = 1_780_000_123_456     # an arbitrary time in milliseconds, to check it survives the trip
 
@@ -101,6 +104,22 @@ class CleanData(CopyCase):
         self.assertEqual(str(self.pg("SELECT price FROM mandi_prices")[0][0]), '2100.50')
         self.assertEqual(self.pg("SELECT value FROM meta WHERE key = 'signing_secret'")[0][0], 'keep-me')
         self.assertEqual(self.pg("SELECT value FROM meta WHERE key = 'schema_version'")[0][0], '2')
+
+    def test_pan_and_gstin_are_encrypted_on_the_way_and_need_the_key(self):
+        make_old_database(self.old, bad_rows=False)
+        db = sqlite3.connect(self.old)
+        db.execute("INSERT INTO kyc_applications(user_id, kind, pan, gstin, status, submitted_at) VALUES (2, 'buyer', 'ABCDE1234F', '27ABCDE1234F1Z5', 'approved', ?)", (MS,))
+        db.commit()
+        db.close()
+        with mock.patch.dict(os.environ, {'KM_DATA_KEYS': ''}), self.assertRaises(SystemExit) as e:
+            self.run_copy()
+        self.assertIn('KM_DATA_KEYS', str(e.exception))
+        self.assertEqual(self.pg('SELECT COUNT(*) FROM users')[0][0], 0, 'nothing was copied')
+        with mock.patch.dict(os.environ, {'KM_DATA_KEYS': 'k' * 40}):
+            self.assertEqual(self.run_copy()[0], 0)
+        pan, gstin = self.pg('SELECT pan, gstin FROM kyc_applications')[0]
+        opened = Vault(['k' * 40])
+        self.assertEqual((opened.unseal(pan, 'kyc_applications.pan', 2), opened.unseal(gstin, 'kyc_applications.gstin', 2)), ('ABCDE1234F', '27ABCDE1234F1Z5'))
 
     def test_the_id_counters_continue_after_the_largest_copied_id(self):
         make_old_database(self.old, bad_rows=False)

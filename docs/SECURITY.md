@@ -11,6 +11,7 @@ What the server and the page do to protect people, what was scanned and found, a
 | Email fallback | off unless a mail server is set; sign-in only (never sign-up or password reset); the address is stored only after its code is entered and needs the password to add or remove; a password reset removes it; an email code does not count as proof of the phone; the sign-in answer does not say whether an address exists; TLS required to a remote mail server | `server/mail.py`, `server/routes_otp.py` |
 | Sessions | `HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS cookie plus a CSRF token on every write; Bearer tokens only for scripts and other origins | `server/sessions.py` |
 | Admins | after the password, a code from an authenticator app or a one-use recovery code; asked again every 12 hours; five guesses in 15 minutes; a code counts once; the key is encrypted and recovery codes are hashed in the database; only someone with the server can reset it | `server/routes_second_factor.py`, `server/totp.py` |
+| PAN and GSTIN | AES-256-GCM in the database, tied to the person and the column, with keys from `KM_DATA_KEYS` that are not in the database; the database itself refuses a readable value; the server does not start without a key it needs | `server/vault.py`, migration 0008 |
 | Roles | every route says who may call it; checked in one place; the contract suite asserts the rule for every route | `server/core.py`, `tests/contract/` |
 | Content-security policy | the page runs under `script-src 'self' https://checkout.razorpay.com`: no inline script, no `eval`, no CDN script. Styles are built ahead of time (`css/tailwind.css`); `style-src` still allows inline `style="…"` attributes because the app writes them. API answers carry `default-src 'none'` | `server/web.py` (`PAGE_CSP`, `API_CSP`) |
 | Other headers | `X-Content-Type-Options`, `X-Frame-Options: DENY`, `frame-ancestors 'none'`, strict `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin-allow-popups` (so Razorpay's window can open), `Strict-Transport-Security` only on HTTPS | `server/web.py` |
@@ -40,11 +41,37 @@ The scans are in CI (`security` job) and cover only what they know about: they d
 - **Fonts** are loaded from Google Fonts, which tells Google a visitor opened the app. Self-hosting them would remove that; not done.
 - **Email sign-in timing:** the answer is the same with or without an address, but sending the message takes longer than not sending it, so a patient caller could tell. Text codes have the same property.
 - **`KM_ADMIN_KEY`**, if set, is a shared secret that opens every admin route without a second step. It is for scripts; leave it unset otherwise. **The first set-up of the second step** is protected by the password alone, so a new admin should do it at once. A code typed into a fake page can still be passed on while it is valid: passkeys would prevent that, and are not built.
-- **No malware scan** of uploaded files; no encryption of KYC numbers (PAN, GSTIN) in the database; bucket encryption depends on the bucket.
+- **No malware scan** of uploaded files. KYC **documents** (a photo of a PAN card shows the number), FSSAI and FPO registration numbers, phone numbers and names are not encrypted by the app; bucket and disk encryption depend on the host.
 - **Rate limits** exist for sign-in, codes, sign-up, AI and uploads; there is no network-level protection against floods (that belongs to the host or a CDN).
 - **TLS** is not done by the server: put it behind a proxy. HSTS is sent only when a request arrives as HTTPS (directly, or through a proxy you told the server to trust).
 - `docs/` is no longer served by the app, but this repository is public on GitHub: anything in `docs/` is readable there.
 - Razorpay's own script and window are third-party code that run in the buyer's browser while paying.
+
+## Encrypted values
+
+`KM_DATA_KEYS` encrypts PAN, GSTIN and admins' authenticator keys. It protects a copy of the database alone (a stolen backup, a leaked
+dump, a read-only SQL hole). It does not protect against someone who controls the running server, which has to read the values.
+
+- **Keep a copy of the key somewhere safe, and not next to the database backups.** If it is lost, these values are lost: applicants
+  have to enter their numbers again, and admins set up two-step sign-in again (`scripts/make_admin.py <phone> --reset-2fa`).
+- **After migration 0008** the old readable values can still be in the table's dead rows and in the write-ahead log. Run
+  `VACUUM FULL kyc_applications;` once. Backups made before the migration still hold readable numbers: delete them when you no longer
+  need them, or store them encrypted.
+- With demo mode on and no key set, the server makes one and keeps it in the database, next to the data. That is for demos only; a real
+  server refuses to start without `KM_DATA_KEYS`.
+
+### Changing the data key
+
+Do this if the key may have leaked, or when someone who knew it leaves. Nothing goes offline.
+
+1. Make a new key: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+2. Set `KM_DATA_KEYS=<new>,<old>` and restart every server. (With several servers running at once, first set `<old>,<new>` and restart
+   them all, so that each can read what the others will write.)
+3. Run `python scripts/rotate_data_key.py` (in Docker: `docker compose exec kisan-mitra python scripts/rotate_data_key.py`). It
+   encrypts every value again with the new key and says when the old one is no longer needed. It can be run again.
+4. Set `KM_DATA_KEYS=<new>` and restart. Keep the old key for as long as you keep backups from before the change: they need it.
+
+If a leaked copy of the database is the reason, the numbers in that copy stay readable to whoever has it and the old key.
 
 ## Reporting a problem
 

@@ -81,18 +81,23 @@ class Vault:
 
 
 # Every encrypted column: (table, column, the column that names the owner). The rotation script and the start-up check read this.
-SEALED = (('admin_totp', 'secret', 'user_id'), ('admin_totp', 'pending', 'user_id'))
+SEALED = (('admin_totp', 'secret', 'user_id'), ('admin_totp', 'pending', 'user_id'),
+          ('kyc_applications', 'pan', 'user_id'), ('kyc_applications', 'gstin', 'user_id'))
 
 
-def missing_keys(db, vault: Vault) -> dict:
-    """{key id: how many values need it} for keys that are not configured. Checked at start-up, before anyone meets a broken page."""
+def key_use(db) -> dict:
+    """{key id: how many stored values need it}."""
     out = {}
     for table, column, _ in SEALED:
         rows = db.all(f"SELECT split_part({column}, ':', 3) AS kid, COUNT(*) AS n FROM {table} WHERE {column} LIKE 'enc:%' GROUP BY 1")      # names are the constants above
         for r in rows:
-            if r['kid'] not in vault.key_ids():
-                out[r['kid']] = out.get(r['kid'], 0) + r['n']
+            out[r['kid']] = out.get(r['kid'], 0) + r['n']
     return out
+
+
+def missing_keys(db, vault: Vault) -> dict:
+    """The part of `key_use` that is not configured. Checked at start-up, before anyone meets a broken page."""
+    return {kid: n for kid, n in key_use(db).items() if kid not in vault.key_ids()}
 
 
 def reseal(db, vault: Vault) -> dict:

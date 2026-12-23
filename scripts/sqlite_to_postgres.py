@@ -12,6 +12,7 @@ What it promises:
     table, its key, the reason and its original values. A link to a record that no longer exists, where the link
     is optional (an order whose buyer account is gone), is cleared and listed too. By default nothing is
     committed while rows are set aside, so you can look first; --accept-set-aside commits the rest.
+  * PAN and GSTIN are encrypted on the way, as the server stores them. That needs KM_DATA_KEYS, the same value the server uses.
   * Times (milliseconds since 1970) become TIMESTAMPTZ, dates become DATE, money becomes NUMERIC(12,2) (a value with
     more than two decimals is rounded and counted in the report), and the id counters continue after the largest id.
 
@@ -20,6 +21,7 @@ Exit code: 0 copied and verified, 2 rows were set aside (nothing committed unles
 import argparse
 import datetime
 import json
+import os
 import sqlite3
 import sys
 from decimal import Decimal, InvalidOperation
@@ -30,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sqlalchemy import BigInteger, Date, DateTime, Float, Integer, Numeric, SmallInteger, create_engine, func, select, text  # noqa: E402
 
 from server.schema import metadata  # noqa: E402
+from server.vault import SEALED, Vault, split_keys  # noqa: E402
 
 BATCH = 500
 EPOCH = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
@@ -77,6 +80,16 @@ def convert(column, value, counters):
     if isinstance(value, str) and '\x00' in value:
         raise SetAside(f'{column.name}: contains a NUL character, which PostgreSQL cannot store')
     return value if isinstance(value, str) else str(value)
+
+
+def seal(table, row):
+    """Encrypts the columns that the server keeps encrypted."""
+    for name, column, owner in SEALED:
+        if name == table and row.get(column) is not None:
+            keys = split_keys(os.environ.get('KM_DATA_KEYS', ''))
+            if not keys:
+                raise SystemExit(f'The SQLite file has values in "{table}.{column}", which are stored encrypted. Set KM_DATA_KEYS to the value the server uses. Nothing was copied.')
+            row[column] = Vault(keys).seal(row[column], f'{table}.{column}', row[owner])
 
 
 def single_links(table):
@@ -130,6 +143,7 @@ def copy(source_path, target_url, accept_set_aside=False, report_path=None, sche
                         key = {k: original.get(k) for k in key_names}
                         try:
                             row = {c.name: convert(c, original[c.name], counters) for c in columns}
+                            seal(name, row)
                             for column, parent, pcol in links:
                                 value = row[column.name]
                                 if value is not None and value not in kept.get(parent, ()):

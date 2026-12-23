@@ -141,21 +141,24 @@ def main():
     parser.add_argument('--record', action='store_true', help='rewrite snapshots.json')
     parser.add_argument('--add', action='store_true', help='record only cases that have no snapshot yet; every recorded one is still compared')
     parser.add_argument('-k', dest='pattern', help='only tests matching this (not with --record)')
+    parser.add_argument('--pass', dest='only', type=int, choices=range(1, 6), help='only this one of the five passes; they share nothing, so several can run at once (not with --record)')
     args = parser.parse_args()
     if args.add:
         args.record = True
-    if args.record and args.pattern:
-        parser.error('--record rewrites the whole file, so it cannot be combined with -k')
+    if args.record and (args.pattern or args.only):
+        parser.error('--record rewrites the whole file, so it cannot be combined with -k or --pass')
     if args.record and not args.add:
         (HERE / 'snapshots.json').unlink(missing_ok=True)
     # Demo mode on: the built-in sample catalogue is there, which is the contract the app had before P5. Demo mode off: P5's contract.
-    failed = 0
-    for demo in (True, False):
-        mode = 'demo mode on' if demo else 'demo mode off'
-        failed |= one_pass(f'with stand-in services, {mode}', True, args.record, args.pattern, demo)
-        failed |= one_pass(f'with no keys, {mode}', False, args.record, args.pattern, demo)
+    passes = [(f'{name}, demo mode {"on" if demo else "off"}', stand_ins, args.pattern, demo, False)
+              for demo in (True, False) for name, stand_ins in (('with stand-in services', True), ('with no keys', False))]
     if not args.pattern or 'Payments' in args.pattern or 'Files' in args.pattern:
-        failed |= one_pass('with advance payments and picture storage switched on', False, args.record, 'Payments|Files', False, payments=True)
+        passes.append(('with advance payments and picture storage switched on', False, 'Payments|Files', False, True))
+    if args.only:
+        passes = passes[args.only - 1:args.only]
+    failed = 0
+    for name, stand_ins, pattern, demo, payments in passes:
+        failed |= one_pass(name, stand_ins, args.record, pattern, demo, payments=payments)
     return 1 if failed else 0
 
 

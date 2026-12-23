@@ -12,7 +12,7 @@ This is the engineering view behind the notice people read in the app (`js/pages
 | Sign-ins (address, browser name) | `sessions` | stay signed in, list/revoke devices | — |
 | Lots, photos, bids, orders, contracts, ratings, grievances | `lots`, `offers`, `orders`, `contracts`, `ratings`, `grievances` and their events | the trade itself; the other party has the same record | — |
 | Chat text and pictures | `chat_messages`, `files` | talking to the trade partner | — |
-| Business numbers (PAN, GSTIN, FSSAI, registration) and documents | `kyc_applications`, `kyc_documents`/`files` | admin verification | — |
+| Business numbers (PAN, GSTIN, FSSAI, registration) and documents | `kyc_applications` (PAN and GSTIN encrypted), `kyc_documents`/`files` | admin verification | — |
 | Advance payments | `payments`, `payment_events` | the order's advance | Razorpay gets what the person types in its window |
 | Alerts, bookings, price reports, crop checks | `price_alerts`, `alert_events`, `bookings`, `pool_contributions`, `trip_bookings`, `price_reports`, `crop_checks` | features | the crop picture and the typed questions go to Anthropic when the person uses those features; the server does not send name or phone |
 | Push address | `push_subscriptions`, `outbox` | notifications | the browser vendor's push service |
