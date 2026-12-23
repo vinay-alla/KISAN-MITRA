@@ -3,7 +3,7 @@
 Updated 24 December 2026, on branch `finish-kisan-mitra`. "Stand-in" means a local fake of an outside service used by the tests.
 
 **In one paragraph.** The marketplace works end to end on one machine: accounts, lots, bids, orders, chat, contracts, admin, live updates and six languages, on PostgreSQL and
-Redis, with about 1,100 automated tests. **It has never been deployed, and no outside service (data.gov.in, Claude, MSG91, Razorpay, email, S3) has ever been called for real**, because
+Redis, with about 1,200 automated tests. **It has never been deployed, and no outside service (data.gov.in, Claude, MSG91, Razorpay, email, S3) has ever been called for real**, because
 no keys have been added. The forecast data ends in April 2026, so the app marks it out of date. What only the owner can do is in [OWNER_TODO.md](OWNER_TODO.md).
 
 ## 1. What it is built from
