@@ -1,10 +1,10 @@
 // Every screen says so while it is loading, when there is nothing to show, and when it could not load (with a way to try again).
-// It runs on a server with demo mode off, where a new account really is empty. A route missing from the tables below fails the first test.
+// It runs on a server of its own with demo mode off, where a new account really is empty and nobody else has listed anything. A route missing from the tables below fails the first test.
 import { test as base, expect } from '@playwright/test';
 import { at } from './ports.js';
 import { makeAdmin, setUpSecondStep, signUp } from './helpers.js';
 
-const APP = at(8812);
+const APP = at(8816);
 const SYNC = '**/api/sync';
 
 // route -> the request that fills it. Where `empty` is a selector, the screen has a form or notice in place of an empty list.
@@ -48,7 +48,7 @@ const test = base.extend({
       await signUp(page, APP, role === 'admin' ? 'farmer' : role, name, first, company, fpo);
       if (role === 'admin') {
         const phone = await page.evaluate(() => JSON.parse(localStorage.getItem('kisanmitra:state:v3')).user.phone);
-        makeAdmin(phone, '_prod');
+        makeAdmin(phone, '_empty');
         await page.reload();
         await expect(async () => { await page.goto(`${APP}#/admin`); await expect(page.locator('#sf-password')).toBeVisible({ timeout: 2000 }); }).toPass();
         await setUpSecondStep(page);

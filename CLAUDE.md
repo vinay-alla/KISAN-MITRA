@@ -19,7 +19,7 @@ npm run typecheck                                        # tsc over the `// @ts-
 python -m unittest discover -s server/tests -t .         # server, 10 minutes or more
 python -m unittest server.tests.test_otp                 # one file; append .Class.test_name for one test
 python -m unittest discover -s ml/tests -t .             # forecasting (needs ml/requirements.txt)
-npm run test:e2e                                         # Playwright; starts its own servers on ports 8810-8815
+npm run test:e2e                                         # Playwright; starts its own servers on ports 8810-8816
 npx playwright test e2e/csp.spec.js -g "part of a title" # one browser test
 python tests/contract/run_local.py                       # HTTP contract; --record rewrites tests/contract/snapshots.json
 
