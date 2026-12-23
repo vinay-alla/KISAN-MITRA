@@ -141,6 +141,35 @@ for (const [code, language] of Object.entries(LANGUAGES)) {
     expect(windows, 'windows opened').toBeGreaterThan(15);
   });
 
+  test(`the assistant answers every suggested question in ${code}`, async ({ page }) => {
+    const left = new Set();
+    let answers = 0;
+    for (const role of ['farmer', 'buyer', 'fpo_operator']) {
+      await page.goto(`${STATIC}#/login`);
+      await page.evaluate(() => localStorage.clear());
+      await page.reload();
+      await page.locator(`[data-role="${role}"]`).click();
+      await page.locator('#demo-login').click();
+      await expect(page.locator('#app-header')).toBeVisible();
+      await useLanguage(page, language);
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('lang', code);
+      await textsOn(page, '/assistant');
+      const questions = await page.locator('[data-suggest]').evaluateAll((all) => all.map((b) => b.dataset.suggest));
+      expect(questions.length).toBeGreaterThan(2);
+      const bubbles = page.locator('#chat-log .chat-bubble-in:not([id^="typing-"])');
+      for (const [i, question] of questions.entries()) {
+        await page.locator('#chat-input').fill(question);
+        await page.locator('#chat-input').press('Enter');
+        await expect(bubbles).toHaveCount(1 + 2 * (i + 1));           // the greeting, then a question and an answer each time
+        answers += 1;
+      }
+      for (const text of await englishOn(page)) left.add(`${role}: ${text}`);
+    }
+    expect([...left]).toEqual([]);
+    expect(answers).toBeGreaterThan(8);
+  });
+
   test(`the screens that need a server are free of English in ${code}`, async ({ page }) => {
     test.setTimeout(120_000);
     const errors = [];
