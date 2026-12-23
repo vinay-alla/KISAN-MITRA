@@ -1,6 +1,6 @@
 // Names the service worker's cache after the contents of the app, so that every deploy that changes a file also changes the cache.
 //
-//   npm run build:sw            write the version into sw.js
+//   npm run build:sw            write the preload list into index.html and the version into sw.js
 //   node scripts/build_sw.mjs --check   exit 1 if sw.js is out of date
 //
 // Run it last, after changing anything in index.html, manifest.json, sw.js, css/, js/ or assets/. tests/service-worker.test.js fails if you forget.
@@ -51,9 +51,39 @@ export function writeVersion(root) {
   return version;
 }
 
+/** The scripts a first visit runs before it can draw: the shell, and the sign-in page. */
+export const FIRST_SCREEN = ['js/app.js', 'js/pages/login.js'];
+
+/** Every script these need, through imports at the top of a file (not `import()`, which is fetched later). Nearest first. */
+export function staticGraph(root, entries) {
+  const seen = [...entries];
+  for (const file of seen) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    for (const [, target] of source.matchAll(/^(?:import|export)\b[^;]*?from '(\.[^']+)';/gm)) {
+      const next = path.posix.join(path.posix.dirname(file), target);
+      if (!seen.includes(next)) seen.push(next);
+    }
+  }
+  return seen;
+}
+
+const PRELOAD = /<!-- preload -->[\s\S]*?<!-- \/preload -->/;
+/** Without this the browser learns about each script only from the one that imports it, one round trip after another. */
+export function preloadBlock(root) {
+  const links = staticGraph(root, FIRST_SCREEN).map((f) => `<link rel="modulepreload" href="./${f}" />`);
+  return `<!-- preload -->\n${links.join('\n')}\n<!-- /preload -->`;
+}
+
+export function writePreload(root) {
+  const file = path.join(root, 'index.html');
+  const html = fs.readFileSync(file, 'utf8');
+  if (!PRELOAD.test(html)) throw new Error('index.html has no <!-- preload --> block');
+  fs.writeFileSync(file, html.replace(PRELOAD, () => preloadBlock(root)));
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = path.resolve(import.meta.dirname, '..');
   if (process.argv.includes('--check')) {
-    if (currentVersion(root) !== contentVersion(root)) { console.error('sw.js is out of date: run npm run build:sw'); process.exit(1); }
-  } else console.log(`sw.js: ${writeVersion(root)}`);
+    if (currentVersion(root) !== contentVersion(root) || !fs.readFileSync(path.join(root, 'index.html'), 'utf8').includes(preloadBlock(root))) { console.error('sw.js or index.html is out of date: run npm run build:sw'); process.exit(1); }
+  } else { writePreload(root); console.log(`sw.js: ${writeVersion(root)}`); }
 }

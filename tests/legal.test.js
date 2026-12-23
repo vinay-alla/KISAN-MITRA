@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import './helpers/env.js';
 
-const { LEGAL_TEXT, renderPrivacy, renderTerms } = await import('../js/pages/legal.js');
+await import('./helpers/dict.js');
+const { allTexts, renderPrivacy, renderTerms } = await import('../js/pages/legal.js');
+const LEGAL_TEXT = await allTexts();
 const { store } = await import('../js/store.js');
 const setLanguage = (name) => store.setLanguage(name);
 

@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import './helpers/env.js';
 
-const { DICT, t, tf } = await import('../js/i18n.js');
+const { DICT } = await import('./helpers/dict.js');
+const { t, tf } = await import('../js/i18n.js');
 const { store } = await import('../js/store.js');
 const D = await import('../js/data.js');
 const { sellOrHoldAnalysis, generateOptions } = await import('../js/logic.js');

@@ -3,7 +3,7 @@
 // (page navigation, live weather/geocoding) still prefer the network when it's available.
 // VERSION is worked out from the contents of the app's files (`npm run build:sw`), never typed by hand: a deploy that changes any
 // file changes this line, the browser sees a new worker, and the new worker starts with a new, complete cache.
-const VERSION = 'f89fded9826f';
+const VERSION = 'ee255dd6e8b5';
 const CACHE = `kisan-mitra-${VERSION}`;
 
 // Relative URLs resolve against this file's location, so the app works both at a domain
@@ -29,8 +29,9 @@ const APP_SHELL = [
   './js/icons.js',
   './js/logic.js',
   './js/menu.js',
-  './js/langs.js', './js/speech.js', './js/assistant-replies.js', './js/lang/bn.js', './js/lang/te.js', './js/lang/ta.js', './js/lang/names.js', './js/lang/legal/bn.js', './js/lang/legal/te.js', './js/lang/legal/ta.js', './js/pages/email-card.js',
+  './js/langs.js', './js/speech.js', './js/assistant-replies.js', './js/pages/email-card.js',
   './js/pages.js',
+  './js/navigate.js',
   './js/production.js',
   './js/payments.js',
   './js/register-sw.js',
@@ -75,18 +76,30 @@ const APP_SHELL = [
   './js/voice-lot.js',
   './assets/icon-192.png',
   './assets/icon-512.png',
-  './assets/logo-192.png',
+  './assets/logo-192.webp',
   './assets/logo-64.png',
   './assets/logo-32.png',
-  './assets/field-hero.avif',
+  './assets/small/field-hero.webp',
+];
+
+// Kept only for the language a person uses: a phone on a slow line should not fetch the other four. The page says which it fetched, and
+// a new version takes along what the old one had.
+const ONE_LANGUAGE = [
+  './js/lang/hi.js', './js/lang/legal/hi.js',
+  './js/lang/mr.js', './js/lang/legal/mr.js',
+  './js/lang/bn.js', './js/lang/legal/bn.js',
+  './js/lang/te.js', './js/lang/legal/te.js',
+  './js/lang/ta.js', './js/lang/legal/ta.js',
+  './js/lang/legal/en.js',
 ];
 
 self.addEventListener('install', (event) => {
-  // `reload` goes past the browser's own HTTP cache, which may still hold the previous files. If anything is missing the install
-  // fails on purpose: the worker that is already running, and its complete cache, stay in charge until the next try.
+  // `no-cache` asks the server about every file, whatever the browser's own HTTP cache holds; a file that has not changed is not sent
+  // again, so the first visit does not download the app twice. If anything is missing the install fails on purpose: the worker that is
+  // already running, and its complete cache, stay in charge until the next try.
   event.waitUntil(
-    caches.open(CACHE)
-      .then((cache) => cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: 'reload' }))))
+    Promise.all(ONE_LANGUAGE.map((url) => caches.match(new Request(url)))).then((had) => Promise.all([caches.open(CACHE), had]))
+      .then(([cache, had]) => cache.addAll([...APP_SHELL, ...ONE_LANGUAGE.filter((_, i) => had[i])].map((url) => new Request(url, { cache: 'no-cache' }))))
       .catch((error) => caches.delete(CACHE).then(() => { throw error; })),
   );
   self.skipWaiting();
@@ -97,6 +110,13 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))),
   );
   self.clients.claim();
+});
+
+// The page tells which language files it fetched before this worker was there to see it.
+self.addEventListener('message', (event) => {
+  const known = new Set(ONE_LANGUAGE.map((url) => new Request(url).url));
+  const wanted = Array.isArray(event.data?.keep) ? event.data.keep.filter((/** @type {any} */ url) => known.has(url)) : [];
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(wanted.map((/** @type {string} */ url) => new Request(url, { cache: 'no-cache' })))).catch(() => {}));
 });
 
 // Web Push: shown by the browser even when no tab of the app is open.

@@ -16,6 +16,19 @@
   const tries = () => Number(read(() => sessionStorage.getItem(KEY))) || 0;
   const count = (/** @type {number} */ n) => read(() => (n ? sessionStorage.setItem(KEY, String(n)) : sessionStorage.removeItem(KEY)));
 
+  // Two things the app needs that it would otherwise ask for only once all its scripts are here: the chosen language, and whether there
+  // is a server behind this page (js/api.js takes the answer).
+  const LANGUAGE = /** @type {Record<string, string>} */ ({ हिंदी: 'hi', मराठी: 'mr', বাংলা: 'bn', తెలుగు: 'te', தமிழ்: 'ta' });
+  const chosen = read(() => JSON.parse(localStorage.getItem('kisanmitra:state:v3') || '{}').language);
+  if (LANGUAGE[chosen]) {
+    const link = document.createElement('link');
+    link.rel = 'modulepreload';
+    link.href = `./js/lang/${LANGUAGE[chosen]}.js`;
+    document.head.append(link);
+  }
+  /** @type {any} */ (window).kmHealth = fetch('./api/health', { cache: 'no-store' });
+  /** @type {any} */ (window).kmHealth.catch(() => {});
+
   window.addEventListener('km:started', () => count(0));
   window.addEventListener('error', (e) => {
     const failed = /** @type {any} */ (e.target);
@@ -23,8 +36,7 @@
     const n = tries();
     // Without session storage there is no telling how often this has happened, so never reload by itself.
     if (n < 2 && read(() => { sessionStorage.setItem(KEY, String(n + 1)); return true; })) { setTimeout(() => location.reload(), 800 * (n + 1)); return; }
-    const language = read(() => JSON.parse(localStorage.getItem('kisanmitra:state:v3') || '{}').language);
-    const [message, again] = TEXT[language] || TEXT.English;
+    const [message, again] = TEXT[chosen] || TEXT.English;
     const main = document.getElementById('app-main');
     if (!main) return;
     const box = document.createElement('div');

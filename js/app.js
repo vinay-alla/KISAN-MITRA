@@ -4,11 +4,12 @@ import {
   FARMER_BOTTOM_NAV, FARMER_MORE_NAV, BUYER_BOTTOM_NAV, BUYER_MORE_NAV,
   FPO_OPERATOR_BOTTOM_NAV, FPO_OPERATOR_MORE_NAV, ALERTS,
 } from './data.js';
-import { ROUTES, renderDynamic, setNavigator } from './pages.js';
+import { ROUTES, loadPage, pageReady, renderDynamic } from './pages.js';
+import { setNavigator } from './navigate.js';
 import { needsWelcome } from './pages/welcome.js';
 import { closeModal, openModal, toast } from './ui.js';
 import { store } from './store.js';
-import { t, tf, currentLangCode, localDate } from './i18n.js';
+import { t, tf, currentLangCode, languageReady, loadLanguage, localDate } from './i18n.js';
 import { esc } from './util.js';
 import { api } from './api.js';
 import { canAccess } from './logic.js';
@@ -269,6 +270,7 @@ document.addEventListener('click', (e) => {
 // The privacy notice and terms can be read before signing in (the sign-up form links to them).
 const LEGAL_PATHS = ['/privacy', '/terms'];
 
+let turn = 0;      // counts calls to render(): an answer that arrives late belongs to an older one
 function render() {
   const path = currentPath();
   const user = store.get().user;
@@ -285,6 +287,18 @@ function render() {
 
   menuOpen = false;
   moreOpen = false;
+  // The language or the page is not here yet: say so, fetch both, then draw. Whoever moves on meanwhile is not pulled back.
+  const mine = ++turn;
+  if (!languageReady() || !pageReady(path)) {
+    if (painted) mainEl.innerHTML = `<div class="relative z-10 p-4">${loadingHtml()}</div>`;
+    Promise.all([loadLanguage(), loadPage(path)]).then(() => { if (mine === turn) render(); }, () => {
+      if (mine !== turn) return;
+      mainEl.innerHTML = `<div class="relative z-10 p-4">${errorHtml(t('This screen could not be loaded. Check your connection.'))}</div>`;
+      mainEl.querySelector('[data-retry]')?.addEventListener('click', () => location.reload());      // a browser may remember that a script failed, so start clean
+      signalStarted();
+    });
+    return;
+  }
   document.documentElement.lang = currentLangCode();
   bottomNavEl.setAttribute('aria-label', t('Primary navigation'));
   if (skipLinkEl) skipLinkEl.textContent = t('Skip to main content');
@@ -293,7 +307,7 @@ function render() {
   let result;
   try {
     result = ROUTES[path] ? ROUTES[path]() : renderDynamic(path);
-    if (!result) result = ROUTES[user ? '/' : '/login']();
+    if (!result) { location.replace(user ? '#/' : '#/login'); return; }      // no such page
   } catch (err) {
     console.error(`Page failed to render: ${path}`, err);
     result = { html: errorPageHtml(), mount: wireErrorPage };
@@ -320,6 +334,14 @@ function render() {
   closeModal();
   askForPolicy();
   window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+  signalStarted();
+}
+
+let started = false;
+function signalStarted() {
+  if (started) return;
+  started = true;
+  window.dispatchEvent(new Event('km:started'));      // see boot.js and register-sw.js
 }
 
 // A server that requires the privacy notice and terms to be accepted: someone who has not accepted the current version is asked, until they do (or sign out).
@@ -439,11 +461,12 @@ window.addEventListener('km:sync-state', (e) => {
 });
 
 if (!location.hash) location.hash = '#/';
+// What the first screen needs is fetched while the server is asked, not after.
+Promise.allSettled([loadLanguage(), loadPage(store.get().user ? currentPath() : '/login')]);
 // Find out whether a backend is available (and sync if we're signed in to it) before the first paint.
 initRemote().catch((e) => console.error('remote init failed', e)).finally(() => {
   painted = true;
   render();
-  window.dispatchEvent(new Event('km:started'));      // see boot.js
   // Forecasts arrive after the first paint; refresh only the screens that show them.
   loadForecasts().then((loaded) => { if (loaded && /^\/(market|lots\/)/.test(currentPath())) render(); });
 });

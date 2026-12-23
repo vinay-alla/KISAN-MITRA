@@ -5,7 +5,7 @@ import { api, pictureSrc } from '../api.js';
 import * as D from '../data.js';
 import { forecastFor } from '../forecast.js';
 import { productionMode } from '../production.js';
-import { currentLangCode, localDate, t, tf, reasonText, names, dateText, sampleText } from '../i18n.js';
+import { chooseLanguage, currentLangCode, localDate, t, tf, reasonText, names, dateText, sampleText } from '../i18n.js';
 import { LANGS } from '../langs.js';
 import { SPEECH_LOCALE, listenError, sayAloud, stopSpeaking } from '../speech.js';
 import { icon } from '../icons.js';
@@ -13,6 +13,7 @@ import { GRIEVANCE_TYPES, currentMsp, mspGap, priceCheck, sellOrHoldAnalysis, va
 import { allLots, allOrders, endSession, isRemote, pull as pullNow } from '../remote.js';
 import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
+import { navigateTo } from '../navigate.js';
 import { esc, initials, inr, newId, pct, phoneKey, toNumber } from '../util.js';
 
 /* ---------------- helpers ---------------- */
@@ -165,7 +166,7 @@ export function currentFpoOperator() {
   return { ...D.DEFAULT_FPO_OPERATOR, ...(u && u.role === 'fpo_operator' ? u : {}) };
 }
 
-export { SPEECH_LOCALE };
+export { SPEECH_LOCALE, navigateTo };
 
 export function speakOrToast(input) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -209,6 +210,19 @@ export function speak(text) {
 
 export function languageButtonsHtml(current) {
   return LANGS.map((l) => `<button data-lang="${l.name}" lang="${l.code}" aria-pressed="${current === l.name}" class="lang-btn text-sm font-bold py-2.5 rounded-xl border ${current === l.name ? 'bg-primary text-primary-foreground border-primary' : 'border-border'}">${l.name}</button>`).join('');
+}
+
+export function wireLanguageButtons(root) {
+  root.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try { await chooseLanguage(b.dataset.lang); } catch {
+      b.disabled = false;
+      toast('This language could not be loaded. Check your connection and try again.', { tone: 'error', icon: 'alert' });
+      return;
+    }
+    toast(tf('Language set to {lang}', { lang: b.dataset.lang }), { tone: 'success', icon: 'languages' });
+    navigateTo('#/profile', true);
+  }));
 }
 
 // Reads the device's real GPS position, reverse-geocodes it to a place name (OpenStreetMap
@@ -697,11 +711,7 @@ export function renderFpoOperatorProfile() {
   `);
 
   function mount(root) {
-    root.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => {
-      store.setLanguage(b.dataset.lang);
-      toast(tf('Language set to {lang}', { lang: b.dataset.lang }), { tone: 'success', icon: 'languages' });
-      navigateTo('#/profile', true);
-    }));
+    wireLanguageButtons(root);
     root.querySelector('#voice-toggle').addEventListener('click', () => {
       store.set({ voiceEnabled: st.voiceEnabled === false ? true : false });
       navigateTo('#/profile', true);
@@ -813,11 +823,7 @@ export function renderBuyerProfile() {
   `);
 
   function mount(root) {
-    root.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => {
-      store.setLanguage(b.dataset.lang);
-      toast(tf('Language set to {lang}', { lang: b.dataset.lang }), { tone: 'success', icon: 'languages' });
-      navigateTo('#/profile', true);
-    }));
+    wireLanguageButtons(root);
     const voiceBtn = root.querySelector('#voice-toggle');
     if (voiceBtn) voiceBtn.addEventListener('click', () => {
       store.set({ voiceEnabled: st.voiceEnabled === false ? true : false });
@@ -911,12 +917,6 @@ export function openGrievanceModal({ orderId = '', onSaved } = {}) {
     },
   });
 }
-
-// Late-bound to avoid circular import; set by app.js
-/** @type {(hash: string, rerender?: boolean) => void} */
-export let navigateTo = (hash) => { location.hash = hash; };
-/** @param {(hash: string) => void} fn */
-export function setNavigator(fn) { navigateTo = fn; }
 
 /* ---------------- REPUTATION (from ratings left after real trades) ---------------- */
 

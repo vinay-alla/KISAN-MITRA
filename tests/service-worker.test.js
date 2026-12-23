@@ -92,7 +92,7 @@ function start(b, version) {
   const self = { addEventListener: (type, fn) => { handlers[type] = fn; }, skipWaiting() {}, clients: { claim() {} },
     location: { origin: 'https://example.test' }, registration: { scope } };
   vm.runInNewContext(source.replace(/const VERSION = '[^']*'/, `const VERSION = '${version}'`), { self, URL, Request, caches: b.caches, fetch: b.net.fetch });
-  const fire = async (type) => { let done; handlers[type]({ waitUntil: (p) => { done = p; } }); await done; };
+  const fire = async (type, event = {}) => { let done; handlers[type]({ ...event, waitUntil: (p) => { done = p; } }); await done; };
   const get = async (url) => { let answer; handlers.fetch({ request: new Request(url), respondWith: (p) => { answer = p; } }); return (await answer).body; };
   return { fire, get };
 }
@@ -112,10 +112,38 @@ test('after a deploy the new scripts are used and the old cache is gone', async 
   assert.deepEqual([...b.stores.keys()], ['kisan-mitra-bbbbbbbbbbbb']);
 });
 
-test('the files are fetched past the browser cache, which could still hold the old ones', async () => {
+test('the server is asked about every file, whatever the browser cache still holds, and sends only what changed', async () => {
   const b = browser();
   await start(b, 'aaaaaaaaaaaa').fire('install');
-  assert.deepEqual([...b.net.modes], ['reload']);
+  assert.deepEqual([...b.net.modes], ['no-cache']);         // the fetch standard: always revalidate, never answer from the cache unasked
+});
+
+const HINDI = './js/lang/hi.js';
+const kept = (b) => [...[...b.stores.values()][0].keys()].filter((url) => /\/js\/lang\//.test(url)).map((url) => url.replace('https://example.test/app/', './'));
+
+test('a first install keeps no language; the page then names the one it fetched, and nothing else can be added that way', async () => {
+  const b = browser();
+  const worker = start(b, 'aaaaaaaaaaaa');
+  await worker.fire('install');
+  assert.deepEqual(kept(b), []);
+  await worker.fire('message', { data: { keep: ['https://example.test/app/js/lang/hi.js', 'https://evil.test/x.js', 'https://example.test/app/api/me'] } });
+  assert.deepEqual(kept(b), [HINDI]);
+  assert.ok(![...b.stores.get('kisan-mitra-aaaaaaaaaaaa').keys()].some((url) => /evil|\/api\//.test(url)));
+  await worker.fire('message', { data: 'nonsense' });
+});
+
+test('a new version brings the language the phone had, so the app still opens offline in it', async () => {
+  const b = browser();
+  const first = start(b, 'aaaaaaaaaaaa');
+  await first.fire('install');
+  await first.fire('message', { data: { keep: ['https://example.test/app/js/lang/hi.js'] } });
+  b.net.version = 'two';
+  const second = start(b, 'bbbbbbbbbbbb');
+  await second.fire('install');
+  await second.fire('activate');
+  assert.deepEqual(kept(b), [HINDI]);
+  b.net.broken = true;
+  assert.equal(await second.get(HINDI), 'two');
 });
 
 test('a failed install is reported as failed, so the working version stays', async () => {

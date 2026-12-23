@@ -10,7 +10,7 @@ import { api } from '../api.js';
 import { mountKyc } from './kyc.js';
 import { mountEmail } from './email-card.js';
 import { mountPrivacy } from './privacy-panel.js';
-import { card, currentFarmer, languageButtonsHtml, navigateTo, openEditProfileModal, pageWrap, prototypeDisclaimerHtml, renderBuyerProfile, renderFpoOperatorProfile } from './shared.js';
+import { card, currentFarmer, languageButtonsHtml, navigateTo, openEditProfileModal, pageWrap, prototypeDisclaimerHtml, renderBuyerProfile, renderFpoOperatorProfile, wireLanguageButtons } from './shared.js';
 import { productionMode } from '../production.js';
 
 export function renderProfile() {
@@ -109,11 +109,7 @@ function renderFarmerProfile() {
   `);
 
   function mount(root) {
-    root.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => {
-      store.setLanguage(b.dataset.lang);
-      toast(tf('Language set to {lang}', { lang: b.dataset.lang }), { tone: 'success', icon: 'languages' });
-      navigateTo('#/profile', true);
-    }));
+    wireLanguageButtons(root);
     root.querySelector('#voice-toggle').addEventListener('click', () => {
       store.set({ voiceEnabled: st.voiceEnabled === false ? true : false });
       navigateTo('#/profile', true);

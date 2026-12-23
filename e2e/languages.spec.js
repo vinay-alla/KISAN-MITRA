@@ -112,7 +112,7 @@ for (const [code, language] of Object.entries(LANGUAGES)) {
     await page.locator('#login-submit').click();
     await expect(page.locator('#login-submit')).toHaveCount(0);
     const saved = page.waitForResponse((r) => r.url().endsWith('/api/me') && r.request().method() === 'PATCH');
-    await page.evaluate(async (l) => { (await import(new URL('js/store.js', location.href).href)).store.setLanguage(l); }, language);       // what the language buttons do
+    await page.evaluate(async (l) => { await (await import(new URL('js/i18n.js', location.href).href)).chooseLanguage(l); }, language);       // what the language buttons do
     await saved;
     execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['scripts/make_admin.py', number],
       { env: { ...process.env, KM_DATABASE_URL: process.env.KM_E2E_DATABASE_URL, KM_DB_SCHEMA: process.env.KM_E2E_SCHEMA } });

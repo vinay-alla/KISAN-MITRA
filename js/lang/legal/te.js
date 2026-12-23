@@ -1,5 +1,5 @@
 // @ts-check
-// Telugu privacy notice and terms: a machine-assisted translation of the English draft in js/pages/legal.js. Not reviewed by a lawyer or a native speaker.
+// Telugu privacy notice and terms: a machine-assisted translation of the English draft in js/lang/legal/en.js. Not reviewed by a lawyer or a native speaker.
 export const PRIVACY = {
   title: 'గోప్యతా నోటీసు',
   body: [

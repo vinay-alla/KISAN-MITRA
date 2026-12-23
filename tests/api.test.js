@@ -109,3 +109,21 @@ test('store actions reach the hook; server-state application never does (no echo
   onStoreAction(null);
   assert.deepEqual(seen, ['grievance:add', 'pool:set']);
 });
+
+test('the answer boot.js asked for early is used once, and a silent server still does not hold the app up', async () => {
+  const real = globalThis.fetch;
+  let asked = 0;
+  globalThis.fetch = async () => { asked += 1; return { ok: false, status: 404 }; };
+  const answer = { ok: true, status: 200, json: async () => ({ status: 'ok', demoMode: true, features: {} }) };
+  try {
+    globalThis.kmHealth = Promise.resolve(answer);
+    assert.equal(await api.detect(), true);
+    assert.equal(asked, 0);
+    assert.equal(await api.detect(), false, 'the second time it asks for itself');
+    assert.equal(asked, 1);
+    globalThis.kmHealth = new Promise(() => {});
+    assert.equal(await api.detect(20), false);
+    globalThis.kmHealth = Promise.reject(new TypeError('offline'));
+    assert.equal(await api.detect(), false);
+  } finally { globalThis.fetch = real; delete globalThis.kmHealth; }
+});

@@ -19,7 +19,7 @@ const ROUTES = {
 
 async function sampleStrings() {
   const root = path.resolve(import.meta.dirname, '..', 'js');
-  const names = (await import(pathToFileURL(path.join(root, 'lang', 'names.js')).href)).default;
+  const names = (await import(pathToFileURL(path.join(root, 'lang', 'hi.js')).href)).NAMES;
   return {
     // whole words only: "Nashik" must not appear, but "Ramesh" inside a longer unknown word is not our business
     names: Object.keys(names).filter((n) => n.length > 5),

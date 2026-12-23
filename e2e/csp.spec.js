@@ -53,7 +53,7 @@ test('the receipt that opens in its own tab is styled under the same policy, in 
   const opened = context.waitForEvent('page');
   await page.evaluate(async () => {
     const at = (path) => new URL(path, location.href).href;
-    (await import(at('js/store.js'))).store.setLanguage('हिंदी');
+    await (await import(at('js/i18n.js'))).chooseLanguage('हिंदी');
     const open = window.open;
     window.open = (...args) => { const w = open.apply(window, args); w.print = () => { w.printed = getComputedStyle(w.document.querySelector('.row')).display; }; return w; };
     (await import(at('js/pages/shared.js'))).openPrintableReceipt({ id: 'ORD-1', lotId: 'LOT-1', crop: 'Onion', quantity: 5, unit: 'Quintals', buyer: 'Cal Buyer', rate: 1500, amount: 7500, date: '2026-12-01' }, { fullName: 'Cora Farmer' });

@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import './helpers/env.js';
 
-const { DICT, names, dateText, sampleText } = await import('../js/i18n.js');
-const NAMES = (await import('../js/lang/names.js')).default;
+const { DICT } = await import('./helpers/dict.js');
+const { names, dateText, sampleText } = await import('../js/i18n.js');
+const { NAMES } = await import('./helpers/dict.js');
 const { store } = await import('../js/store.js');
 const D = await import('../js/data.js');
 

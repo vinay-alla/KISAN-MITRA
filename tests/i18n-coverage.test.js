@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import './helpers/env.js';
 
-const { DICT } = await import('../js/i18n.js');
+const { DICT } = await import('./helpers/dict.js');
 const { store } = await import('../js/store.js');
 
 const ROOT = path.resolve(import.meta.dirname, '..', 'js');

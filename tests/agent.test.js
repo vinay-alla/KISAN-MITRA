@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { USERS } from './helpers/env.js';
 
 const { store } = await import('../js/store.js');
-const { agentExtrasHtml, validLotDraft } = await import('../js/pages.js');
-const { DICT } = await import('../js/i18n.js');
+const { agentExtrasHtml } = await import('../js/pages/assistant.js');
+const { validLotDraft } = await import('../js/pages/shared.js');
+const { DICT } = await import('./helpers/dict.js');
 
 const msg = {
   tools: [{ name: 'get_mandi_prices' }, { name: 'compare_net_returns', count: 4 }, { name: 'get_mandi_prices' }, { name: 'made_up' }],

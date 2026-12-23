@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/env.js';
+import './helpers/dict.js';
 
 const { agreementHtml, contractRowHtml, detailHtml, priceText, renderContract, renderContracts, rulesText, termsFormHtml } = await import('../js/pages/contracts.js');
 const { reputationChipHtml } = await import('../js/pages/shared.js');

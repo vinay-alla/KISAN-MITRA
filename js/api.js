@@ -105,7 +105,12 @@ export const api = {
     const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
     let body = null;
     try {
-      const res = await fetch(url('api/health'), { signal: ctl?.signal, cache: 'no-store' });
+      // boot.js asks as soon as the page opens. Its answer is good for the first question to this page's own server.
+      const early = /** @type {any} */ (globalThis).kmHealth;
+      delete (/** @type {any} */ (globalThis).kmHealth);
+      const res = early && !base()
+        ? await Promise.race([early, new Promise((_, giveUp) => ctl?.signal.addEventListener('abort', () => giveUp(new Error('no answer in time'))))])
+        : await fetch(url('api/health'), { signal: ctl?.signal, cache: 'no-store' });
       if (res.status >= 500) throw new Error(`health check answered ${res.status}`);
       body = res.ok ? await res.json().catch(() => null) : null;
       if (body?.status !== 'ok') body = null;

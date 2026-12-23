@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/env.js';
+import './helpers/dict.js';
 
 const { csvFor, earningsHtml, fpoHtml, marketCard, renderEarnings, savingsCard, toCsv } = await import('../js/pages/earnings.js');
 const { aboveBelowChart, barChart, columnChart, shortRupees } = await import('../js/charts.js');

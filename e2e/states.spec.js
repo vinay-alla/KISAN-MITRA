@@ -187,11 +187,13 @@ test('quality check: a file that is not a photo is refused and the page stays us
 test('one script that fails to download: the page reloads itself, and says so when that does not help', async ({ browser }) => {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
-  let failures = 1;
-  await page.route('**/js/pages/orders.js', (r) => { if (failures > 0) { failures -= 1; return r.abort(); } return r.continue(); });
+  let failures = 1;      // how many times opening the page goes wrong; the script is asked for twice each time (index.html's preload, then the import)
+  await page.route('**/index.html*', (r) => { failures -= 1; return r.continue(); });
+  await page.route(`${APP}`, (r) => { failures -= 1; return r.continue(); });
+  await page.route('**/js/logic.js', (r) => (failures >= 0 ? r.abort() : r.continue()));
   await page.goto(`${APP}#/login`);
   await expect(page.locator('#login-submit')).toBeVisible();
-  await page.evaluate(async () => { (await import(new URL('js/store.js', location.href).href)).store.setLanguage('हिंदी'); });
+  await page.evaluate(async () => { await (await import(new URL('js/i18n.js', location.href).href)).chooseLanguage('हिंदी'); });
   failures = 3;
   await page.reload();
   const box = page.locator('[data-state="error"]');

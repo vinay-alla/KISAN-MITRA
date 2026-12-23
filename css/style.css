@@ -1,5 +1,6 @@
 /* Fonts, served by the app itself (assets/fonts, SIL Open Font License). A browser fetches only the files a page has letters for;
-   other scripts and rare letters use the device's own fonts. The rupee sign is its own 1 KB file, because the set it comes in is 60 KB. */
+   other scripts and rare letters use the device's own fonts. The rupee sign is its own 1 KB file, because the set it comes in is 60 KB,
+   and Devanagari headings have one weight (700), which halves that file. */
 @font-face {
   font-family: "Nunito"; font-weight: 200 1000; font-display: swap;
   src: url("../assets/fonts/nunito-latin.woff2") format("woff2");
@@ -21,7 +22,7 @@
   unicode-range: U+20B9;
 }
 @font-face {
-  font-family: "Baloo 2"; font-weight: 400 800; font-display: swap;
+  font-family: "Baloo 2"; font-weight: 700 800; font-display: swap;
   src: url("../assets/fonts/baloo2-devanagari.woff2") format("woff2");
   unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF;
 }
@@ -42,7 +43,7 @@ body::before {
   content: "";
   position: fixed;
   inset: -6%;
-  background-image: url("../assets/field-hero.avif");
+  background-image: url("../assets/small/field-hero.webp");
   background-size: cover;
   background-position: center 92%;
   filter: blur(22px) saturate(0.92) brightness(1.02);
@@ -120,6 +121,21 @@ button.bg-destructive, a.bg-destructive {
 .hero-onion { background-image: url("../assets/onion-hero.jpg"); }
 .hero-orders { background-image: url("../assets/orders-hero.jpg"); }
 .hero-wheat { background-image: url("../assets/wheat-hero.jpg"); }
+/* The same photos at phone size: a tenth of the download. */
+@media (max-width: 768px) {
+  .page-photo-bg { background-image: url("../assets/small/field-hero.webp"); }
+  .hero-buyer-profile { background-image: url("../assets/small/buyer-profile-hero.webp"); }
+  .hero-buyers { background-image: url("../assets/small/buyers-hero.webp"); }
+  .hero-farmer-profile { background-image: url("../assets/small/farmer-profile-hero.webp"); }
+  .hero-fpo-agg { background-image: url("../assets/small/fpo-agg-hero.webp"); }
+  .hero-logistics { background-image: url("../assets/small/logistics-hero.webp"); }
+  .hero-lots { background-image: url("../assets/small/lots-hero.webp"); }
+  .hero-market { background-image: url("../assets/small/market-hero.webp"); }
+  .hero-members { background-image: url("../assets/small/members-hero.webp"); }
+  .hero-onion { background-image: url("../assets/small/onion-hero.webp"); }
+  .hero-orders { background-image: url("../assets/small/orders-hero.webp"); }
+  .hero-wheat { background-image: url("../assets/small/wheat-hero.webp"); }
+}
 .page-photo-bg::after {
   content: "";
   position: absolute;

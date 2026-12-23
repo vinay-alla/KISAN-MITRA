@@ -13,6 +13,8 @@ The route functions themselves (`fn(ctx)`) are unchanged: they validate their ow
 one the contract tests recorded.
 """
 import asyncio
+import gzip
+import hashlib
 import hmac
 import json
 import mimetypes
@@ -20,7 +22,8 @@ import secrets
 import time
 import urllib.parse
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING
+from functools import lru_cache
+from typing import TYPE_CHECKING, NamedTuple
 
 import anyio.to_thread
 
@@ -117,6 +120,46 @@ def static_path(url_path: str):
     except ValueError:
         return None
     return path if path.is_file() else None
+
+
+class StaticFile(NamedTuple):
+    content_type: str
+    body: bytes
+    compressed: bytes | None        # gzip, for text; pictures and fonts are compressed already
+    etag: str
+
+
+TYPES = {'.js': 'text/javascript', '.webp': 'image/webp', '.avif': 'image/avif', '.woff2': 'font/woff2'}      # what a machine's own list may lack or get wrong
+
+
+@lru_cache(maxsize=512)
+def _read_static(path, _modified: int, _size: int) -> StaticFile:
+    body = path.read_bytes()
+    ctype = TYPES.get(path.suffix) or mimetypes.guess_type(path.name)[0] or 'application/octet-stream'
+    is_text = ctype.startswith('text/') or ctype in ('application/json', 'image/svg+xml')
+    return StaticFile(f'{ctype}; charset=utf-8' if is_text else ctype, body, gzip.compress(body, 9, mtime=0) if is_text else None, hashlib.sha256(body).hexdigest()[:20])
+
+
+def static_file(path) -> StaticFile:
+    """A file of the app, read and compressed once and again only when it changes on disk."""
+    info = path.stat()
+    return _read_static(path, info.st_mtime_ns, info.st_size)
+
+
+def static_response(path, headers) -> Response:
+    """The file, compressed if the browser can read that, or 304 when the copy it has is still right. `no-cache` lets a browser keep the
+    copy but makes it ask every time, so a deploy is seen at once and an unchanged file costs a few bytes."""
+    file = static_file(path)
+    zipped = file.compressed if 'gzip' in headers.get('accept-encoding', '').lower() else None
+    etag = f'"{file.etag}{"-gz" if zipped else ""}"'
+    out = {'ETag': etag, 'Cache-Control': 'no-cache'}
+    if file.compressed:
+        out['Vary'] = 'Accept-Encoding'
+    if etag in (tag.strip().removeprefix('W/') for tag in headers.get('if-none-match', '').split(',')):
+        return Response(status_code=304, headers=out)
+    if zipped:
+        out['Content-Encoding'] = 'gzip'
+    return Response(zipped or file.body, media_type=file.content_type, headers=out)
 
 
 def client_ip(cfg, headers: list, peer: str) -> str:
@@ -433,11 +476,6 @@ def build_asgi(km: 'App') -> FastAPI:
         found = static_path(path) if km.cfg.serve_static and method in ('GET', 'HEAD') else None
         if not found:
             raise ApiError(404, 'not_found', 'Not found.')
-        ctype = mimetypes.guess_type(found.name)[0] or 'application/octet-stream'
-        if found.suffix == '.js':
-            ctype = 'text/javascript'
-        if ctype.startswith('text/') or ctype in ('application/json', 'image/svg+xml'):
-            ctype += '; charset=utf-8'
-        return Response(found.read_bytes(), media_type=ctype)
+        return static_response(found, request.headers)
 
     return Edge(api, km)

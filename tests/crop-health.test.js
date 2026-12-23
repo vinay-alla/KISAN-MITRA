@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/env.js';
+import './helpers/dict.js';
 
 const { demoCheck, historyItemHtml, renderCropHealth, resultHtml } = await import('../js/pages/crop-health.js');
 const { store } = await import('../js/store.js');
