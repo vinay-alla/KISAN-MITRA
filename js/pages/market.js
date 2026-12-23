@@ -10,6 +10,7 @@ import { dateText, t, tf, names, sampleText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { esc, inr, stateFromLocation } from '../util.js';
 import { cropBadge, cropThumb, currentFarmer, farmerReportsHtml, fetchLiveMandiPrices, fetchLiveTrend, fetchStoredPrices, mspLineHtml, openReportPriceModal, pageWrap, sellHoldCardHtml, sparkline, trendBadge } from './shared.js';
+import { emptyHtml, errorHtml, loadingHtml } from './states.js';
 
 /* ---------------- MARKET INTELLIGENCE ---------------- */
 
@@ -159,12 +160,14 @@ export function renderMarket(initialId) {
       const trendNote = bodyEl.querySelector('#trend-note');
       if (!badge || !list || !note || !chart || !trendNote) return;
       const none = (newest) => {
-        list.innerHTML = `<div class="card p-4 text-sm text-muted-foreground" data-no-data>${t('No recent data')}${newest ? ` · ${tf('The latest price we have is from {date}.', { date: newest })}` : ''}</div>`;
+        list.innerHTML = `<div data-no-data>${emptyHtml(t('No recent data'), { iconName: 'trending', detail: newest ? tf('The latest price we have is from {date}.', { date: dateText(newest) }) : '' })}</div>`;
         badge.innerHTML = liveBadgeHtml('fallback');
         chart.innerHTML = '';
         trendNote.textContent = '';
         note.textContent = '';
       };
+      list.innerHTML = loadingHtml();
+      badge.innerHTML = liveBadgeHtml('loading');
       try {
         const stored = await fetchStoredPrices(commodity.name);
         if (current !== commodity) return;
@@ -180,7 +183,10 @@ export function renderMarket(initialId) {
           trendNote.textContent = tf('Median price per day across markets, up to {date}. Source: Agmarknet via data.gov.in.', { date: stored.days[stored.days.length - 1].date });
         } else chart.innerHTML = '';
       } catch {
-        if (current === commodity) none(null);
+        if (current !== commodity) return;
+        none(null);
+        list.innerHTML = errorHtml(t('Prices could not be loaded.'));
+        list.querySelector('[data-retry]')?.addEventListener('click', () => loadStored(commodity));
       }
     }
 
@@ -214,7 +220,7 @@ export function renderMarket(initialId) {
         badge.innerHTML = liveBadgeHtml('live');
         const best = bodyEl.querySelector('#today-price');
         if (best) best.textContent = inr(Math.max(...liveMandis.map((m) => m.price)));
-        note.textContent = `Source: eNAM / Agmarknet, data.gov.in — arrival date ${liveMandis[0]?.arrivalDate || 'today'}.`;
+        note.textContent = tf('Prices as of {date}. Source: Agmarknet via data.gov.in.', { date: liveMandis[0]?.arrivalDate || t('Today') });
       } catch (e) {
         if (current !== commodity) return;
         badge.innerHTML = liveBadgeHtml('fallback');

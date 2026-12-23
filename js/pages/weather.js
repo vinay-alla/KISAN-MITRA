@@ -7,6 +7,7 @@ import { icon } from '../icons.js';
 import { productionMode } from '../production.js';
 import { toast } from '../ui.js';
 import { badgeTone, card, fetchFullWeather, pageWrap, sectionHead, wireLocateButton } from './shared.js';
+import { emptyHtml, errorHtml, loadingHtml } from './states.js';
 
 /* ---------------- WEATHER FORECAST ---------------- */
 
@@ -77,17 +78,21 @@ export function renderWeather() {
   function mount(root) {
     const bodyEl = root.querySelector('#weather-body');
     // Real server, demo mode off: no sample forecast. The page stays empty until a real one is loaded for the farmer's location.
-    bodyEl.innerHTML = productionMode()
-      ? `<div class="card p-4 text-sm text-muted-foreground" data-no-data>${t('Weather is shown for your location. Use the location button above to load it.')}</div>`
-      : body(D.WEATHER_FALLBACK);
-    wireLocateButton(root.querySelector('#weather-locate'), async ({ lat, lon, location }) => {
+    const start = () => { bodyEl.innerHTML = productionMode() ? emptyHtml(t('Weather is shown for your location. Use the location button above to load it.'), { iconName: 'cloud' }) : body(D.WEATHER_FALLBACK); };
+    async function load(lat, lon) {
+      bodyEl.innerHTML = loadingHtml();
       try {
         const w = await fetchFullWeather(lat, lon);
         bodyEl.innerHTML = body({ ...w, alerts: D.WEATHER_FALLBACK.alerts });
-      } catch (e) {
-        toast(productionMode() ? 'Could not load live weather.' : 'Could not load live weather — showing default forecast.', { tone: 'error', icon: 'cloud' });
+      } catch {
+        start();
+        if (!productionMode()) { toast('Could not load live weather — showing default forecast.', { tone: 'error', icon: 'cloud' }); return; }
+        bodyEl.innerHTML = errorHtml(t('Could not load live weather.'));
+        bodyEl.querySelector('[data-retry]')?.addEventListener('click', () => load(lat, lon));
       }
-    });
+    }
+    start();
+    wireLocateButton(root.querySelector('#weather-locate'), ({ lat, lon }) => load(lat, lon));
   }
 
   return { html, mount };

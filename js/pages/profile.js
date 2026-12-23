@@ -11,6 +11,7 @@ import { mountKyc } from './kyc.js';
 import { mountEmail } from './email-card.js';
 import { mountPrivacy } from './privacy-panel.js';
 import { card, currentFarmer, languageButtonsHtml, navigateTo, openEditProfileModal, pageWrap, prototypeDisclaimerHtml, renderBuyerProfile, renderFpoOperatorProfile } from './shared.js';
+import { productionMode } from '../production.js';
 
 export function renderProfile() {
   const role = store.get().user?.role;
@@ -63,7 +64,7 @@ function renderFarmerProfile() {
     </div>
 
     <div class="px-4 md:px-6 mt-5 grid grid-cols-3 gap-3">
-      ${[[allLots().length, 'Lots Listed'], [allOrders().filter((o) => o.stage >= 3).length, 'Completed Sales'], ['+9%', 'Avg. FPO Gain']].map(([v, l]) => card(`<div class="text-center"><div class="text-lg font-extrabold text-primary">${v}</div><div class="text-[10px] text-muted-foreground font-semibold mt-0.5">${t(l)}</div></div>`)).join('')}
+      ${[[allLots().length, 'Lots Listed'], [allOrders().filter((o) => o.stage >= 3).length, 'Completed Sales'], productionMode() ? [allOrders().length, 'Orders'] : ['+9%', 'Avg. FPO Gain']].map(([v, l]) => card(`<div class="text-center"><div class="text-lg font-extrabold text-primary">${v}</div><div class="text-[10px] text-muted-foreground font-semibold mt-0.5">${t(l)}</div></div>`)).join('')}
     </div>
 
     <div class="px-4 md:px-6 mt-6">

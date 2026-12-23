@@ -3,7 +3,7 @@
 // The rules live on the server (server/contracts.py); this shows what it allows.
 import { api } from '../api.js';
 import * as D from '../data.js';
-import { t, tf, names } from '../i18n.js';
+import { t, tf, names, localDate } from '../i18n.js';
 import { icon } from '../icons.js';
 import { isRemote, pull as pullNow } from '../remote.js';
 import { store } from '../store.js';
@@ -11,6 +11,7 @@ import { closeModal, openModal, toast } from '../ui.js';
 import { esc, inr, toNumber } from '../util.js';
 import { chatButtonHtml, wireChatButtons } from './chats.js';
 import { card, navigateTo, openRatingModal, pageWrap, reputationChipHtml, sectionHead } from './shared.js';
+import { emptyHtml, loader } from './states.js';
 
 const GRADES = ['Premium Quality', 'Grade A', 'Grade B'];
 const STATUS = {
@@ -29,7 +30,7 @@ const HISTORY = {
 
 export const day = (iso) => {
   const d = new Date(String(iso || '').length === 10 ? `${iso}T00:00:00` : iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  return localDate(d, { day: 'numeric', month: 'short', year: 'numeric' });
 };
 const localDay = (offset) => {
   const d = new Date();
@@ -290,16 +291,16 @@ export function renderContracts() {
   `);
   function mount(root) {
     const list = root.querySelector('#contract-list');
-    function draw(contracts) {
-      if (!list.isConnected) return;
-      const hint = store.get().user?.role === 'buyer'
-        ? t('No contracts yet. Open Browse Lots and choose “Offer forward contract” on a farmer’s lot.')
-        : t('No contracts yet. Buyers who see your lots can offer one, and you will be notified.');
-      list.innerHTML = contracts.length ? contracts.map(contractRowHtml).join('') : `<p class="text-center text-muted-foreground py-10">${hint}</p>`;
-    }
     if (!isRemote()) { list.innerHTML = needsServer(); return; }
-    draw(store.get().remote.contracts || []);
-    api.get('api/contracts').then((r) => draw(r.contracts)).catch(() => {});
+    const draw = (contracts) => {
+      list.innerHTML = contracts.length ? contracts.map(contractRowHtml).join('') : emptyHtml(store.get().user?.role === 'buyer'
+        ? t('No contracts yet. Open Browse Lots and choose “Offer forward contract” on a farmer’s lot.')
+        : t('No contracts yet. Buyers who see your lots can offer one, and you will be notified.'));
+    };
+    const load = loader(list, () => api.get('api/contracts'), (r) => draw(r.contracts));
+    const known = store.get().remote.contracts || [];
+    if (known.length) draw(known);
+    load({ quiet: known.length > 0 });
   }
   return { html, mount };
 }
@@ -331,9 +332,7 @@ export function renderContract(rest) {
       wireChatButtons(box);
       box.querySelectorAll('[data-action]').forEach((b) => b.addEventListener('click', () => act(b.dataset.action)));
     }
-    async function load() {
-      try { draw((await api.get(url)).contract); } catch (e) { if (box.isConnected) box.innerHTML = card(`<p class="text-sm font-semibold text-destructive">${esc(t(e.message))}</p>`); }
-    }
+    const load = loader(box, () => api.get(url), (r) => draw(r.contract));
     async function send(action, body, done) {
       const { contract } = await api.post(`${url}/${action}`, body);
       closeModal();
@@ -421,9 +420,7 @@ function renderAgreement(id) {
     const box = root.querySelector('#agreement');
     root.querySelector('#print-agreement').addEventListener('click', () => window.print());
     if (!isRemote()) { box.innerHTML = needsServer(); return; }
-    api.get(`api/contracts/${encodeURIComponent(id)}`)
-      .then((r) => { if (box.isConnected) box.innerHTML = agreementHtml(r.contract); })
-      .catch((e) => { if (box.isConnected) box.innerHTML = card(`<p class="text-sm font-semibold text-destructive">${esc(t(e.message))}</p>`); });
+    loader(box, () => api.get(`api/contracts/${encodeURIComponent(id)}`), (r) => { box.innerHTML = agreementHtml(r.contract); })();
   }
   return { html, mount };
 }

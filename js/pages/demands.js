@@ -9,6 +9,7 @@ import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
 import { esc, inr, toNumber } from '../util.js';
 import { card, pageWrap, reputationChipHtml, sectionHead } from './shared.js';
+import { emptyHtml, loader } from './states.js';
 
 const GRADES = ['Any', 'Premium Quality', 'Grade A', 'Grade B'];
 const dateText = (iso) => (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10) : '');
@@ -67,18 +68,18 @@ export function renderDemands() {
       if (message) { list.innerHTML = card(`<p class="text-sm text-muted-foreground text-center py-4">${esc(message)}</p>`); return; }
       list.innerHTML = demands.length
         ? demands.map(isBuyer ? buyerDemandHtml : farmerDemandHtml).join('')
-        : card(`<div class="text-center py-6"><div class="mx-auto w-14 h-14 rounded-full bg-primary-light flex items-center justify-center text-primary mb-3">${icon('trending', 'w-6 h-6')}</div>
-            <div class="font-bold">${t(isBuyer ? 'You have no open demands' : 'No open demands right now')}</div>
-            <p class="text-sm text-muted-foreground mt-1">${t(isBuyer ? 'Post what you need: farmers growing it are told straight away.' : 'When a buyer posts one for a crop you grow, you will be notified.')}</p></div>`);
+        : emptyHtml(t(isBuyer ? 'You have no open demands' : 'No open demands right now'), { iconName: 'trending',
+          detail: t(isBuyer ? 'Post what you need: farmers growing it are told straight away.' : 'When a buyer posts one for a crop you grow, you will be notified.') });
       list.querySelectorAll('[data-close-demand]').forEach((b) => b.addEventListener('click', async () => {
         try { await api.post(`api/demands/${encodeURIComponent(b.dataset.closeDemand)}/close`); toast('Demand closed', { icon: 'check' }); await load(); } catch (e) { toast(e.message, { tone: 'error' }); }
       }));
       list.querySelectorAll('[data-supply]').forEach((b) => b.addEventListener('click', () => openSupplyModal(demands.find((d) => d.id === b.dataset.supply))));
     }
 
-    async function load() {
+    const fetchDemands = loader(list, () => api.get('api/demands'), (r) => { demands = r.demands || []; draw(); });
+    async function load(options) {
       if (!isRemote()) { draw(t('The demand board needs a connection to the Kisan Mitra server.')); return; }
-      try { demands = (await api.get('api/demands')).demands || []; draw(); } catch (e) { draw(e.message); }
+      await fetchDemands(options);
     }
 
     function openSupplyModal(d) {
@@ -152,7 +153,7 @@ export function renderDemands() {
       openPostModal();
     });
     // a farmer responding (or a buyer posting) arrives as a live notification: refresh while this page is open
-    const refresh = () => { if (!list.isConnected) { window.removeEventListener('km:unread', refresh); return; } load(); };
+    const refresh = () => { if (!list.isConnected) { window.removeEventListener('km:unread', refresh); return; } load({ quiet: true }); };
     window.addEventListener('km:unread', refresh);
     draw(t('Loading…'));
     load();

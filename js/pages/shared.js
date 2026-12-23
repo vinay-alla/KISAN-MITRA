@@ -291,7 +291,7 @@ async function fetchLiveTemp(lat, lon) {
   const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m`);
   if (!res.ok) throw new Error('weather unavailable');
   const data = await res.json();
-  return Math.round(data?.current?.temperature_2m ?? 28);
+  return rounded(data?.current?.temperature_2m);
 }
 
 async function getLiveLocation() {
@@ -388,7 +388,7 @@ export function wireLocateButton(btn, onResolved) {
   const original = btn.innerHTML;
   btn.addEventListener('click', async () => {
     btn.disabled = true;
-    btn.innerHTML = `<span class="spinner inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full"></span> Locating…`;
+    btn.innerHTML = `<span class="spinner inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full"></span> ${t('Locating…')}`;
     try {
       const result = await getLiveLocation();
       toast(tf('Location set to {place}', { place: result.location }), { tone: 'success', icon: 'pin' });
@@ -662,7 +662,7 @@ export function renderFpoOperatorProfile() {
           <div class="w-16 h-16 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-2xl font-extrabold shrink-0">${initials(names(op.fullName))}</div>
           <div class="flex-1 min-w-0">
             <div class="font-extrabold text-lg">${esc(names(op.fullName))}</div>
-            <div class="text-xs text-muted-foreground font-semibold">${esc(sampleText(op.designation))} · ${esc(names(F.name))}</div>
+            <div class="text-xs text-muted-foreground font-semibold">${esc(sampleText(op.designation))} · ${esc(names(F.name || op.fpo))}</div>
             <div class="text-xs text-muted-foreground">${esc(op.phone)} · ${esc(names(op.location))}</div>
           </div>
           <button id="edit-profile-btn" class="text-xs font-bold text-primary shrink-0 inline-flex items-center gap-1">${icon('edit', 'w-3.5 h-3.5')}${t('Edit Profile')}</button>
@@ -671,7 +671,7 @@ export function renderFpoOperatorProfile() {
     </div>
 
     <div class="px-4 md:px-6 mt-5 grid grid-cols-3 gap-3">
-      ${[[F.members, 'Members'], [D.FPO_MEMBER_LOTS.reduce((s, m) => s + m.quantity, 0), 'Qtl Pooled'], [F.bargainGain.split(' ')[0], 'Avg. Gain']].map(([v, l]) => card(`<div class="text-center"><div class="text-lg font-extrabold text-primary">${v}</div><div class="text-[10px] text-muted-foreground font-semibold mt-0.5">${t(l)}</div></div>`)).join('')}
+      ${[[F.members || '—', 'Members'], [D.FPO_MEMBER_LOTS.reduce((s, m) => s + m.quantity, 0), 'Qtl Pooled'], [F.bargainGain.split(' ')[0] || '—', 'Avg. Gain']].map(([v, l]) => card(`<div class="text-center"><div class="text-lg font-extrabold text-primary">${v}</div><div class="text-[10px] text-muted-foreground font-semibold mt-0.5">${t(l)}</div></div>`)).join('')}
     </div>
 
     <div class="px-4 md:px-6 mt-6">

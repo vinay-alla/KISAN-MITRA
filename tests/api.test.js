@@ -26,6 +26,21 @@ test('detect(): a static host (404, HTML fallback, network error) means offline 
   }
 });
 
+test('detect(): a server met before is still a server when it is slow, unreachable or restarting: never the demo with sample prices', async () => {
+  const real = { status: 'ok', demoMode: false, features: { otp: true } };
+  for (const f of [async () => { throw new TypeError('network'); }, reply(502, undefined), (url, { signal }) => new Promise((_, no) => { signal.addEventListener('abort', () => no(new Error('aborted'))); })]) {
+    globalThis.fetch = reply(200, real);
+    assert.equal(await api.detect(), true);
+    globalThis.fetch = f;
+    assert.equal(await api.detect(20), true);
+    assert.deepEqual([api.online, api.demoMode, api.otp], [true, false, true]);
+  }
+  globalThis.fetch = reply(404, undefined);              // this address now answers as a plain static host
+  assert.equal(await api.detect(), false);
+  globalThis.fetch = async () => { throw new TypeError('network'); };
+  assert.equal(await api.detect(), false, 'and is remembered as one');
+});
+
 test('requests use relative URLs and send the bearer token', async () => {
   let seen;
   globalThis.fetch = async (url, init) => { seen = { url, init }; return { ok: true, status: 200, json: async () => ({ ok: 1 }) }; };

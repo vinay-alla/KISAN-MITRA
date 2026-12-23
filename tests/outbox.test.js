@@ -126,3 +126,41 @@ test('without a signed-in server session nothing is queued', async () => {
   assert.equal(remote.outboxSize(), 0);
   assert.equal(writes().length, 0);
 });
+
+test('an answer to a sync that began before a change was saved is not used: it would undo the change on screen', async () => {
+  let release;
+  let syncs = 0;
+  const snapshot = (onboarded) => reply(200, { user: { id: 7, role: 'farmer', onboarded }, grievances: [], lots: [] });
+  const served = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).endsWith('api/sync')) return served(url, init);
+    syncs += 1;
+    if (syncs > 1) return snapshot(true);
+    await new Promise((go) => { release = go; });
+    return snapshot(false);                              // what the server knew when the request arrived
+  };
+  const pulling = remote.pull();
+  await settle();
+  await api.post('api/me/onboarding', { location: 'X' });
+  store.updateUser({ onboarded: true });
+  release();
+  await pulling;
+  assert.equal(syncs, 2, 'it asks again');
+  assert.equal(store.get().user.onboarded, true);
+});
+
+test('an answer that arrives after someone else signed in is not used', async () => {
+  let release;
+  const served = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).endsWith('api/sync')) return served(url, init);
+    await new Promise((go) => { release = go; });
+    return reply(200, { user: { id: 7, role: 'farmer', fullName: 'First' }, grievances: [], lots: [] });
+  };
+  const pulling = remote.pull();
+  await settle();
+  store.login({ id: 8, role: 'buyer', name: 'Second', fullName: 'Second', phone: '8000000008', location: 'Y' });
+  release();
+  await pulling;
+  assert.deepEqual([store.get().user.id, store.get().user.fullName], [8, 'Second']);
+});

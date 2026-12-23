@@ -122,13 +122,15 @@ for (const [code, language] of Object.entries(LANGUAGES)) {
       await textsOn(page, route);
       if (ready) await expect(page.locator(ready)).toBeVisible();
       await page.waitForLoadState('networkidle');
-      for (const text of await englishOn(page)) if (!typed.some((name) => text.includes(name))) left.add(`${route}: ${text}`);
+      for (const text of await englishOn(page)) if (![...typed].some((words) => text.includes(words.slice(0, 80)))) left.add(`${route}: ${text}`);
     };
-    // Names and companies are shown as people registered them (here, by the other tests), so those exact words are not the app's.
-    const typed = await page.evaluate(async () => {
-      const { api } = await import(new URL('js/api.js', location.href).href);
-      return (await api.get('api/admin/users')).users.flatMap((u) => [u.name, u.company]).filter(Boolean);
-    });
+    // People, businesses and messages are shown as they were typed (here, by the other tests), so those exact words are not the app's.
+    const typed = new Set();
+    const TYPED = ['name', 'buyer', 'farmer', 'company', 'businessName', 'fpo', 'pan', 'gstin', 'fssai', 'description', 'note', 'reason', 'text', 'phone'];
+    const keep = (value) => {
+      if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) { if (TYPED.includes(k) && typeof v === 'string' && v.length > 2) typed.add(v); keep(v); }
+    };
+    page.on('response', (r) => { if (/\/api\/(admin|demands|sync)/.test(r.url())) r.json().then(keep, () => {}); });
     if (await page.locator('#welcome-form').count()) {
       for (const text of await englishOn(page)) left.add(`/welcome: ${text}`);
       await page.locator('#wf-location').fill('—');

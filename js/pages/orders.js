@@ -10,6 +10,7 @@ import { openModal, toast } from '../ui.js';
 import { esc, inr } from '../util.js';
 import { chatButtonHtml, wireChatButtons } from './chats.js';
 import { currentFarmer, openGrievanceModal, openPrintableReceipt, openRatingModal, pageWrap, receiptModalHtml } from './shared.js';
+import { syncedEmptyHtml } from './states.js';
 
 /* ---------------- ORDERS ---------------- */
 
@@ -85,7 +86,7 @@ export function renderOrders() {
     const list = root.querySelector('#orders-list');
     function render() {
       const orders = allOrders();
-      list.innerHTML = orders.length ? orders.map(orderHtml).join('') : `<p class="text-center text-muted-foreground py-10">${t('No orders yet. Accept an offer from a lot to see it here.')}</p>`;
+      list.innerHTML = orders.length ? orders.map(orderHtml).join('') : syncedEmptyHtml(t('No orders yet. Accept an offer from a lot to see it here.'), { iconName: 'truck' });
       wireChatButtons(list);
       list.querySelectorAll('[data-rate]').forEach((btn) => btn.addEventListener('click', () => {
         openRatingModal({ order: orders.find((x) => x.id === btn.dataset.rate), asFarmer: true, onDone: render });

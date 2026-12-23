@@ -8,16 +8,18 @@ import { ROUTES, renderDynamic, setNavigator } from './pages.js';
 import { needsWelcome } from './pages/welcome.js';
 import { closeModal, openModal, toast } from './ui.js';
 import { store } from './store.js';
-import { t, tf, currentLangCode } from './i18n.js';
+import { t, tf, currentLangCode, localDate } from './i18n.js';
 import { esc } from './util.js';
 import { api } from './api.js';
 import { canAccess } from './logic.js';
 import { menuHtml } from './menu.js';
 import { openPolicyGate } from './pages/privacy-panel.js';
 import { loadForecasts } from './forecast.js';
-import { initRemote, isRemote, isLive, outboxSize, fetchNotifications, markNotificationsRead } from './remote.js';
+import { fetchNotifications, flushOutbox, initRemote, isLive, isRemote, markNotificationsRead, outboxSize, pull, syncPhase } from './remote.js';
+import { errorHtml, loadingHtml } from './pages/states.js';
 
 const headerEl = document.getElementById('app-header');
+const syncStateEl = document.getElementById('sync-state');
 const mainEl = document.getElementById('app-main');
 const bottomNavEl = document.getElementById('bottom-nav');
 const overlayEl = document.getElementById('menu-overlay');
@@ -126,7 +128,7 @@ function renderHeader(path) {
               <a href="${n.link && n.link.startsWith('#/') ? esc(n.link) : '#/'}" data-close class="block rounded-xl border border-border p-3 ${n.read ? '' : 'bg-primary-light'}">
                 <div class="font-bold text-sm">${esc(n.title)}</div>
                 ${n.body ? `<div class="text-xs text-muted-foreground mt-0.5">${esc(n.body)}</div>` : ''}
-                <div class="text-[10px] text-muted-foreground mt-1">${esc(new Date(n.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</div>
+                <div class="text-[10px] text-muted-foreground mt-1">${esc(localDate(n.at))}</div>
               </a>`).join('')}
           </div>` : `<p class="text-sm text-muted-foreground mb-5">${t('No new notifications.')}</p>`;
         if (notifications.some((n) => !n.read)) markNotificationsRead().then(() => renderHeader(currentPath())).catch(() => {});
@@ -314,6 +316,7 @@ function render() {
     renderBottomNav(path);
     renderOverlay(path);
   }
+  renderSyncState();
   closeModal();
   askForPolicy();
   window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
@@ -407,18 +410,40 @@ document.addEventListener('click', (e) => {
 
 // Someone else's action (a new bid, an accepted offer, a filled pool) changed our data: refresh the
 // page, unless the user is mid-way through typing or has a dialog open.
-window.addEventListener('km:synced', () => {
+window.addEventListener('km:synced', refreshPage);
+function refreshPage() {
   const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if (typing || document.querySelector('#modal-root [role="dialog"], [role="dialog"][aria-modal="true"]')) return;
   if (currentPath() === '/login' || currentPath() === '/welcome') return;
   if (currentPath().startsWith('/chats')) return;     // the chat pages refresh themselves, without jumping to the top
   render();
+}
+
+// The bar above every page while the account's data is on its way, or when it could not be fetched.
+let painted = false;
+function renderSyncState() {
+  const phase = isRemote() ? syncPhase() : 'idle';
+  const hidden = !['loading', 'error'].includes(phase) || currentPath() === '/login' || currentPath() === '/welcome';
+  syncStateEl.classList.toggle('hidden', hidden);
+  syncStateEl.innerHTML = hidden ? '' : phase === 'loading' ? loadingHtml(t('Loading your data…'))
+    : errorHtml(t('Your latest data could not be loaded. You may be seeing what was saved on this phone earlier.'));
+  syncStateEl.querySelector('[data-retry]')?.addEventListener('click', () => {
+    syncStateEl.innerHTML = loadingHtml(t('Loading your data…'));
+    flushOutbox().then(() => pull({ notify: true })).catch(() => {}).finally(renderSyncState);
+  });
+}
+window.addEventListener('km:sync-state', (e) => {
+  if (!painted) return;
+  renderSyncState();
+  if (e.detail.first) refreshPage();
 });
 
 if (!location.hash) location.hash = '#/';
 // Find out whether a backend is available (and sync if we're signed in to it) before the first paint.
 initRemote().catch((e) => console.error('remote init failed', e)).finally(() => {
+  painted = true;
   render();
+  window.dispatchEvent(new Event('km:started'));      // see boot.js
   // Forecasts arrive after the first paint; refresh only the screens that show them.
   loadForecasts().then((loaded) => { if (loaded && /^\/(market|lots\/)/.test(currentPath())) render(); });
 });

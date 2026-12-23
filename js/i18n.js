@@ -1236,6 +1236,36 @@ export const DICT = {
   'e.g. Anjali Shah': { hi: 'जैसे Anjali Shah', mr: 'उदा. Anjali Shah' },
   'day': { hi: 'दिन', mr: 'दिवस' },
   'm': { hi: 'मी.', mr: 'मी.' },
+  'Loading your data…': { hi: 'आपका डेटा लोड हो रहा है…', mr: 'तुमचा डेटा लोड होत आहे…' },
+  'Your latest data could not be loaded. You may be seeing what was saved on this phone earlier.': { hi: 'आपका ताज़ा डेटा लोड नहीं हो सका। हो सकता है आप इस फ़ोन पर पहले सहेजी गई जानकारी देख रहे हों।', mr: 'तुमचा ताजा डेटा लोड होऊ शकला नाही. तुम्हाला कदाचित या फोनवर आधी जतन केलेली माहिती दिसत असेल.' },
+  'The assistant could not answer just now. Please try again in a few minutes.': { hi: 'सहायक अभी जवाब नहीं दे सका। कृपया कुछ मिनट बाद फिर कोशिश करें।', mr: 'सहाय्यक आत्ता उत्तर देऊ शकला नाही. कृपया काही मिनिटांनी पुन्हा प्रयत्न करा.' },
+  'The assistant is switched off on this server. Prices are under Market Intelligence, and buyers’ bids are on each lot’s page.': { hi: 'इस सर्वर पर सहायक बंद है। भाव "बाज़ार जानकारी" में हैं, और खरीदारों की बोलियाँ हर लॉट के पेज पर हैं।', mr: 'या सर्व्हरवर सहाय्यक बंद आहे. भाव "बाजार माहिती" मध्ये आहेत आणि खरेदीदारांच्या बोली प्रत्येक लॉटच्या पानावर आहेत.' },
+  'No lots are listed right now.': { hi: 'अभी कोई लॉट सूचीबद्ध नहीं है।', mr: 'सध्या कोणताही लॉट नोंदवलेला नाही.' },
+  'New lots from farmers appear here.': { hi: 'किसानों के नए लॉट यहाँ दिखेंगे।', mr: 'शेतकऱ्यांचे नवे लॉट येथे दिसतील.' },
+  'No market alerts right now.': { hi: 'अभी कोई बाज़ार अलर्ट नहीं है।', mr: 'सध्या कोणतीही बाजार सूचना नाही.' },
+  'No verified farmers or FPOs are listed yet.': { hi: 'अभी कोई सत्यापित किसान या FPO सूचीबद्ध नहीं है।', mr: 'अद्याप कोणताही सत्यापित शेतकरी किंवा FPO नोंदवलेला नाही.' },
+  'Farmers’ lots are under Browse Lots.': { hi: 'किसानों के लॉट "लॉट देखें" में हैं।', mr: 'शेतकऱ्यांचे लॉट "लॉट पहा" मध्ये आहेत.' },
+  'No verified buyers are listed yet.': { hi: 'अभी कोई सत्यापित खरीदार सूचीबद्ध नहीं है।', mr: 'अद्याप कोणताही सत्यापित खरेदीदार नोंदवलेला नाही.' },
+  'No checks yet. Your earlier checks appear here.': { hi: 'अभी कोई जाँच नहीं। आपकी पिछली जाँचें यहाँ दिखेंगी।', mr: 'अद्याप तपासणी नाही. तुमच्या आधीच्या तपासण्या येथे दिसतील.' },
+  'No member sales to show yet.': { hi: 'अभी दिखाने के लिए किसी सदस्य की बिक्री नहीं है।', mr: 'दाखवण्यासाठी अद्याप सदस्यांची विक्री नाही.' },
+  'No paid orders yet. What you spend appears here.': { hi: 'अभी कोई भुगतान किया हुआ ऑर्डर नहीं। आपका खर्च यहाँ दिखेगा।', mr: 'अद्याप पैसे दिलेली ऑर्डर नाही. तुमचा खर्च येथे दिसेल.' },
+  'No paid sales yet. What you earn appears here.': { hi: 'अभी कोई भुगतान मिली बिक्री नहीं। आपकी कमाई यहाँ दिखेगी।', mr: 'अद्याप पैसे मिळालेली विक्री नाही. तुमची कमाई येथे दिसेल.' },
+  'No member lots have been pooled yet.': { hi: 'अभी किसी सदस्य का लॉट इकट्ठा नहीं हुआ है।', mr: 'अद्याप सदस्यांचे लॉट एकत्र केलेले नाहीत.' },
+  'No pooling rounds are open right now.': { hi: 'अभी कोई पूलिंग राउंड खुला नहीं है।', mr: 'सध्या कोणतीही एकत्रीकरण फेरी सुरू नाही.' },
+  'No FPO is set up here yet.': { hi: 'यहाँ अभी कोई FPO नहीं जोड़ा गया है।', mr: 'येथे अद्याप कोणताही FPO जोडलेला नाही.' },
+  'No recommendation yet': { hi: 'अभी कोई सुझाव नहीं', mr: 'अद्याप शिफारस नाही' },
+  'There is no recent price for this crop here. Bids from buyers appear on the lot’s own page.': { hi: 'यहाँ इस फसल का कोई ताज़ा भाव नहीं है। खरीदारों की बोलियाँ लॉट के अपने पेज पर दिखती हैं।', mr: 'येथे या पिकाचा ताजा भाव नाही. खरेदीदारांच्या बोली लॉटच्या स्वतःच्या पानावर दिसतात.' },
+  'Open this lot': { hi: 'यह लॉट खोलें', mr: 'हा लॉट उघडा' },
+  'No shared trips are planned right now.': { hi: 'अभी कोई साझा ट्रिप तय नहीं है।', mr: 'सध्या कोणतीही सामायिक फेरी ठरलेली नाही.' },
+  'No transport providers are listed yet.': { hi: 'अभी कोई परिवहन सेवा सूचीबद्ध नहीं है।', mr: 'अद्याप कोणतीही वाहतूक सेवा नोंदवलेली नाही.' },
+  'No storage places are listed yet.': { hi: 'अभी कोई भंडारण जगह सूचीबद्ध नहीं है।', mr: 'अद्याप कोणतीही साठवण जागा नोंदवलेली नाही.' },
+  'Sorted by distance from {place}': { hi: '{place} से दूरी के हिसाब से क्रम में', mr: '{place} पासूनच्या अंतरानुसार क्रमाने' },
+  'You have no lots yet.': { hi: 'आपका अभी कोई लॉट नहीं है।', mr: 'तुमचा अद्याप एकही लॉट नाही.' },
+  'Photo added': { hi: 'फ़ोटो जोड़ी गई', mr: 'फोटो जोडला' },
+  'Prices could not be loaded.': { hi: 'भाव लोड नहीं हो सके।', mr: 'भाव लोड होऊ शकले नाहीत.' },
+  'Photo grading is switched off on this server.': { hi: 'इस सर्वर पर फ़ोटो से ग्रेडिंग बंद है।', mr: 'या सर्व्हरवर फोटोवरून ग्रेडिंग बंद आहे.' },
+  'Locating…': { hi: 'जगह ढूँढ रहे हैं…', mr: 'ठिकाण शोधत आहे…' },
+  'Not loaded yet.': { hi: 'अभी लोड नहीं हुआ।', mr: 'अद्याप लोड झाले नाही.' },
   'Alert triggers': { hi: 'अलर्ट बजे', mr: 'अलर्ट वाजले' },
   'Enter the 6-digit code.': { hi: '6 अंकों का कोड डालें।', mr: '6 अंकी कोड टाका.' },
   'Email me a code instead': { hi: 'इसके बजाय ईमेल पर कोड भेजें', mr: 'त्याऐवजी ईमेलवर कोड पाठवा' },
@@ -1453,6 +1483,19 @@ export function dateText(str) {
   /** @type {Intl.DateTimeFormatOptions} */
   const options = day === null ? { month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric' };
   return new Intl.DateTimeFormat(`${LOCALES[code]}-u-nu-latn`, { ...options, timeZone: 'UTC' }).format(new Date(Date.UTC(year, month, day ?? 1)));
+}
+
+/**
+ * A moment in the reader's own time zone and language, digits 0-9: "23 Dec, 11:07 am". '' when it is not a date.
+ * Outside English the clock is the 24-hour one: several of these languages have no short "am" and "pm" that people use.
+ * @param {string | number | Date} value @param {Intl.DateTimeFormatOptions} [options]
+ */
+export function localDate(value, options = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  const code = currentLangCode();
+  if (code === 'en') return d.toLocaleString('en-IN', options);
+  return new Intl.DateTimeFormat(`${LOCALES[code]}-u-nu-latn`, options.hour ? { ...options, hourCycle: 'h23' } : options).format(d);
 }
 
 // Words inside a measure such as "1,200 qtl/month" or "Mini Truck (3 tonne) · 8 km away".

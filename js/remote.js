@@ -13,6 +13,7 @@ import { disablePush } from './push.js';
 import { applyProductionMode } from './production.js';
 
 const POLL_MS = 60000;   // safety net only: the live stream below is the primary channel
+const FIRST_PAINT_MS = 500;      // how long the first page waits for the account's data before it opens without it
 let pullTimer = null;
 let pollTimer = null;
 let started = false;
@@ -53,13 +54,44 @@ export function liveTrips() {
 // notify=true is for background polls: if someone else's action changed what we show, tell the app to
 // re-render. Pulls that follow our own writes stay quiet — the page already shows the optimistic result.
 export async function pull({ notify = false } = {}) {
-  if (!isRemote() || busy()) return;      // never let the server's older view overwrite changes it has not seen yet
+  if (!isRemote()) return;
+  if (busy()) {                           // never let the server's older view overwrite changes it has not seen yet
+    if (!synced && !flushing) setPhase('error');
+    return;
+  }
   const before = signature();
-  const snap = await api.get('api/sync');
+  if (phase === 'idle') setPhase('loading');      // a retry in the background leaves "could not load" standing until it succeeds
+  const who = store.get().user?.id;
+  let snap;
+  for (let tries = 0; ; tries += 1) {
+    const changes = api.changes;
+    try { snap = await api.get('api/sync'); } catch (e) { if (store.get().user?.id === who) setPhase('error'); throw e; }
+    if (store.get().user?.id !== who) return;           // someone else signed in while this was on its way
+    if (busy()) { schedulePull(1500); return; }         // a change was made meanwhile and is still being sent
+    if (api.changes === changes || tries === 2) break;  // something was saved after the server read its copy: ask again
+  }
   const unreadBefore = store.get().remote.unreadChats;
   store.applyServerState(snap);
   if (store.get().remote.unreadChats !== unreadBefore) emit('km:unread');
+  setPhase('ready');
   if (notify && signature() !== before) emit('km:synced');
+}
+
+// Has this account's data arrived since the page opened? Screens say "loading", "nothing here" or "could not load" from this.
+/** @typedef {'idle' | 'loading' | 'ready' | 'error'} SyncPhase */
+/** @type {SyncPhase} */
+let phase = 'idle';
+let synced = false;
+export const syncPhase = () => phase;
+export const hasSynced = () => synced;
+/** @param {SyncPhase} next */
+function setPhase(next) {
+  if (next === phase) return;
+  const first = !synced;            // what the screens show changes only until the first copy is here
+  phase = next;
+  if (next === 'ready') synced = true;
+  if (next === 'idle') synced = false;
+  emit('km:sync-state', { phase, first });
 }
 
 // What a page could be showing that someone else's action may have changed.
@@ -303,8 +335,9 @@ export async function initRemote() {
   if (isRemote()) {
     connectLive();
     loadOutbox();
-    await flushOutbox();
-    try { await pull(); } catch (e) { if (!(e instanceof ApiError) || e.status !== 401) console.error('initial sync failed', e); }
+    const first = flushOutbox().then(() => pull()).catch((e) => { if (!(e instanceof ApiError) || e.status !== 401) console.error('initial sync failed', e); });
+    // On a slow connection the page opens with what this phone already has, and says that the rest is on its way.
+    await Promise.race([first, new Promise((r) => setTimeout(r, FIRST_PAINT_MS))]);
   } else if (api.online && store.get().user && !api.token) {
     // Signed in locally from an earlier offline session, but a backend is available now: keep working locally.
   }
@@ -337,8 +370,9 @@ async function startSession(answer) {
   store.clearUserData();
   store.login(user);
   loadOutbox();
-  await flushOutbox();
-  await pull();
+  setPhase('idle');
+  const first = flushOutbox().then(() => pull()).catch((e) => console.error('first sync failed', e));      // signed in all the same: the page says what is missing
+  await Promise.race([first, new Promise((r) => setTimeout(r, FIRST_PAINT_MS))]);
   resetLive();
   connectLive();
   return user;
@@ -363,6 +397,7 @@ async function signOut(expired) {
   if (hadToken) await Promise.race([disablePush().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
   if (hadToken && !expired) { try { await api.post('api/auth/logout'); } catch { /* already gone */ } }
   api.setToken(null);
+  setPhase('idle');
   emit('km:signed-out');
   if (hadToken) store.clearUserData(); else store.logout();
   if (expired) {

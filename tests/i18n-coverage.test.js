@@ -110,3 +110,8 @@ test('no page writes a unit in English next to a number it shows', () => {
   }
   assert.deepEqual(offenders, []);
 });
+
+test('dates and times follow the language: no page formats them for English readers only', () => {
+  const offenders = sources.filter((f) => !f.endsWith('i18n.js') && /toLocale(Date|Time)?String\('en-IN', \{ (day|month|hour|year)/.test(fs.readFileSync(f, 'utf8')));
+  assert.deepEqual(offenders.map((f) => path.relative(ROOT, f)), []);
+});

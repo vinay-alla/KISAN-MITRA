@@ -16,7 +16,7 @@ export async function codeFor(number) {
   throw new Error(`no new code was sent to ${number}`);
 }
 
-export async function signUp(page, app, role, name, first, company) {
+export async function signUp(page, app, role, name, first, company, fpo) {
   const number = phone(first);
   await page.goto(`${app}#/login`);
   await page.locator(`[data-role="${role}"]`).click();
@@ -24,6 +24,7 @@ export async function signUp(page, app, role, name, first, company) {
   await page.locator('#lf-name').fill(name);
   await page.locator('#lf-phone').fill(number);
   if (company) await page.locator('#lf-company').fill(company);
+  if (fpo) await page.locator('#lf-fpo').fill(fpo);
   await page.locator('#lf-password').fill('e2e-secret1');
   await page.locator('#lf-password2').fill('e2e-secret1');
   if (await page.locator('#lf-policy').count()) await page.locator('#lf-policy').check();          // a server that asks for the privacy notice to be accepted

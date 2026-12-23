@@ -9,6 +9,7 @@ import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
 import { clamp, distanceKm, esc, fmtKm, inr, money, toNumber } from '../util.js';
 import { card, pageWrap, stars, telHref, wireLocateButton } from './shared.js';
+import { emptyHtml } from './states.js';
 
 /* ---------------- LOGISTICS: TRANSPORT & STORAGE ---------------- */
 
@@ -149,7 +150,7 @@ function sharedTripsHtml() {
   const bookings = store.get().sharedTripBookings;
   return `
     ${card(`<div class="flex gap-2 text-sm">${icon('info', 'w-4 h-4 text-primary shrink-0 mt-0.5')}<span>${t('Share one truck with other farmers heading to the same mandi. The trip cost is split across every quintal on board, so your cost per quintal falls as the truck fills.')}</span></div>`, 'p-3')}
-    ${liveTrips().map((trip) => sharedTripCardHtml(trip, bookings[trip.id])).join('')}`;
+    ${liveTrips().map((trip) => sharedTripCardHtml(trip, bookings[trip.id])).join('') || emptyHtml(t('No shared trips are planned right now.'), { iconName: 'truck', always: true })}`;
 }
 
 function wireSharedTrips(root, rerender) {
@@ -285,6 +286,10 @@ export function renderLogistics() {
       list.innerHTML = tab === 'transport'
         ? transportItems.map((p) => transportCard(p, isBooked('transport', p.name), userCoords ? sampleText(fmtKm(distanceKm(userCoords.lat, userCoords.lon, p.lat, p.lon))) : null)).join('')
         : storageCalculatorHtml() + storageItems.map((s) => storageCard(s, isBooked('storage', s.name), userCoords ? sampleText(fmtKm(distanceKm(userCoords.lat, userCoords.lon, s.lat, s.lon))) : null)).join('');
+      if (!(tab === 'transport' ? transportItems : storageItems).length) {
+        list.innerHTML = emptyHtml(tab === 'transport' ? t('No transport providers are listed yet.') : t('No storage places are listed yet.'), { iconName: 'truck', always: true });
+        return;
+      }
       if (tab === 'storage') wireStorageCalculator(list);
 
       list.querySelectorAll('[data-book-transport]').forEach((btn) => btn.addEventListener('click', () => {
@@ -333,7 +338,7 @@ export function renderLogistics() {
     const statusEl = root.querySelector('#logistics-locate-status');
     wireLocateButton(root.querySelector('#logistics-locate'), ({ location, lat, lon }) => {
       userCoords = { lat, lon };
-      statusEl.textContent = `Sorted by distance from ${location}`;
+      statusEl.textContent = tf('Sorted by distance from {place}', { place: names(location) });
       statusEl.classList.remove('hidden');
       render();
     });

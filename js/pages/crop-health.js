@@ -2,18 +2,19 @@
 // Check crop health: send a leaf or plant photo, see what might be wrong and what to do first.
 import { api, pictureSrc } from '../api.js';
 import * as D from '../data.js';
-import { t } from '../i18n.js';
+import { t, localDate } from '../i18n.js';
 import { icon } from '../icons.js';
 import { isRemote } from '../remote.js';
 import { toast } from '../ui.js';
 import { esc } from '../util.js';
 import { card, compactImageDataUrl, pageWrap, sectionHead, uploadBox, wireUpload } from './shared.js';
+import { emptyHtml, errorHtml, loader, loadingHtml } from './states.js';
 
 const CROPS = D.COMMODITIES.map((c) => c.name);
 const KCC_PHONE = '18001801551';               // Kisan Call Centre (toll free)
 const KVK_PORTAL = 'https://kvk.icar.gov.in/'; // ICAR directory of Krishi Vigyan Kendras
 const CONFIDENCE = { low: 'Low confidence', medium: 'Medium confidence', high: 'High confidence' };
-const day = (iso) => (Number.isNaN(Date.parse(iso)) ? '' : new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }));
+const day = (iso) => localDate(iso, { day: 'numeric', month: 'short', year: 'numeric' });
 
 // The example used when there is no server at all (the static demo).
 export function demoCheck(crop) {
@@ -93,7 +94,7 @@ export function renderCropHealth() {
       if (!isRemote()) { historyBox.innerHTML = `<p class="text-xs text-muted-foreground">${t('History is saved when the app is connected to the Kisan Mitra server.')}</p>`; return; }
       historyBox.innerHTML = `<h2 class="font-extrabold mb-2">${t('Your earlier checks')}</h2>${card(checks.length
         ? `<ul>${checks.map(historyItemHtml).join('')}</ul>`
-        : `<p class="text-sm text-muted-foreground">${t('Nothing yet.')}</p>`)}`;
+        : '')}`;
       historyBox.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {
         const check = checks.find((c) => c.id === Number(b.dataset.open));
         if (!check) return;
@@ -106,12 +107,11 @@ export function renderCropHealth() {
       }));
     }
 
-    async function load() {
-      if (isRemote()) {
-        try { checks = (await api.get('api/crop-health')).checks; } catch { /* keep what we have */ }
-      }
-      if (historyBox.isConnected) drawHistory();
-    }
+    const loadHistory = loader(historyBox, () => api.get('api/crop-health'), (r) => {
+      checks = r.checks;
+      if (checks.length) drawHistory(); else historyBox.innerHTML = emptyHtml(t('No checks yet. Your earlier checks appear here.'), { iconName: 'camera' });
+    });
+    const load = async (options) => { if (isRemote()) await loadHistory(options); else drawHistory(); };
 
     const input = wireUpload(root.querySelector('#ch-upload'), 'ch-file');
     input.addEventListener('change', async () => {
@@ -120,7 +120,7 @@ export function renderCropHealth() {
       if (!file) return;
       if (!file.type.startsWith('image/')) { toast('Please choose an image file.', { tone: 'error', icon: 'camera' }); return; }
       const crop = root.querySelector('#ch-crop').value;
-      resultBox.innerHTML = card(`<div class="flex items-center gap-2 text-primary font-semibold text-sm"><span class="spinner inline-block w-4 h-4 border-2 border-primary border-t-transparent rounded-full"></span>${t('Looking at the photo…')}</div>`);
+      resultBox.innerHTML = loadingHtml(t('Looking at the photo…'));
       if (!isRemote()) { resultBox.innerHTML = resultHtml(demoCheck(crop)); return; }
       try {
         // Redrawn through a canvas: smaller, and without the location data phone photos carry.
@@ -129,13 +129,12 @@ export function renderCropHealth() {
         if (!image?.startsWith('data:image/jpeg') || !thumbnail?.startsWith('data:image/jpeg')) throw new Error(t('This photo could not be read. Try another one.'));
         const { check } = await api.post('api/crop-health', { crop, image, thumbnail });
         if (resultBox.isConnected) resultBox.innerHTML = resultHtml(check);
-        await load();
+        await load({ quiet: true });
       } catch (e) {
-        if (resultBox.isConnected) resultBox.innerHTML = card(`<p class="text-sm font-semibold text-destructive">${esc(t(e.message))}</p>`);
+        if (resultBox.isConnected) resultBox.innerHTML = errorHtml(t(e.message), { retry: false });
       }
     });
 
-    drawHistory();
     load();
   }
 

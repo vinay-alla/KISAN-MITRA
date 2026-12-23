@@ -1,7 +1,7 @@
 // @ts-check
 // The grievances page.
 import { api } from '../api.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, localDate } from '../i18n.js';
 import { icon } from '../icons.js';
 import { GRIEVANCE_STATUSES, nextGrievanceStatus } from '../logic.js';
 import { isRemote } from '../remote.js';
@@ -9,6 +9,7 @@ import { store } from '../store.js';
 import { toast } from '../ui.js';
 import { esc } from '../util.js';
 import { card, grievanceOwner, openGrievanceModal, pageWrap, sectionHead } from './shared.js';
+import { syncedEmptyHtml } from './states.js';
 
 /* ---------------- GRIEVANCE CENTRE ---------------- */
 // Persisted per account. There is no real support desk in this prototype, so the
@@ -21,7 +22,7 @@ function myGrievances() {
 }
 function grievanceWhen(iso) {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return localDate(d);
 }
 
 export function renderGrievances() {
@@ -79,12 +80,7 @@ export function renderGrievances() {
       const open = items.filter((g) => g.status !== 'Resolved').length;
       const stat = (n, label) => `<div class="card p-3 text-center"><div class="text-xl font-extrabold">${n}</div><div class="text-[10px] font-semibold text-muted-foreground">${t(label)}</div></div>`;
       stats.innerHTML = stat(items.length, 'Raised') + stat(open, 'Open') + stat(items.length - open, 'Resolved');
-      list.innerHTML = items.length ? items.map(cardHtml).join('') : card(`
-        <div class="text-center py-6">
-          <div class="mx-auto w-14 h-14 rounded-full bg-primary-light flex items-center justify-center text-primary mb-3">${icon('shield', 'w-6 h-6')}</div>
-          <div class="font-bold">${t('No grievances raised')}</div>
-          <p class="text-sm text-muted-foreground mt-1">${t('If a payment is late or a buyer is unreachable, raise it here and track it.')}</p>
-        </div>`);
+      list.innerHTML = items.length ? items.map(cardHtml).join('') : syncedEmptyHtml(t('No grievances raised'), { iconName: 'shield', detail: t('If a payment is late or a buyer is unreachable, raise it here and track it.') });
       list.querySelectorAll('[data-advance]').forEach((btn) => btn.addEventListener('click', () => {
         const g = items.find((x) => x.id === btn.dataset.advance);
         const next = g && nextGrievanceStatus(g.status);

@@ -5,6 +5,7 @@ import { t, names, sampleText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { esc } from '../util.js';
 import { navigateTo, pageWrap, sectionHead, stars } from './shared.js';
+import { emptyHtml } from './states.js';
 
 /* ---------------- BUYER: VERIFIED FARMERS & FPOS ---------------- */
 
@@ -27,7 +28,7 @@ export function renderFarmerSuppliers() {
           <div class="flex gap-1.5 flex-wrap mt-2">${s.crops.map((c) => `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">${esc(t(c))}</span>`).join('')}</div>
           <div class="text-xs text-muted-foreground mt-2">${t('Volume:')} <b class="text-foreground">${esc(sampleText(s.volume))}</b></div>
           <button data-view="${esc(s.name)}" class="w-full mt-3 border border-primary text-primary text-sm font-bold py-2 rounded-lg hover:bg-primary-light transition">${t('View Their Lots')}</button>
-        </div>`).join('')}
+        </div>`).join('') || emptyHtml(t('No verified farmers or FPOs are listed yet.'), { iconName: 'users', always: true, detail: t('Farmers’ lots are under Browse Lots.') })}
     </div>
   `);
 

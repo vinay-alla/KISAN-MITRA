@@ -2,18 +2,19 @@
 // Price alerts: create, pause, delete, see what has fired, and turn on push notifications.
 import { api } from '../api.js';
 import * as D from '../data.js';
-import { t, tf, names } from '../i18n.js';
+import { t, tf, names, localDate } from '../i18n.js';
 import { icon } from '../icons.js';
 import { currentSubscription, disablePush, enablePush, pushSupported } from '../push.js';
 import { isRemote } from '../remote.js';
 import { toast } from '../ui.js';
 import { esc, inr, toNumber } from '../util.js';
 import { card, pageWrap, sectionHead } from './shared.js';
+import { emptyHtml, loader } from './states.js';
 
 const CROPS = D.COMMODITIES.map((c) => c.name);
 const day = (value) => (typeof value === 'string' ? value.slice(0, 10) : '');
 // The phone's own date and time, not UTC.
-const localTime = (iso) => (Number.isNaN(Date.parse(iso)) ? '' : new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
+const localTime = (iso) => localDate(iso);
 const field = 'w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1';
 const labelClass = 'block text-xs font-bold text-muted-foreground mt-3';
 
@@ -81,23 +82,20 @@ export function renderAlerts() {
     if (!isRemote()) { message(t('Price alerts need a connection to the Kisan Mitra server.')); return; }
     let places = [];
 
-    async function load() {
-      let data;
-      try { data = await api.get('api/alerts'); } catch (e) { message(e.message); return; }
-      if (!list.isConnected) return;      // the user has moved to another page
+    const load = loader(list, () => api.get('api/alerts'), (data) => {
       root.querySelector('#alert-notes').innerHTML = statusNotesHtml(data);
-      list.innerHTML = data.alerts.length ? data.alerts.map(alertHtml).join('') : card(`<p class="text-sm text-muted-foreground text-center py-4">${esc(t('No alerts yet. Set one above.'))}</p>`);
+      list.innerHTML = data.alerts.length ? data.alerts.map(alertHtml).join('') : emptyHtml(t('No alerts yet. Set one above.'), { iconName: 'bell' });
       root.querySelector('#alert-history').innerHTML = `<h2 class="font-extrabold mb-2">${esc(t('Alerts that have fired'))}</h2>${card(data.history.length
         ? `<ul>${data.history.map(historyHtml).join('')}</ul>`
         : `<p class="text-sm text-muted-foreground">${esc(t('Nothing yet.'))}</p>`)}`;
       list.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
-        try { await api.patch(`api/alerts/${encodeURIComponent(b.dataset.toggle)}`, { status: b.dataset.status }); await load(); } catch (e) { toast(e.message, { tone: 'error' }); }
+        try { await api.patch(`api/alerts/${encodeURIComponent(b.dataset.toggle)}`, { status: b.dataset.status }); await load({ quiet: true }); } catch (e) { toast(e.message, { tone: 'error' }); }
       }));
       list.querySelectorAll('[data-delete]').forEach((b) => b.addEventListener('click', async () => {
         if (!window.confirm(t('Delete this alert?'))) return;
-        try { await api.del(`api/alerts/${encodeURIComponent(b.dataset.delete)}`); await load(); } catch (e) { toast(e.message, { tone: 'error' }); }
+        try { await api.del(`api/alerts/${encodeURIComponent(b.dataset.delete)}`); await load({ quiet: true }); } catch (e) { toast(e.message, { tone: 'error' }); }
       }));
-    }
+    });
 
     function drawForm() {
       let chosen = '';
@@ -164,7 +162,7 @@ export function renderAlerts() {
           const r = await api.post('api/alerts', body);
           toast(r.triggered ? 'Alert saved. It has already fired: see below.' : 'Alert saved.', { tone: 'success', icon: 'checkCircle' });
           form.querySelector('#al-price').value = '';
-          await load();
+          await load({ quiet: true });
         } catch (error) { err.textContent = error.message; }
       });
     }
@@ -192,7 +190,7 @@ export function renderAlerts() {
       });
     }
 
-    const refresh = () => { if (!list.isConnected) { window.removeEventListener('km:unread', refresh); return; } load(); };
+    const refresh = () => { if (!list.isConnected) { window.removeEventListener('km:unread', refresh); return; } load({ quiet: true }); };
     window.addEventListener('km:unread', refresh);
     message(t('Loading…'));
     api.get('api/alerts/places').then((r) => { places = r.places || []; if (list.isConnected) drawForm(); }).catch((e) => message(e.message));

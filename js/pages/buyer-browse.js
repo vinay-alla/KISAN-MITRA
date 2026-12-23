@@ -10,6 +10,7 @@ import { esc, inr, newId, toNumber } from '../util.js';
 import { chatButtonHtml, wireChatButtons } from './chats.js';
 import { openContractOffer } from './contracts.js';
 import { cropBadge, currentBuyer, navigateTo, pageWrap, reputationChipHtml, sectionHead } from './shared.js';
+import { emptyHtml, syncedEmptyHtml } from './states.js';
 
 /* ---------------- BUYER: BROWSE LOTS ---------------- */
 
@@ -66,7 +67,7 @@ export function renderBrowseLots() {
     const list = root.querySelector('#lots-browse-list');
     function render() {
       const items = marketLots().filter((l) => (crop === 'All' || l.crop === crop) && (!farmerFilter || l.farmer === farmerFilter || l.fpo === farmerFilter));
-      list.innerHTML = items.map(lotHtml).join('') || `<p class="text-center text-muted-foreground py-8">${t('No lots match your filters.')}</p>`;
+      list.innerHTML = items.map(lotHtml).join('') || (marketLots().length ? emptyHtml(t('No lots match your filters.')) : syncedEmptyHtml(t('No lots are listed right now.'), { detail: t('New lots from farmers appear here.') }));
       wireChatButtons(list);
       list.querySelectorAll('[data-contract]').forEach((btn) => btn.addEventListener('click', () => openContractOffer(marketLots().find((x) => x.id === btn.dataset.contract))));
       list.querySelectorAll('[data-offer]').forEach((btn) => btn.addEventListener('click', () => {

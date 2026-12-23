@@ -1,13 +1,14 @@
 // @ts-check
 // Farmer–buyer chat: the list, one conversation, and the "Chat" buttons other pages use.
 import { api, pictureSrc } from '../api.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, localDate } from '../i18n.js';
 import { icon } from '../icons.js';
 import { isRemote, pendingChats, refreshChatUnread } from '../remote.js';
 import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
 import { esc, newId } from '../util.js';
 import { card, compactImageDataUrl, navigateTo, pageWrap, sectionHead } from './shared.js';
+import { emptyHtml, errorHtml, loader, loadingHtml } from './states.js';
 
 export const QUICK_REPLIES = { price_final: 'Price is final', tomorrow: 'Can deliver tomorrow', send_photo: 'Send photo' };
 const IMAGE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
@@ -16,7 +17,7 @@ const IMAGE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
 const seen = new Map();
 const drafts = new Map();
 
-const clock = (iso) => (Number.isNaN(Date.parse(iso)) ? '' : new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
+const clock = (iso) => localDate(iso);
 const aboutText = (c) => `${t(c.crop)} · ${c.ref}`;
 
 export function previewText(last) {
@@ -82,15 +83,11 @@ export function renderChats() {
     const list = root.querySelector('#chat-list');
     const message = (text) => { list.innerHTML = card(`<p class="text-sm text-muted-foreground text-center py-4">${esc(text)}</p>`); };
     if (!isRemote()) { message(t('Chat needs a connection to the Kisan Mitra server.')); return; }
-    async function load() {
-      let data;
-      try { data = await api.get('api/chats'); } catch (e) { message(e.message); return; }
-      if (!list.isConnected) return;
+    const load = loader(list, () => api.get('api/chats'), (data) => {
       refreshChatUnread(data.unread);
-      if (data.chats.length) list.innerHTML = data.chats.map(chatRowHtml).join('');
-      else message(t('No chats yet. Use the Chat button on a bid, lot or order.'));
-    }
-    listen(list, () => load());
+      list.innerHTML = data.chats.length ? data.chats.map(chatRowHtml).join('') : emptyHtml(t('No chats yet. Use the Chat button on a bid, lot or order.'), { iconName: 'message' });
+    });
+    listen(list, () => load({ quiet: true }));
     load();
   }
 
@@ -264,7 +261,9 @@ export function renderChat(rawId) {
         }
       } catch (e) {
         if (!thread.isConnected) return;
-        if (known().chat) { paintHead(); paintComposer(); paint(); } else head.innerHTML = note(e.message);
+        if (known().chat) { paintHead(); paintComposer(); paint(); return; }
+        thread.innerHTML = `<li>${errorHtml(t(e.message))}</li>`;
+        thread.querySelector('[data-retry]')?.addEventListener('click', () => { opening(); load(); });
       } finally {
         loading = false;
         if (again && thread.isConnected) { again = false; load(); }
@@ -276,7 +275,8 @@ export function renderChat(rawId) {
       if (e.detail?.chatId && e.detail.chatId !== id) return;
       load();
     });
-    if (known().chat) { paintHead(); paintComposer(); paint({ scroll: true }); }
+    const opening = () => { head.innerHTML = note(''); thread.innerHTML = `<li>${loadingHtml()}</li>`; };
+    if (known().chat) { paintHead(); paintComposer(); paint({ scroll: true }); } else opening();
     load();
   }
 

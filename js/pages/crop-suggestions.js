@@ -6,6 +6,7 @@ import { icon } from '../icons.js';
 import { store } from '../store.js';
 import { esc, inr } from '../util.js';
 import { card, cropBadge, currentFarmer, navigateTo, pageWrap, sectionHead, trendBadge, wireLocateButton } from './shared.js';
+import { emptyHtml } from './states.js';
 
 /* ---------------- NEXT-SEASON CROP SUGGESTIONS (soil + location) ---------------- */
 
@@ -69,7 +70,7 @@ export function renderCropSuggestions() {
       </div>
     </div>
     <div class="px-4 md:px-6 mt-4 space-y-3" id="csug-list">
-      ${suggestions.length ? suggestions.map(suggestionCard).join('') : `<p class="text-center text-muted-foreground py-8">${t('No suggestions available for this season yet.')}</p>`}
+      ${suggestions.length ? suggestions.map(suggestionCard).join('') : emptyHtml(t('No suggestions available for this season yet.'))}
     </div>
   `);
 

@@ -6,6 +6,7 @@ import { icon } from '../icons.js';
 import { toast } from '../ui.js';
 import { esc } from '../util.js';
 import { openBuyerVerification, pageWrap, stars } from './shared.js';
+import { emptyHtml } from './states.js';
 
 /* ---------------- VERIFIED BUYERS ---------------- */
 
@@ -57,7 +58,7 @@ export function renderBuyers() {
     const list = root.querySelector('#buyers-list');
     function render() {
       const items = D.BUYERS.filter((b) => crop === 'All' || b.crops.includes(crop));
-      list.innerHTML = items.map(buyerHtml).join('') || `<p class="text-center text-muted-foreground py-8">${t('No buyers for this crop yet.')}</p>`;
+      list.innerHTML = items.map(buyerHtml).join('') || emptyHtml(D.BUYERS.length ? t('No buyers for this crop yet.') : t('No verified buyers are listed yet.'), { iconName: 'users', always: true });
       list.querySelectorAll('[data-quote]').forEach((btn) => btn.addEventListener('click', () => toast(tf('Quote request sent to {name}', { name: names(btn.dataset.quote) }), { tone: 'success', icon: 'checkCircle' })));
       list.querySelectorAll('[data-verify]').forEach((btn) => btn.addEventListener('click', () => openBuyerVerification(D.BUYERS.find((b) => b.id === btn.dataset.verify))));
     }

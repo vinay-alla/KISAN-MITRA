@@ -11,6 +11,7 @@ import { esc, inr } from '../util.js';
 import { advanceDue, payAdvance } from '../payments.js';
 import { chatButtonHtml, wireChatButtons } from './chats.js';
 import { openRatingModal, pageWrap, sectionHead } from './shared.js';
+import { syncedEmptyHtml } from './states.js';
 
 /* ---------------- BUYER: MY OFFERS ---------------- */
 
@@ -70,7 +71,7 @@ export function renderMyOffers() {
     const list = root.querySelector('#offers-list');
     function render() {
       const offers = store.get().offers;
-      list.innerHTML = offers.length ? offers.map(offerHtml).join('') : `<p class="text-center text-muted-foreground py-10">${t('No offers sent yet. Browse Lots to make your first offer.')}</p>`;
+      list.innerHTML = offers.length ? offers.map(offerHtml).join('') : syncedEmptyHtml(t('No offers sent yet. Browse Lots to make your first offer.'));
       wireChatButtons(list);
       list.querySelectorAll('[data-rate-farmer]').forEach((btn) => btn.addEventListener('click', () => {
         openRatingModal({ order: store.get().orders.find((x) => x.id === btn.dataset.rateFarmer), asFarmer: false, onDone: render });

@@ -11,6 +11,7 @@ import { store } from '../store.js';
 import { toast } from '../ui.js';
 import { esc } from '../util.js';
 import { SPEECH_LOCALE, navigateTo, pageWrap, speak, validLotDraft } from './shared.js';
+import { productionMode } from '../production.js';
 
 /* ---------------- AI ASSISTANT ---------------- */
 
@@ -76,6 +77,11 @@ function botReplyBuyer(text) {
 }
 
 function botReply(text) {
+  // The built-in replies quote the sample catalogue. On a real server they would be invented prices and buyers.
+  if (productionMode()) {
+    return api.ai ? t('The assistant could not answer just now. Please try again in a few minutes.')
+      : t('The assistant is switched off on this server. Prices are under Market Intelligence, and buyers’ bids are on each lot’s page.');
+  }
   if (store.get().user?.role === 'buyer') return botReplyBuyer(text);
   if (mentions(text, 'tomato') || (mentions(text, 'when') && mentions(text, 'sell')))
     return pick(
