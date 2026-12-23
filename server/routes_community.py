@@ -5,9 +5,11 @@ import time
 import urllib.parse
 import urllib.request
 
-from .core import admin_ok, audit, grievance_dict, notify, route, require_role
+from . import messages
+from .core import admin_ok, audit, grievance_dict, route, require_role
 from .db import loads
 from .ingest import recent_prices
+from .notices import tell
 from .seed import catalogue, catalogue_for
 from .util import ApiError, bad, client_id, conflict, forbidden, iso, new_id, not_found, now_ms, number, text
 
@@ -74,7 +76,8 @@ def _advance(ctx, gid, by_user, owner_only_id=None):
             raise conflict('This grievance is already resolved.', 'already_resolved')
         c.execute('UPDATE grievances SET status = ? WHERE id = ?', (nxt, gid))
         c.execute('INSERT INTO grievance_events(grievance_id, status, at, by_user) VALUES (?,?,?,?)', (gid, nxt, now, by_user))
-        notify(c, row['user_id'], 'grievance', f'Grievance {gid}: {nxt}', row['type'], '#/grievances')
+        language = messages.language_of(c, row['user_id'])
+        tell(c, row['user_id'], 'grievance', 'grievance.status.title', link='#/grievances', text=messages.word(language, row['type']), id=gid, status=nxt)
     return grievance_dict(ctx.db, ctx.db.one('SELECT * FROM grievances WHERE id = ?', (gid,)))
 
 

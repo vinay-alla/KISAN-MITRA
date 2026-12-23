@@ -127,3 +127,16 @@ test('the answer boot.js asked for early is used once, and a silent server still
     assert.equal(await api.detect(), false);
   } finally { globalThis.fetch = real; delete globalThis.kmHealth; }
 });
+
+test('what the server refuses with is shown in the chosen language, and its code is untouched', async () => {
+  const { chooseLanguage } = await import('../js/i18n.js');
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({ error: { code: 'invalid_credentials', message: 'Incorrect phone number or password.' } }) });
+  try {
+    await assert.rejects(api.post('api/auth/login', {}), { code: 'invalid_credentials', message: 'Incorrect phone number or password.' });
+    await chooseLanguage('हिंदी');
+    await assert.rejects(api.post('api/auth/login', {}), { code: 'invalid_credentials', message: 'फ़ोन नंबर या पासवर्ड गलत है।' });
+    globalThis.fetch = async () => ({ ok: false, status: 400, json: async () => ({ error: { code: 'x', message: 'toString' } }) });
+    await assert.rejects(api.get('api/x'), { message: 'toString' });
+  } finally { globalThis.fetch = real; store.setLanguage('English'); }
+});

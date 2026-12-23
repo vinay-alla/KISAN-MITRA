@@ -3,7 +3,7 @@
 // (page navigation, live weather/geocoding) still prefer the network when it's available.
 // VERSION is worked out from the contents of the app's files (`npm run build:sw`), never typed by hand: a deploy that changes any
 // file changes this line, the browser sees a new worker, and the new worker starts with a new, complete cache.
-const VERSION = 'ee255dd6e8b5';
+const VERSION = 'f2822e732528';
 const CACHE = `kisan-mitra-${VERSION}`;
 
 // Relative URLs resolve against this file's location, so the app works both at a domain

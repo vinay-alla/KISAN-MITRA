@@ -4,6 +4,8 @@
 // The app is local-first: when no backend answers (e.g. on GitHub Pages) everything keeps
 // working against localStorage. detect() decides which mode we're in at start-up.
 
+import { t, tf } from './i18n.js';
+
 const TOKEN_KEY = 'kisanmitra:token';
 const BASE_KEY = 'kisanmitra:apiBase';   // optional: backend on another origin (needs KM_CORS_ORIGIN there)
 // What is kept in place of a token when the browser holds the session in a cookie the page cannot read (server/sessions.py).
@@ -136,13 +138,13 @@ export const api = {
     try {
       res = await fetch(url(path), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     } catch {
-      throw new ApiError(0, 'network', 'Could not reach the server. Check your connection.');
+      throw new ApiError(0, 'network', t('Could not reach the server. Check your connection.'));
     }
     let data = null;
     try { data = await res.json(); } catch { /* empty or non-JSON body */ }
     if (!res.ok) {
       const e = data?.error || {};
-      const err = new ApiError(res.status, e.code || 'error', e.message || `Request failed (${res.status}).`, e.details);
+      const err = new ApiError(res.status, e.code || 'error', t(e.message) || tf('Request failed ({status}).', { status: res.status }), e.details);
       const signedOut = (res.status === 401 && ['invalid_token', 'unauthenticated'].includes(err.code))
         || (res.status === 403 && err.code === 'account_suspended');
       if (auth && token && signedOut && onUnauthorized) onUnauthorized(err);

@@ -2,7 +2,8 @@
 from datetime import date, timedelta
 
 from . import contracts, earnings, payments
-from .core import audit, lot_dict, no_ratings, notify, offer_dict, order_dict, reputations, route, require_role, NOT_SUSPENDED, refuse_suspended_party, suspension
+from .core import audit, lot_dict, no_ratings, offer_dict, order_dict, reputations, route, require_role, NOT_SUSPENDED, refuse_suspended_party, suspension
+from .notices import tell
 from .routes_auth import market_lot
 from .seed import catalogue, catalogue_for
 from .util import ApiError, bad, check_total, client_id, conflict, display_date, forbidden, iso, new_id, not_found, now_ms, number, text
@@ -104,7 +105,7 @@ def create_lot(ctx):
         # buyers who asked for this crop are told straight away
         since = now - DEMAND_DAYS * 86400 * 1000
         for buyer in c.execute("SELECT DISTINCT buyer_id FROM demands WHERE crop = ? AND status = 'Open' AND created_at >= ? LIMIT ?", (f['crop'], since, NOTIFY_LIMIT)).fetchall():
-            notify(c, buyer['buyer_id'], 'demand', f"New {f['crop']} lot matches your demand", f"{f['quantity']:g} qtl, {f['grade']}.", '#/browse')
+            tell(c, buyer['buyer_id'], 'demand', 'demand.lot.title', 'demand.lot.body', '#/browse', crop=f['crop'], quantity=f"{f['quantity']:g}", grade=f['grade'])
     audit(ctx, 'lot_create', 'lot', lot_id)
     return 201, {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (lot_id,)), file_url=ctx.file_url)}
 
@@ -227,7 +228,7 @@ def post_demand(ctx):
         name = ctx.user['company'] or ctx.user['full_name']
         for f in c.execute("SELECT DISTINCT user_id FROM lots WHERE crop = ? AND deleted_at IS NULL AND status NOT IN ('Offer Accepted','Pending Pickup','Payment Received','Sold') AND user_id != ? LIMIT ?",
                            (crop, ctx.user['id'], NOTIFY_LIMIT)).fetchall():
-            notify(c, f['user_id'], 'demand', f'A buyer wants {quantity:g} qtl of {crop}', f'{name} will pay up to ₹{price:g}/qtl.', '#/demands')
+            tell(c, f['user_id'], 'demand', 'demand.new.title', 'demand.new.body', '#/demands', crop=crop, quantity=f'{quantity:g}', buyer=name, price=f'{price:g}')
     audit(ctx, 'demand_post', 'demand', did)
     row = _demand_rows(ctx.db, 'AND d.id = ?', (did,))[0]
     return 201, {'demand': _demand_dict(row, {})}
@@ -272,7 +273,7 @@ def respond_to_demand(ctx):
         if not c.execute('INSERT INTO demand_responses(demand_id, lot_id, farmer_id, created_at) VALUES (?,?,?,?) ON CONFLICT DO NOTHING RETURNING demand_id',
                          (d['id'], lot['id'], ctx.user['id'], now_ms())).fetchone():
             raise conflict('You already offered this lot for this demand.', 'already_responded')
-        notify(c, d['buyer_id'], 'demand', f"A farmer can supply your {d['crop']} demand", f"{lot['quantity']:g} qtl, {lot['grade']}. Open Browse Lots to bid.", '#/browse')
+        tell(c, d['buyer_id'], 'demand', 'demand.supply.title', 'demand.supply.body', '#/browse', crop=d['crop'], quantity=f"{lot['quantity']:g}", grade=lot['grade'])
     return 201, {'ok': True}
 
 
@@ -328,7 +329,7 @@ def create_offer(ctx):
             (offer_id, lot_id, None if lot else listing_id, listing_id, ctx.user['id'], farmer_id, buyer_name, buyer_ref, farmer_name, crop, qty, unit, price, price * qty, now, now)).fetchone()
         if not made:
             raise conflict('You already have a pending offer on this lot. Withdraw it first.', 'duplicate_offer')
-        notify(c, farmer_id, 'offer', f'New bid on your {crop} lot', f'{buyer_name} bid ₹{price:g}/qtl for {qty:g} qtl.', f'#/lots/{lot_id}')
+        tell(c, farmer_id, 'offer', 'bid.new.title', 'bid.new.body', f'#/lots/{lot_id}', crop=crop, buyer=buyer_name, price=f'{price:g}', quantity=f'{qty:g}')
     audit(ctx, 'offer_create', 'offer', offer_id)
     return 201, {'offer': offer_dict(ctx.db.one('SELECT * FROM offers WHERE id = ?', (offer_id,)))}
 
@@ -362,7 +363,7 @@ def decline_offer(ctx):
         if o['status'] != 'Pending':
             raise conflict(f"A {o['status'].lower()} offer cannot be declined.", 'offer_closed')
         c.execute("UPDATE offers SET status = 'Declined', updated_at = ? WHERE id = ?", (now_ms(), o['id']))
-        notify(c, o['buyer_id'], 'offer', f"Your bid on {o['crop']} was declined", f"{o['farmer_name']} declined your bid.", '#/offers')
+        tell(c, o['buyer_id'], 'offer', 'bid.declined.title', 'bid.declined.body', '#/offers', crop=o['crop'], farmer=o['farmer_name'])
     return {'offer': offer_dict(ctx.db.one('SELECT * FROM offers WHERE id = ?', (ctx.params['offer_id'],)))}
 
 
@@ -410,9 +411,9 @@ def accept_option(ctx):
             c.execute("UPDATE offers SET status = 'Accepted', updated_at = ? WHERE id = ?", (now, offer['id']))
             losers = c.execute("SELECT id, buyer_id FROM offers WHERE lot_id = ? AND status = 'Pending' AND id != ?", (lot['id'], offer['id'])).fetchall()
             c.execute("UPDATE offers SET status = 'Declined', updated_at = ? WHERE lot_id = ? AND status = 'Pending'", (now, lot['id']))
-            notify(c, offer['buyer_id'], 'offer', f"Your bid on {lot['crop']} was accepted!", f'Order {order_id} is ready for pickup.' if not advance else f'Order {order_id}: pay the advance of ₹{advance / 100:,.2f} to start pickup.', '#/offers')
+            tell(c, offer['buyer_id'], 'offer', 'bid.accepted.title', 'bid.accepted.advance' if advance else 'bid.accepted.ready', '#/offers', crop=lot['crop'], order=order_id, amount=f'{(advance or 0) / 100:,.2f}')
             for loser in losers:
-                notify(c, loser['buyer_id'], 'offer', f"Another buyer won the {lot['crop']} lot", 'Your bid was not selected.', '#/offers')
+                tell(c, loser['buyer_id'], 'offer', 'bid.lost.title', 'bid.lost.body', '#/offers', crop=lot['crop'])
     audit(ctx, 'offer_accept', 'order', order_id)
     return 201, {'order': order_dict(ctx.db.one('SELECT * FROM orders WHERE id = ?', (order_id,))),
                  'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (ctx.params['lot_id'],)), file_url=ctx.file_url), 'acceptedAt': now}
@@ -438,7 +439,7 @@ def cancel_accept(ctx):
             c.execute('UPDATE orders SET deleted_at = ?, updated_at = ? WHERE id = ?', (now_ms(), now_ms(), order['id']))
             if order['offer_id']:
                 c.execute("UPDATE offers SET status = 'Pending', updated_at = ? WHERE id = ?", (now_ms(), order['offer_id']))
-                notify(c, order['buyer_id'], 'offer', f"{lot['crop']} order cancelled", 'The farmer cancelled within the 24-hour window; your bid is open again.', '#/offers')
+                tell(c, order['buyer_id'], 'offer', 'bid.reopened.title', 'bid.reopened.body', '#/offers', crop=lot['crop'])
         c.execute('UPDATE lots SET status = ?, accepted_option = NULL, accepted_at = NULL, updated_at = ? WHERE id = ?', (revert, now_ms(), lot['id']))
     audit(ctx, 'offer_cancel', 'lot', ctx.params['lot_id'])
     return {'lot': lot_dict(ctx.db.one('SELECT * FROM lots WHERE id = ?', (ctx.params['lot_id'],)), file_url=ctx.file_url)}
@@ -471,7 +472,7 @@ def rate_order(ctx):
                          ' ON CONFLICT(order_id, rater_id) DO NOTHING RETURNING id',
                          (o['id'], ctx.user['id'], ratee, stars, None if on_time is None else int(on_time), comment, now_ms())).fetchone():
             raise conflict('You have already rated this order.', 'already_rated')
-        notify(c, ratee, 'rating', f"New {stars}-star rating for order {o['id']}", comment[:120], '#/profile')
+        tell(c, ratee, 'rating', 'rating.new.title', link='#/profile', text=comment[:120], stars=stars, order=o['id'])
     audit(ctx, 'rating', 'order', ctx.params['order_id'])
     return 201, {'reputation': reputations(ctx.db, [ratee]).get(ratee)}
 
@@ -531,5 +532,5 @@ def advance_order(ctx):
             c.execute("UPDATE lots SET status = 'Payment Received', updated_at = ? WHERE id = ?", (now, o['lot_id']))
         contracts.on_order_stage(c, o['id'], target, len(stages) - 1)
         other = o['buyer_id'] if ctx.user['id'] == o['farmer_id'] else o['farmer_id']
-        notify(c, other, 'order', f"Order {o['id']}: {stages[target]}", f"{o['crop']} · {o['quantity']:g} qtl", '#/orders' if other == o['farmer_id'] else '#/offers')
+        tell(c, other, 'order', 'order.stage.title', 'order.goods', '#/orders' if other == o['farmer_id'] else '#/offers', order=o['id'], stage=stages[target], crop=o['crop'], quantity=f"{o['quantity']:g}")
     return {'order': order_dict(ctx.db.one('SELECT * FROM orders WHERE id = ?', (ctx.params['order_id'],)))}
