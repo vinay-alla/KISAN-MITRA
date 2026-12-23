@@ -54,5 +54,5 @@ A test (`server/tests/test_privacy.py`) lists every table that points at a user 
 - **Consent is recorded as a version and a time** (`users.policy_version`, `users.policy_accepted_at`); older versions of the text are not archived by the software (keep them in git).
 - **The export** covers what the server holds about the person. It does not include the other side's copy of a shared record (a partner's messages are the partner's data) and it leaves out picture bytes and KYC document files (it lists them).
 - **Keys and numbers are not encrypted in the database** (PAN, GSTIN); the database host and backups must be protected.
-- **Fonts** come from Google, **weather and place names** from Open-Meteo and OpenStreetMap, directly from the browser. Self-hosting fonts would remove one.
+- **Weather and place names** come from Open-Meteo and OpenStreetMap, directly from the browser. Fonts are served by the app itself, so opening it tells no one else.
 - **Hindi and Marathi text** is machine-assisted; the other four app languages show the English text for the notice.

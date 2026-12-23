@@ -95,7 +95,7 @@ See the table in [API.md](API.md#configuration). The ones that matter for a publ
 With demo mode off the server, worker and scheduler look over their settings before they start and refuse unsafe ones, listing every error (a `*` CORS origin, an admin key under 24 characters, a secret under 32, a half-set-up S3, Razorpay, push or SMS, live payments without a webhook secret, a service address that is not http or https).
 Softer problems (proxy settings, a missing data.gov.in key, plain-http service addresses) are printed as warnings. Run `python -m server.settings_check` with your environment loaded to see the same list without starting anything. Details in [SECURITY.md](SECURITY.md).
 
-The page is served under a strict content-security policy: scripts only from the app itself and `checkout.razorpay.com`. If you add a new outside service the browser must reach (analytics, maps), add its address to `PAGE_CSP` in `server/web.py`, or the browser will block it.
+The page is served under a strict content-security policy: scripts, styles and fonts only from the app itself, plus Razorpay's checkout when online payment is on. If you add a new outside service the browser must reach (analytics, maps), add its address to `page_policy` in `server/web.py`, or the browser will block it.
 Styles are built ahead of time: after adding or changing Tailwind classes run `npm run build:css` and commit `css/tailwind.css` (a test fails if it is out of date).
 
 ## Making someone an admin

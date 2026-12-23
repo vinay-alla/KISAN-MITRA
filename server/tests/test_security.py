@@ -8,7 +8,7 @@ from unittest import mock
 from server import settings_check
 from server.config import Config
 from server.tests.helpers import ApiTestCase
-from server.web import PAGE_CSP
+from server.web import PAGE_CSP, PAYING_PAGE_CSP
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -21,6 +21,9 @@ class Headers(ApiTestCase):
         script = next(p for p in csp.split('; ') if p.startswith('script-src'))
         self.assertNotIn("'unsafe-inline'", script)
         self.assertNotIn("'unsafe-eval'", script)
+        self.assertNotIn('unsafe', csp)                 # nor inline styles
+        self.assertNotIn('google', csp)
+        self.assertNotIn('razorpay', csp)               # this server takes no online payments
         self.assertIn("object-src 'none'", csp)
         self.assertIn("frame-ancestors 'none'", csp)
         self.assertIn("base-uri 'self'", csp)
@@ -73,7 +76,13 @@ class Page(unittest.TestCase):
         # hosts only used as links people click (not loaded by the page) need no entry
         links_only = {'www.pib.gov.in', 'kvk.icar.gov.in', 'www.w3.org', 'github.com', 'vinay-alla.github.io'}
         for host in sorted(hosts - links_only):
-            self.assertTrue(host in PAGE_CSP or host.split('.', 1)[1] in PAGE_CSP, f'{host} is used by the app but not allowed by the policy')
+            self.assertTrue(host in PAYING_PAGE_CSP or host.split('.', 1)[1] in PAYING_PAGE_CSP, f'{host} is used by the app but not allowed by the policy')
+
+    def test_only_a_server_that_takes_payments_allows_what_razorpay_needs(self):
+        self.assertIn("style-src 'self' 'unsafe-inline'", PAYING_PAGE_CSP)
+        self.assertNotIn("'unsafe-inline'", next(p for p in PAYING_PAGE_CSP.split('; ') if p.startswith('script-src')))
+        self.assertIn('https://checkout.razorpay.com', PAYING_PAGE_CSP)
+        self.assertEqual({'unsafe-eval' in p for p in (PAGE_CSP, PAYING_PAGE_CSP)}, {False})
 
     def test_the_built_stylesheet_has_every_class_the_page_uses(self):
         css = (ROOT / 'css' / 'tailwind.css').read_text(encoding='utf-8')

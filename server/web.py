@@ -48,20 +48,28 @@ SECURITY_HEADERS = {
 }
 JSON_TYPE = 'application/json; charset=utf-8'
 
-# What the page may load and talk to. No inline scripts and no eval; styles are built ahead of time (css/tailwind.css) but
-# the app writes `style="..."` attributes, hence 'unsafe-inline' for styles only. Each outside host is there for a reason:
-# fonts (Google Fonts), Razorpay Checkout (its script, its payment window and its calls), weather (Open-Meteo) and place names (OpenStreetMap).
-PAGE_CSP = '; '.join([
-    "default-src 'self'",
-    "script-src 'self' https://checkout.razorpay.com",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: blob: https://*.razorpay.com",
-    "connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org https://*.razorpay.com",
-    "frame-src https://api.razorpay.com https://checkout.razorpay.com",
-    "worker-src 'self'", "manifest-src 'self'", "media-src 'self' blob:",
-    "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
-])
+def page_policy(payments: bool) -> str:
+    """What the page may load and talk to: itself, the weather (Open-Meteo) and place names (OpenStreetMap). No inline scripts, no eval,
+    no inline styles, no fonts or styles from elsewhere.
+
+    With online payment on, Razorpay Checkout as well: its script, its window and its calls. That script writes a <style> block and style
+    attributes into the page, so inline styles (never scripts) have to be allowed on such a server, and only there."""
+    def when_paying(*hosts):
+        return ''.join(f' {h}' for h in hosts) if payments else ''
+    return '; '.join([
+        "default-src 'self'",
+        "script-src 'self'" + when_paying('https://checkout.razorpay.com'),
+        "style-src 'self'" + when_paying("'unsafe-inline'"),
+        "font-src 'self'",
+        "img-src 'self' data: blob:" + when_paying('https://*.razorpay.com'),
+        "connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org" + when_paying('https://*.razorpay.com'),
+        'frame-src ' + (when_paying('https://api.razorpay.com', 'https://checkout.razorpay.com').strip() or "'none'"),
+        "worker-src 'self'", "manifest-src 'self'", "media-src 'self' blob:",
+        "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+    ])
+
+
+PAGE_CSP, PAYING_PAGE_CSP = page_policy(False), page_policy(True)
 API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 HSTS = 'max-age=31536000; includeSubDomains'
 
@@ -162,7 +170,7 @@ class Edge:
                     extra.append((b'cache-control', b'no-store'))
                 extra += [(k.lower().encode(), v.encode()) for k, v in SECURITY_HEADERS.items() if k.lower().encode() not in have]
                 if b'content-security-policy' not in have:
-                    extra.append((b'content-security-policy', (API_CSP if is_api else PAGE_CSP).encode()))
+                    extra.append((b'content-security-policy', (API_CSP if is_api else PAYING_PAGE_CSP if self.cfg.payments_enabled else PAGE_CSP).encode()))
                 if scope.get('scheme') == 'https' or (self.cfg.trust_proxy and dict(headers).get('x-forwarded-proto', '').lower() == 'https'):
                     extra.append((b'strict-transport-security', HSTS.encode()))          # only over HTTPS: on plain HTTP it would be ignored, and a mistake could lock a test host out
                 extra += [(b'x-request-id', rid.encode()), (b'server', b'KisanMitra/2.0')] + self._cors()

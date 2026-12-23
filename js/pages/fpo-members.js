@@ -12,7 +12,7 @@ export function renderFpoMembers() {
   const F = D.FPO_INFO;
   const crops = ['All', ...new Set(D.FPO_MEMBER_LOTS.map((m) => m.crop))];
   const totalVolume = D.FPO_MEMBER_LOTS.reduce((s, m) => s + m.quantity, 0);
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/members-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-members"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Members & Pooled Lots')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Every member farmer and what they have contributed to this FPO')}</p>

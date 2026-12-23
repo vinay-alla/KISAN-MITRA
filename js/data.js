@@ -170,22 +170,18 @@ export const WEATHER_FALLBACK = {
 // Real produce photos (assets/crops) with a flat line-art fallback (icons.js) and a
 // per-crop tint — used everywhere a crop needs a visual marker.
 export const CROP_STYLE = {
-  Tomato: { icon: 'tomato', photo: './assets/crops/tomato.jpg', bg: 'hsl(4 72% 94%)', fg: 'hsl(4 68% 42%)' },
-  Onion: { icon: 'onion', photo: './assets/crops/onion.jpg', bg: 'hsl(300 32% 94%)', fg: 'hsl(300 38% 42%)' },
-  Wheat: { icon: 'wheat', photo: './assets/crops/wheat.jpg', bg: 'hsl(42 78% 91%)', fg: 'hsl(32 55% 36%)' },
-  Cotton: { icon: 'cotton', photo: './assets/crops/cotton.jpg', bg: 'hsl(210 20% 94%)', fg: 'hsl(210 15% 38%)' },
-  Soybean: { icon: 'soybean', photo: './assets/crops/soybean.jpg', bg: 'hsl(100 38% 92%)', fg: 'hsl(100 35% 30%)' },
+  Tomato: { icon: 'tomato', photo: './assets/crops/tomato.jpg' },
+  Onion: { icon: 'onion', photo: './assets/crops/onion.jpg' },
+  Wheat: { icon: 'wheat', photo: './assets/crops/wheat.jpg' },
+  Cotton: { icon: 'cotton', photo: './assets/crops/cotton.jpg' },
+  Soybean: { icon: 'soybean', photo: './assets/crops/soybean.jpg' },
 };
-export const DEFAULT_CROP_STYLE = { icon: 'leaf', bg: 'hsl(142 48% 92%)', fg: 'hsl(142 52% 34%)' };
+export const DEFAULT_CROP_STYLE = { icon: 'leaf' };
 export function cropStyle(cropName) { return CROP_STYLE[cropName] || DEFAULT_CROP_STYLE; }
 
 // Full-page hero photo for a lot's detail page, keyed by crop — only crops with a real
 // sourced photo get the photo-bg treatment; others fall back to the plain page style.
-export const LOT_HERO_IMAGES = {
-  Tomato: './assets/lots-hero.jpg',
-  Onion: './assets/onion-hero.jpg',
-  Wheat: './assets/wheat-hero.jpg',
-};
+export const LOT_HERO_CLASS = { Tomato: 'hero-lots', Onion: 'hero-onion', Wheat: 'hero-wheat' };      // css/style.css
 
 /* ---------------- NEXT-SEASON CROP PLANNING (soil + location) ---------------- */
 // Mock soil-type lookup by state — a real deployment would call a soil-health-card API

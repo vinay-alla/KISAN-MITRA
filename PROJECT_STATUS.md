@@ -162,9 +162,8 @@ No unused JavaScript or Python module found (checked by looking for any importer
 - **No outside security review or penetration test.** Own scans only: no known vulnerable packages, 0 high-severity findings, 49 medium SQL-string warnings reviewed one by one.
 - Admin has **no second factor**.
 - KYC numbers and chat content are stored **unencrypted**; no malware scan on uploads.
-- Inline `style` attributes are still allowed by the content-security policy.
+- Inline styles are still allowed on a server with online payment on, because Razorpay's checkout script needs them.
 - The GitHub Pages demo cannot send security headers and holds only sample data, but anyone can edit its in-browser data.
-- Fonts load from Google Fonts (tells Google a visitor opened the app).
 - The repository is public and `docs/` lists known defects; decide what stays public.
 - A suspended person can register again with another number.
 - Rate limits exist per number and address, but there is no network-level flood protection.

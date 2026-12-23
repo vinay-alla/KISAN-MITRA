@@ -44,7 +44,7 @@ function legalLinksHtml() {
 function renderFarmerProfile() {
   const F = currentFarmer();
   const st = store.get();
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/farmer-profile-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-farmer-profile"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Profile')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Your account, language &amp; voice preferences')}</p>

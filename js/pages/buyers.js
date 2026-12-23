@@ -12,7 +12,7 @@ import { emptyHtml } from './states.js';
 
 export function renderBuyers() {
   const crops = ['All', ...new Set(D.COMMODITIES.map((c) => c.name))];
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/buyers-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-buyers"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Verified Buyers')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Reliable buyers matched to your crops, with trust scores')}</p>

@@ -12,7 +12,7 @@ const NAMES = { hi: 'आशा पाटिल', mr: 'आशा पाटील'
 
 // Latin letters that are right in any language: names of companies and services, registration schemes, file types and the app's own ids.
 const ALLOWED = new RegExp(`\\b(?:${[
-  'Kisan Mitra', 'English', 'Anthropic', 'Claude', 'MSG91', 'Razorpay', 'Open-Meteo', 'OpenStreetMap', 'Google Fonts', 'Google', 'GitHub', 'data\\.gov\\.in',
+  'Kisan Mitra', 'English', 'Anthropic', 'Claude', 'MSG91', 'Razorpay', 'Open-Meteo', 'OpenStreetMap', 'Google', 'GitHub', 'data\\.gov\\.in',
   'FPOs?', 'PAN', 'GSTIN', 'FSSAI', 'KYC', 'SMS', 'UPI', 'OTP', 'AI', 'eNAM', 'e-NAM', 'SIH', 'MSP', 'GPS', 'CSV', 'JPG', 'PNG', 'PDF', '\\d+ ?MB',
   '(?:LOT|ORD|TXN|GRV|CT|DM|AL)-[\\w-]+', 'FM\\d+',
 ].join('|')})\\b`, 'g');

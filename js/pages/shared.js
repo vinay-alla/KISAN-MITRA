@@ -5,7 +5,7 @@ import { api, pictureSrc } from '../api.js';
 import * as D from '../data.js';
 import { forecastFor } from '../forecast.js';
 import { productionMode } from '../production.js';
-import { currentLangCode, t, tf, reasonText, names, dateText, sampleText } from '../i18n.js';
+import { currentLangCode, localDate, t, tf, reasonText, names, dateText, sampleText } from '../i18n.js';
 import { LANGS } from '../langs.js';
 import { SPEECH_LOCALE, listenError, sayAloud, stopSpeaking } from '../speech.js';
 import { icon } from '../icons.js';
@@ -13,7 +13,7 @@ import { GRIEVANCE_TYPES, currentMsp, mspGap, priceCheck, sellOrHoldAnalysis, va
 import { allLots, allOrders, endSession, isRemote, pull as pullNow } from '../remote.js';
 import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
-import { esc, initials, inr, newId, phoneKey, toNumber } from '../util.js';
+import { esc, initials, inr, newId, pct, phoneKey, toNumber } from '../util.js';
 
 /* ---------------- helpers ---------------- */
 
@@ -38,7 +38,7 @@ export function cropBadge(cropName, box = 'w-12 h-12', iconSize = 'w-6 h-6', use
   if (s.photo) {
     return `<img src="${s.photo}" alt="${esc(t(cropName))}" class="${box} rounded-xl object-cover shrink-0 ring-1 ring-black/5" />`;
   }
-  return `<div class="${box} rounded-xl flex items-center justify-center shrink-0" style="background:${s.bg};color:${s.fg}">${icon(s.icon, iconSize)}</div>`;
+  return `<div class="${box} rounded-xl flex items-center justify-center shrink-0 bg-primary-light text-primary">${icon(s.icon, iconSize)}</div>`;
 }
 
 // Small round version for inline use (chips, pills).
@@ -126,15 +126,12 @@ export function sparkline(trend, days) {
   if (!trend.length) return '';
   const min = Math.min(...trend), max = Math.max(...trend);
   const range = max - min || 1;
-  return `<div class="flex items-end gap-2 h-24">
+  return `<div class="flex items-end gap-2">
     ${trend.map((v, i) => {
-      const h = 16 + ((v - min) / range) * 64;
+      const h = 20 + ((v - min) / range) * 80;
       const isLast = i === trend.length - 1;
-      const style = isLast
-        ? `height:${h}px;background-image:linear-gradient(180deg, hsl(142 60% 42%), hsl(142 62% 30%));box-shadow:0 4px 10px -4px rgba(20,90,40,0.5)`
-        : `height:${h}px;background-image:linear-gradient(180deg, hsl(142 45% 82%), hsl(142 40% 72%))`;
       return `<div class="flex-1 flex flex-col items-center gap-1.5">
-        <div class="w-full rounded-t-md transition-all" style="${style}"></div>
+        <div class="w-full h-20 flex items-end"><div class="w-full rounded-t-md spark ${isLast ? 'spark-now' : ''} h-pct ${pct(h)}"></div></div>
         <span class="text-[10px] font-semibold ${isLast ? 'text-primary' : 'text-muted-foreground'}">${t(days[i])}</span>
       </div>`;
     }).join('')}
@@ -468,7 +465,7 @@ export function receiptModalHtml(o, farmer) {
       <p class="text-[10px] text-muted-foreground mt-3">Generated ${new Date().toLocaleString('en-IN')} · Digitally generated receipt from Kisan Mitra.</p>
       <div class="flex gap-2 mt-4">
         <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Close')}</button>
-        <button id="print-receipt" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold flex items-center justify-center gap-1.5">${icon('receipt', 'w-4 h-4')}Print / Save PDF</button>
+        <button id="print-receipt" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold flex items-center justify-center gap-1.5">${icon('receipt', 'w-4 h-4')}${t('Print or save as PDF')}</button>
       </div>
     </div>`;
 }
@@ -478,18 +475,11 @@ export function receiptModalHtml(o, farmer) {
 export function openPrintableReceipt(o, farmer) {
   const win = window.open('', '_blank');
   if (!win) { toast('Please allow pop-ups to print the receipt.', { tone: 'error', icon: 'alert' }); return; }
-  win.document.write(`<!doctype html><html><head><title>Receipt ${o.id}</title>
+  win.document.write(`<!doctype html><html lang="${document.documentElement.lang}"><head><title>${t('Receipt')} ${o.id}</title>
     <meta charset="UTF-8" />
-    <style>
-      body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:420px;margin:40px auto;color:#222;padding:0 20px}
-      h1{font-size:20px;margin-bottom:4px}
-      .row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee;font-size:14px}
-      .total{font-size:22px;font-weight:800;color:#166b2b;margin-top:16px;display:flex;justify-content:space-between;align-items:baseline}
-      .paid{display:inline-block;background:#dcfce7;color:#166b2b;font-weight:700;padding:2px 10px;border-radius:999px;font-size:12px;margin-left:8px}
-      .footer{font-size:11px;color:#888;margin-top:28px}
-    </style></head><body>
+    <link rel="stylesheet" href="${new URL('css/print.css', location.href).href}" /></head><body>
     <h1>${t('Kisan Mitra — Payment Receipt')}</h1>
-    <p>Receipt #${o.id}-RCPT<span class="paid">${t('PAID')}</span></p>
+    <p>${t('Receipt')} #${o.id}-RCPT<span class="paid">${t('PAID')}</span></p>
     <div class="row"><span>${t('Order ID')}</span><b>${o.id}</b></div>
     <div class="row"><span>${t('Lot')}</span><b>${o.lotId}</b></div>
     <div class="row"><span>${t('Crop')}</span><b>${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}</b></div>
@@ -498,11 +488,14 @@ export function openPrintableReceipt(o, farmer) {
     <div class="row"><span>${t('Rate')}</span><b>${inr(o.rate)}/${t('qtl')}</b></div>
     <div class="row"><span>${t('Order Date')}</span><b>${esc(dateText(o.date))}</b></div>
     <div class="total"><span>${t('Total Paid')}</span><span>${inr(o.amount)}</span></div>
-    <p class="footer">Generated ${new Date().toLocaleString('en-IN')} · Digitally generated receipt from Kisan Mitra.</p>
+    <p class="footer">${esc(tf('Made on {date} by Kisan Mitra. No signature is needed.', { date: localDate(new Date(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }))}</p>
     </body></html>`);
   win.document.close();
   win.focus();
-  win.print();
+  // The styles are a file (the page's policy allows no inline ones), so wait for it before printing.
+  const sheet = win.document.querySelector('link');
+  const print = () => win.print();
+  if (sheet && !sheet.sheet) { sheet.addEventListener('load', print, { once: true }); sheet.addEventListener('error', print, { once: true }); } else print();
 }
 
 /* ---------------- BUYER VERIFICATION (KYC / trust checklist) ---------------- */
@@ -533,9 +526,9 @@ function verifyRow(label, status, detail) {
 }
 
 function scoreBar(value, max = 100) {
-  const pct = Math.max(0, Math.min(100, Math.round((value / max) * 100)));
-  const tone = pct >= 85 ? 'hsl(142 55% 40%)' : pct >= 60 ? 'hsl(38 92% 54%)' : 'hsl(3 68% 48%)';
-  return `<div class="progress-track h-2 mt-1"><div class="progress-fill h-2" style="width:${pct}%;background-image:none;background-color:${tone}"></div></div>`;
+  const share = Math.max(0, Math.min(100, Math.round((value / max) * 100)));
+  const tone = share >= 85 ? 'bg-primary' : share >= 60 ? 'bg-accent' : 'bg-destructive';
+  return `<div class="progress-track h-2 mt-1"><div class="h-2 rounded-full ${tone} w-pct ${pct(share)}"></div></div>`;
 }
 
 function buyerVerificationHtml(b) {
@@ -651,7 +644,7 @@ export function renderFpoOperatorProfile() {
   const op = currentFpoOperator();
   const F = D.FPO_INFO;
   const st = store.get();
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/members-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-members"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Profile')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Your FPO account, language &amp; voice preferences')}</p>
@@ -744,7 +737,7 @@ export function renderBuyerProfile() {
   const matched = D.BUYERS.find((b) => b.name === B.company);
   const sourcingCrops = matched ? matched.crops : [...new Set(offers.map((o) => o.crop))];
 
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/buyer-profile-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-buyer-profile"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Profile')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Your business account, language &amp; voice preferences')}</p>

@@ -15,7 +15,7 @@ import { syncedEmptyHtml } from './states.js';
 /* ---------------- ORDERS ---------------- */
 
 export function renderOrders() {
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/orders-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-orders"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Orders')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Track offers from acceptance to payment')}</p>
@@ -63,7 +63,7 @@ export function renderOrders() {
         <div class="flex items-center mt-4 mb-1">
           ${D.ORDER_STAGES.map((s, i) => `
             <div class="flex-1 min-w-0 flex flex-col items-center relative">
-              ${i > 0 ? `<div class="absolute right-1/2 top-3 w-full h-0.5 ${i <= stage ? 'bg-primary' : 'bg-border'}" style="left:-50%"></div>` : ''}
+              ${i > 0 ? `<div class="absolute right-1/2 top-3 w-full h-0.5 ${i <= stage ? 'bg-primary' : 'bg-border'} -left-1/2"></div>` : ''}
               <div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold z-10 ${i <= stage ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}">${i < stage ? icon('check', 'w-3.5 h-3.5') : i + 1}</div>
               <span class="text-[9px] font-semibold text-center mt-1 w-full break-words px-0.5 ${i <= stage ? 'text-foreground' : 'text-muted-foreground'}">${esc(t(s))}</span>
             </div>`).join('')}

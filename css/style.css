@@ -1,3 +1,31 @@
+/* Fonts, served by the app itself (assets/fonts, SIL Open Font License). A browser fetches only the files a page has letters for;
+   other scripts and rare letters use the device's own fonts. The rupee sign is its own 1 KB file, because the set it comes in is 60 KB. */
+@font-face {
+  font-family: "Nunito"; font-weight: 200 1000; font-display: swap;
+  src: url("../assets/fonts/nunito-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Nunito"; font-weight: 200 1000; font-display: swap;
+  src: url("../assets/fonts/nunito-rupee.woff2") format("woff2");
+  unicode-range: U+20B9;
+}
+@font-face {
+  font-family: "Baloo 2"; font-weight: 400 800; font-display: swap;
+  src: url("../assets/fonts/baloo2-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Baloo 2"; font-weight: 400 800; font-display: swap;
+  src: url("../assets/fonts/baloo2-rupee.woff2") format("woff2");
+  unicode-range: U+20B9;
+}
+@font-face {
+  font-family: "Baloo 2"; font-weight: 400 800; font-display: swap;
+  src: url("../assets/fonts/baloo2-devanagari.woff2") format("woff2");
+  unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF;
+}
+
 :root { color-scheme: light; }
 
 * { -webkit-tap-highlight-color: transparent; }
@@ -81,6 +109,17 @@ button.bg-destructive, a.bg-destructive {
   background-size: cover;
   background-position: center bottom;
 }
+.hero-buyer-profile { background-image: url("../assets/buyer-profile-hero.jpg"); }
+.hero-buyers { background-image: url("../assets/buyers-hero.jpg"); }
+.hero-farmer-profile { background-image: url("../assets/farmer-profile-hero.jpg"); }
+.hero-fpo-agg { background-image: url("../assets/fpo-agg-hero.jpg"); }
+.hero-logistics { background-image: url("../assets/logistics-hero.jpg"); }
+.hero-lots { background-image: url("../assets/lots-hero.jpg"); }
+.hero-market { background-image: url("../assets/market-hero.jpg"); }
+.hero-members { background-image: url("../assets/members-hero.jpg"); }
+.hero-onion { background-image: url("../assets/onion-hero.jpg"); }
+.hero-orders { background-image: url("../assets/orders-hero.jpg"); }
+.hero-wheat { background-image: url("../assets/wheat-hero.jpg"); }
 .page-photo-bg::after {
   content: "";
   position: absolute;
@@ -257,3 +296,35 @@ input[type="range"] { accent-color: hsl(142 52% 34%); }
   #app-header, #bottom-nav, #toast-root, .skip-link, .no-print { display: none !important; }
   #app-main { padding-bottom: 0; max-width: none; }
 }
+
+/* ---------- values from data, without inline styles (js/util.js, pct) ---------- */
+.w-pct { width: var(--share); }
+.h-pct { height: var(--share); }
+.left-pct { left: var(--share); }
+.pct-0 { --share: 0%; } .pct-1 { --share: 1%; } .pct-2 { --share: 2%; } .pct-3 { --share: 3%; } .pct-4 { --share: 4%; }
+.pct-5 { --share: 5%; } .pct-6 { --share: 6%; } .pct-7 { --share: 7%; } .pct-8 { --share: 8%; } .pct-9 { --share: 9%; }
+.pct-10 { --share: 10%; } .pct-11 { --share: 11%; } .pct-12 { --share: 12%; } .pct-13 { --share: 13%; } .pct-14 { --share: 14%; }
+.pct-15 { --share: 15%; } .pct-16 { --share: 16%; } .pct-17 { --share: 17%; } .pct-18 { --share: 18%; } .pct-19 { --share: 19%; }
+.pct-20 { --share: 20%; } .pct-21 { --share: 21%; } .pct-22 { --share: 22%; } .pct-23 { --share: 23%; } .pct-24 { --share: 24%; }
+.pct-25 { --share: 25%; } .pct-26 { --share: 26%; } .pct-27 { --share: 27%; } .pct-28 { --share: 28%; } .pct-29 { --share: 29%; }
+.pct-30 { --share: 30%; } .pct-31 { --share: 31%; } .pct-32 { --share: 32%; } .pct-33 { --share: 33%; } .pct-34 { --share: 34%; }
+.pct-35 { --share: 35%; } .pct-36 { --share: 36%; } .pct-37 { --share: 37%; } .pct-38 { --share: 38%; } .pct-39 { --share: 39%; }
+.pct-40 { --share: 40%; } .pct-41 { --share: 41%; } .pct-42 { --share: 42%; } .pct-43 { --share: 43%; } .pct-44 { --share: 44%; }
+.pct-45 { --share: 45%; } .pct-46 { --share: 46%; } .pct-47 { --share: 47%; } .pct-48 { --share: 48%; } .pct-49 { --share: 49%; }
+.pct-50 { --share: 50%; } .pct-51 { --share: 51%; } .pct-52 { --share: 52%; } .pct-53 { --share: 53%; } .pct-54 { --share: 54%; }
+.pct-55 { --share: 55%; } .pct-56 { --share: 56%; } .pct-57 { --share: 57%; } .pct-58 { --share: 58%; } .pct-59 { --share: 59%; }
+.pct-60 { --share: 60%; } .pct-61 { --share: 61%; } .pct-62 { --share: 62%; } .pct-63 { --share: 63%; } .pct-64 { --share: 64%; }
+.pct-65 { --share: 65%; } .pct-66 { --share: 66%; } .pct-67 { --share: 67%; } .pct-68 { --share: 68%; } .pct-69 { --share: 69%; }
+.pct-70 { --share: 70%; } .pct-71 { --share: 71%; } .pct-72 { --share: 72%; } .pct-73 { --share: 73%; } .pct-74 { --share: 74%; }
+.pct-75 { --share: 75%; } .pct-76 { --share: 76%; } .pct-77 { --share: 77%; } .pct-78 { --share: 78%; } .pct-79 { --share: 79%; }
+.pct-80 { --share: 80%; } .pct-81 { --share: 81%; } .pct-82 { --share: 82%; } .pct-83 { --share: 83%; } .pct-84 { --share: 84%; }
+.pct-85 { --share: 85%; } .pct-86 { --share: 86%; } .pct-87 { --share: 87%; } .pct-88 { --share: 88%; } .pct-89 { --share: 89%; }
+.pct-90 { --share: 90%; } .pct-91 { --share: 91%; } .pct-92 { --share: 92%; } .pct-93 { --share: 93%; } .pct-94 { --share: 94%; }
+.pct-95 { --share: 95%; } .pct-96 { --share: 96%; } .pct-97 { --share: 97%; } .pct-98 { --share: 98%; } .pct-99 { --share: 99%; }
+.pct-100 { --share: 100%; }
+.spark { background-image: linear-gradient(180deg, hsl(142 45% 82%), hsl(142 40% 72%)); }
+.spark-now { background-image: linear-gradient(180deg, hsl(142 60% 42%), hsl(142 62% 30%)); box-shadow: 0 4px 10px -4px rgba(20,90,40,0.5); }
+.delay-dot-2 { animation-delay: .15s; }
+.delay-dot-3 { animation-delay: .3s; }
+#app-header { box-shadow: 0 8px 24px -14px rgba(30,25,10,0.18); }
+#bottom-nav { box-shadow: 0 -8px 24px -12px rgba(30,25,10,0.15); }

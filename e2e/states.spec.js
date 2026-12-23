@@ -162,6 +162,7 @@ test('assistant without a model on a real server: it says so, and never answers 
   const context = await browser.newContext({ storageState: await sessions('farmer'), serviceWorkers: 'block' });
   const page = await context.newPage();
   await page.goto(`${APP}#/assistant`);
+  await expect(page.locator('#chat-log > div')).toHaveCount(1);      // the greeting is there before anything is counted
   for (const question of ['When should I sell tomato?', 'What is the mandi price?', 'Which buyers are verified?']) {
     const before = await page.locator('#chat-log > div').count();
     await page.locator('#chat-input').fill(question);

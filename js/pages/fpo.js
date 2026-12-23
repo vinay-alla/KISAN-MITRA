@@ -7,7 +7,7 @@ import { poolStatus } from '../logic.js';
 import { allLots, livePools } from '../remote.js';
 import { store } from '../store.js';
 import { toast } from '../ui.js';
-import { clamp, esc, inr, money, toNumber } from '../util.js';
+import { esc, inr, money, pct, toNumber } from '../util.js';
 import { card, cropBadge, effectiveStatus, navigateTo, pageWrap } from './shared.js';
 import { emptyHtml } from './states.js';
 
@@ -35,7 +35,7 @@ function poolCardHtml(pool, joinedFpo) {
   const mine = Math.max(0, Number(store.get().poolContributions[pool.id]) || 0);
   const st = poolStatus(pool, mine);
   const available = poolableQty(pool.crop);
-  const tierMarks = pool.tiers.map((tr) => `<span class="absolute top-0 h-full w-0.5 bg-card/90" style="left:${clamp((tr.minQty / pool.targetQty) * 100, 0, 100)}%"></span>`).join('');
+  const tierMarks = pool.tiers.map((tr) => `<span class="absolute top-0 h-full w-0.5 bg-card/90 left-pct ${pct((tr.minQty / pool.targetQty) * 100)}"></span>`).join('');
   const nextLine = st.filled
     ? `<span class="text-primary font-bold">${t('Pool is full — best price unlocked.')}</span>`
     : st.next
@@ -72,7 +72,7 @@ function poolCardHtml(pool, joinedFpo) {
           <div class="text-xs font-bold ${st.uplift ? 'text-primary' : 'text-muted-foreground'}">${st.uplift ? `+${money(st.uplift)} ${t('tier bonus')}` : t('No bonus yet')}</div></div>
       </div>
       <div class="relative mt-3 h-3 rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="${pool.targetQty}" aria-valuenow="${Math.min(st.total, pool.targetQty)}" aria-label="${t('Pool filled')}">
-        <div class="h-full bg-primary rounded-full" style="width:${st.progressPct}%"></div>${tierMarks}
+        <div class="h-full bg-primary rounded-full w-pct ${pct(st.progressPct)}"></div>${tierMarks}
       </div>
       <div class="flex justify-between text-[10px] text-muted-foreground mt-1"><span>${st.total} / ${pool.targetQty} ${t('qtl')}</span><span>${pool.tiers.map((tr) => `${tr.minQty} ${t('qtl')}: +${money(tr.uplift)}`).join(' · ')}</span></div>
       <p class="text-xs mt-2">${nextLine}</p>
@@ -119,7 +119,7 @@ function wirePools(root, joinedFpo) {
 export function renderFPO() {
   const F = D.FPO_INFO;
   const joined = store.get().fpoJoined;
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/fpo-agg-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-fpo-agg"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('FPO Aggregation')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Pool your lot with nearby farmers for stronger bargaining power')}</p>

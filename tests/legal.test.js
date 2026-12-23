@@ -36,7 +36,8 @@ test('the notice says what the server really keeps and for how long', () => {
 
 test('every outside service the app talks to is named in the privacy notice', () => {
   const text = LEGAL_TEXT.privacy.en.body.join('\n');
-  for (const name of ['Anthropic', 'MSG91', 'Razorpay', 'Open-Meteo', 'OpenStreetMap', 'Google Fonts']) assert.match(text, new RegExp(name));
+  for (const name of ['Anthropic', 'MSG91', 'Razorpay', 'Open-Meteo', 'OpenStreetMap']) assert.match(text, new RegExp(name));
+  assert.doesNotMatch(text, /Google/, 'the fonts come from the app itself now');
 });
 
 test('the pages say they are drafts, and the text is escaped', () => {

@@ -7,7 +7,7 @@ import { compareHoldPeriods, sharedTripCost, storageEconomics } from '../logic.j
 import { liveTrips } from '../remote.js';
 import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
-import { clamp, distanceKm, esc, fmtKm, inr, money, toNumber } from '../util.js';
+import { clamp, distanceKm, esc, fmtKm, inr, money, pct, toNumber } from '../util.js';
 import { card, pageWrap, stars, telHref, wireLocateButton } from './shared.js';
 import { emptyHtml } from './states.js';
 
@@ -133,7 +133,7 @@ function sharedTripCardHtml(trip, booking) {
         </div>
         <div class="text-right shrink-0"><div class="text-xs font-bold ${left ? 'text-primary' : 'text-destructive'}">${left ? `${left} ${t('qtl left')}` : t('Full')}</div></div>
       </div>
-      <div class="mt-3 h-2 rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(filled)}" aria-label="${t('Truck filled')}"><div class="h-full bg-primary rounded-full" style="width:${filled}%"></div></div>
+      <div class="mt-3 h-2 rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(filled)}" aria-label="${t('Truck filled')}"><div class="h-full bg-primary rounded-full w-pct ${pct(filled)}"></div></div>
       <div class="text-[10px] text-muted-foreground mt-1">${esc(tf('{booked} / {cap} qtl booked', { booked: trip.bookedQtl + mine, cap: trip.capacityQtl }))}</div>
       ${booking ? `
         <div class="mt-3 rounded-xl bg-primary/10 text-primary p-3 text-sm font-semibold flex items-center gap-2">${icon('checkCircle', 'w-4 h-4 shrink-0')}<span>${t('Your seat')}: ${mine} ${t('qtl')} · ${inr(booking.myCost)}</span></div>
@@ -186,7 +186,7 @@ function wireSharedTrips(root, rerender) {
 
 let logisticsTab = 'transport';
 export function renderLogistics() {
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/logistics-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-logistics"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Transport & Storage')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Arrange pickup and storage to protect your produce and cut post-harvest loss')}</p>

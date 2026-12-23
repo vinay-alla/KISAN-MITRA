@@ -258,7 +258,7 @@ export function renderAssistant() {
       input.value = '';
       log.scrollTop = log.scrollHeight;
       const typingId = 'typing-' + Date.now();
-      log.insertAdjacentHTML('beforeend', `<div id="${typingId}" class="chat-bubble-in flex justify-start"><div class="bg-primary-light rounded-2xl rounded-tl-sm px-4 py-3 text-sm flex gap-1"><span class="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce"></span><span class="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce" style="animation-delay:.15s"></span><span class="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce" style="animation-delay:.3s"></span></div></div>`);
+      log.insertAdjacentHTML('beforeend', `<div id="${typingId}" class="chat-bubble-in flex justify-start"><div class="bg-primary-light rounded-2xl rounded-tl-sm px-4 py-3 text-sm flex gap-1"><span class="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce"></span><span class="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce delay-dot-2"></span><span class="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce delay-dot-3"></span></div></div>`);
       log.scrollTop = log.scrollHeight;
       const deliver = (replyText, ai = false, extras = {}) => {
         document.getElementById(typingId)?.remove();
