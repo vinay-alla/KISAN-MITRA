@@ -42,6 +42,10 @@ def check(cfg: Config) -> tuple[list[str], list[str]]:
             errors.append('KM_ADMIN_KEY is shorter than 24 characters. It is a password for every admin route: use a long random one (python -c "import secrets; print(secrets.token_urlsafe(32))") or unset it.')
         if cfg.secret and len(cfg.secret) < 32:
             errors.append('KM_SECRET is shorter than 32 characters. Use a long random one, or unset it and the server makes and keeps its own.')
+        if not cfg.data_keys:
+            errors.append('KM_DATA_KEYS is not set. It encrypts PAN, GSTIN and authenticator keys in the database: python -c "import secrets; print(secrets.token_urlsafe(32))". Keep a copy away from the database backups: without it those values cannot be read again.')
+        elif min(map(len, cfg.data_keys)) < 32:
+            errors.append('A key in KM_DATA_KEYS is shorter than 32 characters. Use long random ones: python -c "import secrets; print(secrets.token_urlsafe(32))".')
         if cfg.dev_sms:
             warnings.append('KM_DEV_SMS=1 sends phone codes to a file or the console; it is for development and test servers only.')
         if cfg.allow_synthetic_forecast:
@@ -56,6 +60,8 @@ def check(cfg: Config) -> tuple[list[str], list[str]]:
             errors.append('KM_MAIL_PROVIDER=smtp needs KM_SMTP_HOST and KM_MAIL_FROM.')
         if cfg.smtp_user and not cfg.smtp_password:
             errors.append('KM_SMTP_USER is set without KM_SMTP_PASSWORD.')
+        if not cfg.require_admin_2fa:
+            warnings.append('KM_REQUIRE_ADMIN_2FA=0: an admin account is protected by its password alone.')
         if cfg.metrics_token and len(cfg.metrics_token) < 24:
             errors.append('KM_METRICS_TOKEN is shorter than 24 characters. Use a long random one, or unset it to switch /metrics off.')
         if cfg.payments_enabled and not cfg.razorpay_webhook_secret:

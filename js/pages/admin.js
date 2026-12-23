@@ -8,6 +8,7 @@ import { closeModal, openModal, toast } from '../ui.js';
 import { esc, inr } from '../util.js';
 import { adminDocumentsHtml } from './kyc-documents.js';
 import { columnChart, barChart } from '../charts.js';
+import { asksForSecondStep, askSecondStep, securityHtml, wireSecurity } from './second-factor.js';
 import { card, pageWrap, sectionHead } from './shared.js';
 import { emptyHtml, errorHtml, loadingHtml } from './states.js';
 
@@ -246,16 +247,28 @@ function askNote({ title, intro, label = 'Note', required = true, submit, tone =
       const note = m.querySelector('#note-text').value.trim();
       const error = m.querySelector('#note-error');
       if (required && note.length < 5) { error.textContent = t('Write at least 5 characters.'); return; }
-      try { await send(note); closeModal(); } catch (err) { error.textContent = t(err.message); }
+      try { await send(note); closeModal(); } catch (err) { if (!stepExpired(err)) error.textContent = t(err.message); }
     }),
   });
 }
 
 const done = (message) => toast(message, { tone: 'success', icon: 'checkCircle' });
-const failed = (err) => toast(err.message, { tone: 'error' });
+const failed = (err) => { if (!stepExpired(err)) toast(err.message, { tone: 'error' }); };
+// The second step lasts some hours. When it runs out in the middle of something, the page is drawn again and asks for it.
+function stepExpired(err) {
+  if (!asksForSecondStep(err)) return false;
+  closeModal();
+  window.dispatchEvent(new Event('hashchange'));
+  return true;
+}
 
 const VIEWS = {
-  async '' (box) { box.innerHTML = overviewHtml(await api.get('api/admin/metrics')); },
+  async '' (box, _state, reload) {
+    const [metrics, second] = await Promise.all([api.get('api/admin/metrics'), api.get('api/admin/2fa')]);
+    box.innerHTML = `${overviewHtml(metrics)}<div class="mt-5">${securityHtml(second)}</div>`;
+    wireSecurity(box, reload);
+  },
+
 
   async kyc(box, state, reload) {
     const status = state.kyc || 'pending';
@@ -395,6 +408,7 @@ export function renderAdmin(section = '') {
       const next = document.createElement('div');
       try { await VIEWS[view](next, chosen, load); } catch (e) {
         if (!box.isConnected) return;
+        if (asksForSecondStep(e)) { askSecondStep(box, e, () => { box.innerHTML = loadingHtml(); load(); }); return; }
         box.innerHTML = errorHtml(t(e.message));
         box.querySelector('[data-retry]')?.addEventListener('click', () => { box.innerHTML = loadingHtml(); load(); });
         return;

@@ -52,6 +52,8 @@ EXPORT = (
     ('saleChoices', 'sale_choices', ('farmer_id',), set()),
     ('suspensions', 'suspensions', ('user_id',), set()),
     ('adminRole', 'admins', ('user_id',), set()),
+    ('adminSecondFactor', 'admin_totp', ('user_id',), {'secret', 'pending', 'last_step'}),
+    ('adminRecoveryCodes', 'admin_recovery_codes', ('user_id',), {'code_hash'}),
     ('storedFiles', 'files', ('owner_id',), {'storage_key', 'sha256'}),
     ('actionLog', 'audit_log', ('user_id',), set()),
 )
@@ -75,7 +77,7 @@ ERASED = (
     ('sessions', 'user_id'), ('push_subscriptions', 'user_id'), ('notifications', 'user_id'), ('price_alerts', 'user_id'),
     ('alert_events', 'user_id'), ('bookings', 'user_id'), ('pool_contributions', 'user_id'), ('trip_bookings', 'user_id'),
     ('crop_checks', 'user_id'), ('price_reports', 'user_id'), ('kyc_applications', 'user_id'), ('kyc_documents', 'user_id'),
-    ('fpo_shares', 'farmer_id'), ('fpo_verifications', 'user_id'), ('admins', 'user_id'), ('user_activity', 'user_id'),
+    ('fpo_shares', 'farmer_id'), ('fpo_verifications', 'user_id'), ('admins', 'user_id'), ('admin_totp', 'user_id'), ('admin_recovery_codes', 'user_id'), ('user_activity', 'user_id'),
     ('demands', 'buyer_id'), ('demand_responses', 'farmer_id'), ('chat_blocks', 'blocker_id'), ('chat_blocks', 'blocked_id'),
     ('feedback', 'user_id'), ('outbox', 'user_id'), ('files', 'owner_id'),
 )

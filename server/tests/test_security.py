@@ -1,7 +1,9 @@
 """Headers, the content-security policy, and the start-up settings check."""
+import os
 import re
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from server import settings_check
 from server.config import Config
@@ -80,7 +82,7 @@ class Page(unittest.TestCase):
 
 
 def cfg(**kw):
-    return Config(demo_mode=kw.pop('demo_mode', False), **kw)
+    return Config(**{'demo_mode': False, 'data_keys': ('d' * 32,), **kw})
 
 
 class Settings(unittest.TestCase):
@@ -102,6 +104,13 @@ class Settings(unittest.TestCase):
         self.assertTrue(any('KM_SECRET' in e for e in self.errors(secret='short')))
         self.assertEqual(settings_check.check(cfg(demo_mode=True, admin_key='short'))[0], [])
         self.assertEqual(self.errors(admin_key='x' * 24, secret='y' * 32), [])
+
+    def test_a_real_server_needs_a_key_for_what_it_encrypts(self):
+        with mock.patch.dict(os.environ, {'KM_DATA_KEYS': ''}):
+            self.assertTrue(any('KM_DATA_KEYS' in e for e in self.errors(data_keys=())))
+            self.assertEqual(settings_check.check(cfg(demo_mode=True, data_keys=()))[0], [])
+        self.assertTrue(any('KM_DATA_KEYS' in e for e in self.errors(data_keys=('d' * 32, 'short'))))      # an old key counts too
+        self.assertEqual(self.errors(data_keys=('d' * 32, 'e' * 32)), [])
 
     def test_half_set_up_services_are_refused(self):
         self.assertTrue(any('storage' in e for e in self.errors(s3_bucket='b')))

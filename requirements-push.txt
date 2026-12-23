@@ -1,2 +1,2 @@
-# Only needed for Web Push notifications (server/webpush.py). Everything else is standard library.
+# Web Push (server/webpush.py) needs only `cryptography`, which is in requirements.txt now. This file is kept so that older install commands still work.
 cryptography>=42,<52

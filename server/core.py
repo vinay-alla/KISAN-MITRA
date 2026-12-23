@@ -92,7 +92,8 @@ ROUTER = Router()
 
 
 def route(method, pattern, auth='user', roles=None):
-    """auth: 'none' | 'user' (valid session) | 'admin' (a signed-in admin, or X-Admin-Key). roles restricts
+    """auth: 'none' | 'user' (valid session) | 'admin' (a signed-in admin past the second step, or
+    X-Admin-Key) | 'admin_session' (a signed-in admin, second step or not). roles restricts
     'user' routes."""
     def deco(fn):
         ROUTER.add(method, pattern, fn, auth, roles)

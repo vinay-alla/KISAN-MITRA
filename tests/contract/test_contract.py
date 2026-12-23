@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 import harness
-from harness import (ADMIN_KEY, BASE, IMAGE, PASSWORD, PAYMENTS, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET, RECORD, SNAPSHOTS, STORAGE, STUBS, ContractCase, demo_only, features, only,
+from harness import (ADMIN_KEY, ADMIN_PASSWORD, BASE, IMAGE, PASSWORD, PAYMENTS, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET, RECORD, SNAPSHOTS, STORAGE, STUBS, ContractCase, demo_only, features, one_time_code, only,
                      push_enabled, request, save_snapshots, today, uid_text)
 from routes import ROLES, ROUTES
 
@@ -631,6 +631,21 @@ class Kyc(Base):
         b = self.buyer()
         version = self.submit_kyc(b, self.BUYER)['application']['version']
         self.check('POST /api/admin/kyc/{id}/decision', self.admin(), params={'id': b.id}, body={'decision': 'approve', 'version': version, 'note': ''})
+
+
+class SecondFactor(Base):
+    def test_status_setup_confirm_verify_and_new_recovery_codes(self):
+        """Runs through a change of authenticator app, ending with the admin signed in as before."""
+        a = self.admin()
+        self.check('GET /api/admin/2fa', a)
+        self.check('POST /api/admin/2fa/setup', a, case='wrong-password', body={'password': 'not-it'}, status=403)
+        secret = self.check('POST /api/admin/2fa/setup', a, body={'password': ADMIN_PASSWORD})['secret']
+        self.check('POST /api/admin/2fa/confirm', a, case='wrong-code', body={'code': 'x'}, status=403)
+        self.check('POST /api/admin/2fa/confirm', a, body={'code': one_time_code(secret, -1)})
+        codes = self.check('POST /api/admin/2fa/recovery', a, body={'code': one_time_code(secret, 0)})['recoveryCodes']
+        self.check('POST /api/admin/2fa/verify', a, case='wrong-code', body={'code': 'x'}, status=403)
+        self.check('POST /api/admin/2fa/verify', a, body={'code': codes.pop()})
+        type(self)._recovery[:] = codes
 
 
 class KycDocuments(Base):

@@ -1,9 +1,8 @@
 // Every screen says so while it is loading, when there is nothing to show, and when it could not load (with a way to try again).
 // It runs on a server with demo mode off, where a new account really is empty. A route missing from the tables below fails the first test.
 import { test as base, expect } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
 import { at } from './ports.js';
-import { signUp } from './helpers.js';
+import { makeAdmin, setUpSecondStep, signUp } from './helpers.js';
 
 const APP = at(8812);
 const SYNC = '**/api/sync';
@@ -49,8 +48,10 @@ const test = base.extend({
       await signUp(page, APP, role === 'admin' ? 'farmer' : role, name, first, company, fpo);
       if (role === 'admin') {
         const phone = await page.evaluate(() => JSON.parse(localStorage.getItem('kisanmitra:state:v3')).user.phone);
-        execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['scripts/make_admin.py', phone],
-          { env: { ...process.env, KM_DATABASE_URL: process.env.KM_E2E_DATABASE_URL, KM_DB_SCHEMA: `${process.env.KM_E2E_SCHEMA}_prod` } });
+        makeAdmin(phone, '_prod');
+        await page.reload();
+        await expect(async () => { await page.goto(`${APP}#/admin`); await expect(page.locator('#sf-password')).toBeVisible({ timeout: 2000 }); }).toPass();
+        await setUpSecondStep(page);
       }
       await page.waitForLoadState('networkidle');
       made[role] = await context.storageState();

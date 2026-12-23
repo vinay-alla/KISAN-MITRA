@@ -229,7 +229,21 @@ The role is given only on the server itself, never through the API, and never to
 ```bash
 python scripts/make_admin.py <phone>             # the account must exist already
 python scripts/make_admin.py <phone> --revoke
+python scripts/make_admin.py <phone> --reset-2fa # lost phone and no recovery codes: they set it up again
 ```
+
+**Second step.** With demo mode off (or `KM_REQUIRE_ADMIN_2FA=1`) an admin's session opens these routes only after it has shown a
+code from an authenticator app (RFC 6238: SHA-1, 30 s, 6 digits), and again every `KM_ADMIN_2FA_HOURS`. Until then every admin route
+answers `403 second_factor_setup_required` or `403 second_factor_required`. An admin who has turned it on is always asked, on a demo
+server too. `X-Admin-Key` is for scripts and has no second step: leave `KM_ADMIN_KEY` unset if you do not need it.
+
+| | | for a signed-in admin, before or after the second step |
+|---|---|---|
+| GET | `/admin/2fa` | `{required, enabled, verified, recoveryCodesLeft}` |
+| POST | `/admin/2fa/setup` | `{password}` → `{secret, uri}`, shown once. Replacing an existing key needs the second step first |
+| POST | `/admin/2fa/confirm` | `{code}` from the new key → `{recoveryCodes}` (ten, shown once). Every other session of this admin must show a code again |
+| POST | `/admin/2fa/verify` | `{code}`: from the app, or a recovery code; each counts once (`403 invalid_code`). Five wrong ones block for 15 minutes (`429`) |
+| POST | `/admin/2fa/recovery` | `{code}` from the app → ten new `{recoveryCodes}`; the old ones stop working |
 
 | | | |
 |---|---|---|
@@ -301,6 +315,9 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 | `KM_LOG_ERROR_DETAIL` | `0` | `1`: error log lines include the exception message (it may quote personal data; debugging only) |
 | `KM_METRICS_TOKEN` | unset | set it (long, random) to serve `GET /metrics` with `Authorization: Bearer <token>`; unset means the endpoint does not exist |
 | `KM_SECRET` | generated, stored in the DB | token-signing secret (made once, safely, even if several servers start together) |
+| `KM_DATA_KEYS` | made and kept in the DB in demo mode; **required** with demo mode off | encrypts authenticator keys, PAN and GSTIN in the database (AES-256-GCM). One or more keys of 32+ characters, separated by commas: the first writes, all of them read. Changing it: [SECURITY.md](SECURITY.md#changing-the-data-key) |
+| `KM_REQUIRE_ADMIN_2FA` | `1` with demo mode off, else `0` | admins need a second step (see [Admin](#admin)) |
+| `KM_ADMIN_2FA_HOURS` | `12` | hours before an admin's session is asked for a code again |
 | `KM_TOKEN_TTL` | `604800` | session lifetime, seconds |
 | `KM_SMS_PROVIDER` | unset | how one-time codes are sent: `msg91`, or `memory` / `console` / `file` (development: the code is shown to the developer, so these are refused with demo mode off unless `KM_DEV_SMS=1`) |
 | `MSG91_AUTH_KEY` / `MSG91_TEMPLATE_ID` | unset | MSG91 account key (a secret) and the id of the DLT-approved OTP template. **The MSG91 call has not been run against the real service** |

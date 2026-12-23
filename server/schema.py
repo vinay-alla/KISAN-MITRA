@@ -174,6 +174,7 @@ class Session(Base):
     revoked = flag(0)
     ip = optional(Text)
     user_agent = optional(Text)
+    second_factor_at = stamp(nullable=True)      # when an admin last showed a code in this session
     __table_args__ = (zero_or_one('revoked'), Index(None, 'user_id'), Index(None, 'expires_at'))
 
 
@@ -181,6 +182,26 @@ class Admin(Base):
     __tablename__ = 'admins'
     user_id = user_ref('CASCADE', primary_key=True, autoincrement=False)
     granted_at = stamp()
+
+
+class AdminTotp(Base):
+    __tablename__ = 'admin_totp'
+    user_id = user_ref('CASCADE', primary_key=True, autoincrement=False)
+    secret = optional(Text)            # encrypted (vault.py); null until a code from it has been confirmed
+    pending = optional(Text)           # a new key that is not confirmed yet
+    last_step = required(BigInteger, server_default=text('0'))      # the half-minute of the last code used: a code counts once
+    created_at = stamp()
+    confirmed_at = stamp(nullable=True)
+
+
+class AdminRecoveryCode(Base):
+    __tablename__ = 'admin_recovery_codes'
+    id = serial()
+    user_id = user_ref('CASCADE')
+    code_hash = required(Text)
+    created_at = stamp()
+    used_at = stamp(nullable=True)
+    __table_args__ = (Index(None, 'user_id'),)
 
 
 class Suspension(Base):

@@ -253,6 +253,8 @@ def check_access(ctx: Ctx, auth, roles):
     km = ctx.app
     if auth == 'admin':
         km.require_admin(ctx)
+    elif auth == 'admin_session':
+        km.require_admin_session(ctx)
     elif auth == 'user':
         km.authenticate(ctx)
         if roles and ctx.user['role'] not in roles:

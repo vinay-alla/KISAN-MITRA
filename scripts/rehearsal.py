@@ -172,7 +172,7 @@ def main():
     sms_file = work / 'sms.jsonl'
     env = {**os.environ, 'KM_DATABASE_URL': args.database, 'KM_REDIS_URL': args.redis, 'KM_DEMO_MODE': '0', 'KM_REQUIRE_CONSENT': '1',
            'KM_REQUIRE_OTP': '1', 'KM_SMS_PROVIDER': 'file', 'KM_SMS_FILE': str(sms_file), 'KM_DEV_SMS': '1', 'KM_LOG_FORMAT': 'json',
-           'KM_SECRET': secrets.token_urlsafe(48), 'KM_ADMIN_KEY': '', 'KM_METRICS_TOKEN': '', 'ANTHROPIC_API_KEY': '', 'DATA_GOV_IN_API_KEY': '',
+           'KM_SECRET': secrets.token_urlsafe(48), 'KM_DATA_KEYS': secrets.token_urlsafe(32), 'KM_ADMIN_KEY': '', 'KM_METRICS_TOKEN': '', 'ANTHROPIC_API_KEY': '', 'DATA_GOV_IN_API_KEY': '',
            'PYTHONIOENCODING': 'utf-8'}
     subprocess.run([sys.executable, '-m', 'alembic', 'upgrade', 'head'], cwd=ROOT, env=env, check=True, capture_output=True)
     processes, logs = [], {}

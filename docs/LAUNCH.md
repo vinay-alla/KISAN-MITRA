@@ -10,7 +10,7 @@ Legend: ☐ not done · ☑ done and checked on this machine (where, and how, is
 - ☐ **Legal review** of `js/pages/legal.js` (privacy notice and terms, English, Hindi, Marathi) against India's Digital Personal Data Protection Act, 2023 and its rules, the IT Act, and consumer-protection rules for marketplaces; the retention periods in [PRIVACY.md](PRIVACY.md); the list of recipients (Anthropic, MSG91, Razorpay, Open-Meteo, OpenStreetMap, Google Fonts, the host). Then raise `KM_POLICY_VERSION`. Bengali, Telugu and Tamil show the English text until they are translated and reviewed.
 - ☐ **Payments: legal position.** Taking an advance for a sale between two other people may need a licensed payment aggregator or an escrow arrangement; refund, payout and dispute wording must say what happens to the money. The code refuses live Razorpay keys (`KM_RAZORPAY_LIVE=1` is needed) and has **no refunds or payouts**. Decide before switching live payments on, or leave payments off.
 - ☐ **A grievance and abuse process**: who reads the Grievances page and the chat reports, how fast they answer, what they may do (suspend, delete content). The admin screens exist; the staffing and the rules do not.
-- ☐ **Admins**: who gets the admin role (`python scripts/make_admin.py <phone>`). There is no second factor; use few, trusted people and long passwords.
+- ☐ **Admins**: who gets the admin role (`python scripts/make_admin.py <phone>`). Each sets up two-step sign-in on their first visit to the Admin page, which should be straight away: until then their password alone protects it. Use few, trusted people and long passwords, and leave `KM_ADMIN_KEY` unset unless a script needs it.
 - ☐ **A penetration test or outside security review** (see [SECURITY.md](SECURITY.md), "Not done").
 
 ## 2. Accounts and keys (put them in the host's environment, never in the repository)
@@ -28,6 +28,7 @@ Legend: ☐ not done · ☑ done and checked on this machine (where, and how, is
 ## 3. Settings (the server refuses to start with the dangerous ones and warns about the rest: `python -m server.settings_check`)
 
 - ☐ `KM_DEMO_MODE=0` (the image already sets it), `KM_REQUIRE_CONSENT=1` and `KM_LOG_FORMAT=json` (the image sets both).
+- ☐ `KM_DATA_KEYS` (32+ characters; `deploy/setup.sh` makes it). Store a copy somewhere other than the database backups: without it PAN, GSTIN and authenticator keys cannot be read again, and next to a backup it protects nothing.
 - ☐ `KM_SECRET` (32+ characters) and `KM_ADMIN_KEY` (24+, or unset), `KM_METRICS_TOKEN` (24+) if metrics are wanted.
 - ☐ Read every warning the check prints and decide on each.
 - ☐ Remove the demo accounts if the database ever had demo mode on (`scripts/make_admin.py` is for real accounts only).

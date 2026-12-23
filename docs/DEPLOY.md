@@ -107,7 +107,9 @@ python scripts/make_admin.py <their phone number>
 ```
 
 It uses `KM_DATABASE_URL`, like the server. `--revoke` takes the role away. The **Admin** page appears in their
-menu after the app next syncs.
+menu after the app next syncs. The first time they open it they set up two-step sign-in with an authenticator app (such as Google
+Authenticator or Aegis) and are shown ten recovery codes to write down. If they lose both the phone and the codes, run the script
+with `--reset-2fa` and they set it up again.
 
 ## Copying an old SQLite database
 

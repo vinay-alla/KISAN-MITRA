@@ -36,6 +36,8 @@ KM_COOKIE_SECURE=1
 POSTGRES_PASSWORD=$(secret)
 REDIS_PASSWORD=$(secret)
 KM_SECRET=$(secret)
+# Encrypts PAN, GSTIN and authenticator keys in the database. Keep a copy away from the database backups.
+KM_DATA_KEYS=$(secret)
 # Phone codes. Nobody can sign up until this is filled in: bash deploy/setup.sh sms
 KM_SMS_PROVIDER=
 MSG91_AUTH_KEY=
@@ -51,6 +53,10 @@ EOF
 check_env() {
   [ -f .env ] || die "there is no .env yet: run bash deploy/setup.sh your.domain"
   [ "$(value KM_DEMO_MODE)" = 0 ] || die "this .env has demo mode on or unset, which is a development setting. Move it away and run the setup with your domain."
+  if [ -z "$(value KM_DATA_KEYS)" ]; then      # an .env from before these values were encrypted
+    set_value KM_DATA_KEYS "$(secret)"
+    say "Added KM_DATA_KEYS to .env: it encrypts PAN, GSTIN and authenticator keys. Copy it somewhere safe, away from the database backups."
+  fi
   case "$(value KM_DEV_SMS)" in
     ''|0) ;;
     *) die "KM_DEV_SMS is on, which is a development setting: phone codes would not be sent to people. Remove that line from .env." ;;

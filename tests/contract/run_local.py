@@ -80,7 +80,7 @@ def one_pass(name, with_stubs, record, pattern, demo, payments=False):
         port, admin_key = free_port(), secrets.token_urlsafe(18)
         sms_file = str(Path(tmp) / 'sms.jsonl')      # the server's development sender writes each code here, and the tests read it back
         env.update(KM_SMS_PROVIDER='file', KM_DEV_SMS='1', KM_SMS_FILE=sms_file, KM_OTP_RESEND='0', KM_MAIL_PROVIDER='file', KM_MAIL_FILE=str(Path(tmp) / 'mail.jsonl'), KM_OTP_PER_IP_HOUR='100000', KM_OTP_PER_PHONE_HOUR='100000')
-        env.update(**private.env(), KM_JOBS_INLINE='1', KM_DEMO_MODE='1' if demo else '0', KM_REGISTER_LIMIT='100000', KM_ADMIN_KEY=admin_key,
+        env.update(**private.env(), KM_JOBS_INLINE='1', KM_DEMO_MODE='1' if demo else '0', KM_REGISTER_LIMIT='100000', KM_ADMIN_KEY=admin_key, KM_DATA_KEYS=secrets.token_urlsafe(32),
                    KM_PRICE_CHECK_MINUTES='0', KM_CONTRACT_SWEEP_MINUTES='0', PYTHONIOENCODING='utf-8')
         extra = {}
         s3 = None

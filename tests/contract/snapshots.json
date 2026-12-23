@@ -433,6 +433,46 @@
    "type": "application/json"
   }
  },
+ "GET /api/admin/2fa [access]": {
+  "allowed": "admin",
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "buyer": [
+    403,
+    "forbidden"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ],
+   "fpo_operator": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "GET /api/admin/2fa [ok]": {
+  "request": {
+   "auth": "admin",
+   "body": null,
+   "query": []
+  },
+  "response": {
+   "body": {
+    "enabled": "boolean",
+    "recoveryCodesLeft": "number",
+    "required": "boolean",
+    "verified": "boolean"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
  "GET /api/admin/audit [access]": {
   "allowed": "admin",
   "refused": {
@@ -4381,7 +4421,9 @@
       "user_id": "number"
      }
     ],
+    "adminRecoveryCodes": [],
     "adminRole": [],
+    "adminSecondFactor": [],
     "alertEvents": [],
     "bookings": [],
     "chatMessagesSent": [],
@@ -4437,6 +4479,7 @@
       "expires_at": "number",
       "ip": "string",
       "revoked": "number",
+      "second_factor_at": "null",
       "user_agent": "string",
       "user_id": "number"
      }
@@ -6251,6 +6294,236 @@
    "cacheControl": "no-store",
    "requestId": true,
    "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/admin/2fa/confirm [access]": {
+  "allowed": "admin",
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "buyer": [
+    403,
+    "forbidden"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ],
+   "fpo_operator": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "POST /api/admin/2fa/confirm [ok]": {
+  "request": {
+   "auth": "admin",
+   "body": {
+    "code": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "recoveryCodes": [
+     "string"
+    ]
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/admin/2fa/confirm [wrong-code]": {
+  "request": {
+   "auth": "admin",
+   "body": {
+    "code": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_code",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 403,
+   "type": "application/json"
+  }
+ },
+ "POST /api/admin/2fa/recovery [access]": {
+  "allowed": "admin",
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "buyer": [
+    403,
+    "forbidden"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ],
+   "fpo_operator": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "POST /api/admin/2fa/recovery [ok]": {
+  "request": {
+   "auth": "admin",
+   "body": {
+    "code": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "recoveryCodes": [
+     "string"
+    ]
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/admin/2fa/setup [access]": {
+  "allowed": "admin",
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "buyer": [
+    403,
+    "forbidden"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ],
+   "fpo_operator": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "POST /api/admin/2fa/setup [ok]": {
+  "request": {
+   "auth": "admin",
+   "body": {
+    "password": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "secret": "string",
+    "uri": "string"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/admin/2fa/setup [wrong-password]": {
+  "request": {
+   "auth": "admin",
+   "body": {
+    "password": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_credentials",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 403,
+   "type": "application/json"
+  }
+ },
+ "POST /api/admin/2fa/verify [access]": {
+  "allowed": "admin",
+  "refused": {
+   "anonymous": [
+    401,
+    "unauthenticated"
+   ],
+   "buyer": [
+    403,
+    "forbidden"
+   ],
+   "farmer": [
+    403,
+    "forbidden"
+   ],
+   "fpo_operator": [
+    403,
+    "forbidden"
+   ]
+  }
+ },
+ "POST /api/admin/2fa/verify [ok]": {
+  "request": {
+   "auth": "admin",
+   "body": {
+    "code": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "ok": "boolean"
+   },
+   "cacheControl": "no-store",
+   "requestId": true,
+   "status": 200,
+   "type": "application/json"
+  }
+ },
+ "POST /api/admin/2fa/verify [wrong-code]": {
+  "request": {
+   "auth": "admin",
+   "body": {
+    "code": "string"
+   },
+   "query": []
+  },
+  "response": {
+   "body": {
+    "error": {
+     "code": "string",
+     "message": "string"
+    }
+   },
+   "cacheControl": "no-store",
+   "errorCode": "invalid_code",
+   "requestId": true,
+   "retryAfter": false,
+   "status": 403,
    "type": "application/json"
   }
  },

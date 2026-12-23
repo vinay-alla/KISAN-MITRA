@@ -2,6 +2,8 @@
 import os
 from pathlib import Path
 
+from .vault import split_keys
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -50,6 +52,11 @@ class Config:
         # Demo mode lets a user advance their own grievance status (there is no support desk in the
         # prototype) and seeds the demo accounts. Switch it off in any real deployment.
         self.demo_mode = overrides.get('demo_mode', _flag('KM_DEMO_MODE', True))
+        # Admins show a code from an authenticator app after their password (routes_second_factor.py), again after this many hours.
+        self.require_admin_2fa = overrides.get('require_admin_2fa', _flag('KM_REQUIRE_ADMIN_2FA', not self.demo_mode))
+        self.admin_2fa_hours = max(1, int(overrides.get('admin_2fa_hours') or env('KM_ADMIN_2FA_HOURS') or 12))
+        # Encrypts authenticator keys, PAN and GSTIN in the database (vault.py): the first key writes, all of them read.
+        self.data_keys = tuple(overrides.get('data_keys') or split_keys(env('KM_DATA_KEYS', '')))
         self.serve_static = overrides.get('serve_static', True)
         self.mandi_api_key = overrides.get('mandi_api_key', env('DATA_GOV_IN_API_KEY', '')).strip()
         self.max_body = int(overrides.get('max_body') or 2 * 1024 * 1024)

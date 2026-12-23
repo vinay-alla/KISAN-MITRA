@@ -88,6 +88,9 @@ services:
           property: connectionString
       - key: KM_SECRET
         generateValue: true
+      # Encrypts PAN, GSTIN and authenticator keys in the database. Copy it somewhere safe.
+      - key: KM_DATA_KEYS
+        generateValue: true
       - key: KM_ADMIN_KEY
         generateValue: true
       - key: ANTHROPIC_API_KEY

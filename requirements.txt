@@ -1,5 +1,5 @@
 # The server: FastAPI on uvicorn (server/web.py, server/app.py), PostgreSQL through SQLAlchemy with Alembic migrations
-# (server/db.py, server/schema.py, server/migrations). Web Push encryption is in requirements-push.txt.
+# (server/db.py, server/schema.py, server/migrations).
 # uvicorn is pinned to one minor version because server/protocol.py uses one of its internals.
 fastapi>=0.166,<0.167
 uvicorn[standard]>=0.56,<0.57
@@ -10,5 +10,7 @@ psycopg[binary]>=3.3,<4
 redis>=8.2,<9
 rq>=3.0,<4
 # Photos and documents live in an S3-compatible bucket (server/files.py); Pillow re-encodes pictures and removes their metadata.
+# Encrypts PAN, GSTIN and authenticator keys in the database (server/vault.py), and Web Push messages.
+cryptography>=42,<52
 boto3>=1.40,<2
 Pillow>=11,<14
