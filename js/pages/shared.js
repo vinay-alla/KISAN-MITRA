@@ -929,6 +929,20 @@ function contractRecordHtml(rep) {
     + (done > 0 ? ` <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${esc(tf('{n} contracts completed', { n: done }))}</span>` : '');
 }
 
+/** The badge beside a farmer's lot. On a server only one thing about a farmer is ever checked: that the phone number is theirs. The demo's sample lots keep their sample badge. */
+export function lotTrustHtml(l) {
+  const good = (text) => `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t(text)}</span>`;
+  if (l.farmerLotId && 'farmerReputation' in l) return l.verified ? good('Phone verified') : '';
+  return l.verified ? good('Verified') : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">${t('Unverified')}</span>`;
+}
+
+/** What the farmer asks for a lot; most leave it open and let buyers bid. */
+export function askingPriceHtml(l) {
+  if (!(Number(l.askingPrice) > 0)) return `<div class="text-xs font-semibold text-muted-foreground">${t('No asking price')}</div>`;
+  return `<div class="font-extrabold text-primary">${inr(l.askingPrice)}</div>
+            <div class="text-[10px] text-muted-foreground">${t('per quintal')}</div>`;
+}
+
 export function reputationChipHtml(rep) {
   const approved = rep?.kycApproved
     ? ` <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary" title="${t('An admin reviewed this buyer’s business details')}">${icon('badgeCheck', 'w-3 h-3')}${t('KYC approved')}</span>` : '';

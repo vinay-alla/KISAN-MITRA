@@ -155,5 +155,18 @@ class Settings(unittest.TestCase):
         self.assertIn('KM_ADMIN_KEY', str(stop.exception))
 
 
+class NoSharedErrors(unittest.TestCase):
+    def test_an_error_object_is_made_when_it_is_raised(self):
+        """One kept at module level collects a traceback, with everything the request held, each time it is raised."""
+        import ast
+        from pathlib import Path
+        shared = []
+        for path in sorted((Path(__file__).resolve().parents[1]).glob('*.py')):
+            for node in ast.parse(path.read_text(encoding='utf-8')).body:
+                if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) and getattr(node.value.func, 'id', '').endswith(('Error', 'bad', 'conflict', 'forbidden')):
+                    shared.append(f'{path.name}:{node.lineno}')
+        self.assertEqual(shared, [])
+
+
 if __name__ == '__main__':
     unittest.main()

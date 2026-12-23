@@ -14,7 +14,10 @@ from .util import ApiError, now_ms
 
 SECRET, PENDING = 'admin_totp.secret', 'admin_totp.pending'
 RECOVERY_CODES = 10
-WRONG = ApiError(403, 'invalid_code', 'This code is wrong, or it has already been used.')
+
+
+def _wrong():
+    return ApiError(403, 'invalid_code', 'This code is wrong, or it has already been used.')
 
 
 def _state(ctx) -> dict:
@@ -108,12 +111,12 @@ def second_factor_confirm(ctx):
     code, s, uid = _typed(ctx), _state(ctx), ctx.user['id']
     if s['enabled']:
         check(ctx)
-    step = _guess(ctx, '2fa', lambda: _totp_step(ctx, s['pending'], PENDING, code), WRONG, 'Too many wrong codes. Please wait before trying again.')
+    step = _guess(ctx, '2fa', lambda: _totp_step(ctx, s['pending'], PENDING, code), _wrong(), 'Too many wrong codes. Please wait before trying again.')
     with ctx.db.transaction() as c:
         done = c.execute('UPDATE admin_totp SET secret = ?, pending = NULL, confirmed_at = ?, last_step = ? WHERE user_id = ? AND pending = ?',
                          (ctx.app.vault.seal(ctx.app.vault.unseal(s['pending'], PENDING, uid), SECRET, uid), now_ms(), step, uid, s['pending'])).rowcount
         if not done:              # another tab confirmed it, or asked for a new key, a moment ago
-            raise WRONG
+            raise _wrong()
         codes = _new_recovery_codes(c, uid)
         c.execute('UPDATE sessions SET second_factor_at = CASE WHEN id = ? THEN ?::timestamptz END WHERE user_id = ?', (ctx.session_id, now_ms(), uid))
     return {'recoveryCodes': codes}
@@ -122,7 +125,7 @@ def second_factor_confirm(ctx):
 @route('POST', '/api/admin/2fa/verify', auth='admin_session')
 def second_factor_verify(ctx):
     code, s = _typed(ctx), _state(ctx)
-    _guess(ctx, '2fa', lambda: s['enabled'] and (_use_totp(ctx, s['secret'], code) or _use_recovery(ctx, code)), WRONG,
+    _guess(ctx, '2fa', lambda: s['enabled'] and (_use_totp(ctx, s['secret'], code) or _use_recovery(ctx, code)), _wrong(),
            'Too many wrong codes. Please wait before trying again.')
     ctx.db.write('UPDATE sessions SET second_factor_at = ? WHERE id = ?', (now_ms(), ctx.session_id))
     return {'ok': True}
@@ -133,6 +136,6 @@ def second_factor_recovery(ctx):
     """Ten new recovery codes; the old ones stop working. Needs a code from the app itself, not a recovery code."""
     code, s = _typed(ctx), _state(ctx)
     check(ctx)
-    _guess(ctx, '2fa', lambda: _use_totp(ctx, s['secret'], code), WRONG, 'Too many wrong codes. Please wait before trying again.')
+    _guess(ctx, '2fa', lambda: _use_totp(ctx, s['secret'], code), _wrong(), 'Too many wrong codes. Please wait before trying again.')
     with ctx.db.transaction() as c:
         return {'recoveryCodes': _new_recovery_codes(c, ctx.user['id'])}

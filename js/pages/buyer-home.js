@@ -6,7 +6,7 @@ import { icon } from '../icons.js';
 import { marketLots } from '../remote.js';
 import { store } from '../store.js';
 import { esc, inr } from '../util.js';
-import { card, cropBadge, currentBuyer, navigateTo, pageWrap, wireLocateButton } from './shared.js';
+import { askingPriceHtml, card, cropBadge, currentBuyer, lotTrustHtml, navigateTo, pageWrap, wireLocateButton } from './shared.js';
 import { emptyHtml, syncedEmptyHtml } from './states.js';
 
 /* ---------------- BUYER: HOME ---------------- */
@@ -56,14 +56,13 @@ export function renderBuyerHome() {
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-bold">${esc(t(l.crop))}</span>
-              ${l.verified ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t('Verified')}</span>` : ''}
+              ${lotTrustHtml(l)}
             </div>
             <div class="text-xs text-muted-foreground">${esc(names(l.farmer))}${l.fpo ? ` · ${esc(names(l.fpo))}` : ''}</div>
             <div class="text-xs text-muted-foreground">${l.quantity} ${esc(t(l.unit))} · ${esc(t(l.grade))} · ${esc(sampleText(l.distance))}</div>
           </div>
           <div class="text-right shrink-0">
-            <div class="font-extrabold text-primary">${inr(l.askingPrice)}</div>
-            <div class="text-[10px] text-muted-foreground">/${t('qtl')}</div>
+            ${askingPriceHtml(l)}
           </div>
         </div>`).join('') || syncedEmptyHtml(t('No lots are listed right now.'), { detail: t('New lots from farmers appear here.') })}
     </div>
