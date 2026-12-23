@@ -1,6 +1,5 @@
 """Prints a new VAPID key pair for Web Push. Run once, keep the private key secret.
 
-    pip install -r requirements-push.txt
     python scripts/make_vapid_keys.py
 """
 import sys

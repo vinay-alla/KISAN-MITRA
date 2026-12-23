@@ -216,7 +216,7 @@ A buyer agrees today to buy a harvest to be delivered later. Only the two partie
 
 Prices arrive from the price-check job (every `KM_PRICE_CHECK_MINUTES`, when `DATA_GOV_IN_API_KEY` is set) or the admin feed. Notifications go to the in-app list and the SSE stream, and by Web Push when set up. Distance alerts only consider the markets with coordinates in `server/places.py`.
 
-**Web Push** needs `pip install -r requirements-push.txt` and three settings made with `python scripts/make_vapid_keys.py`. Messages are encrypted for the browser (RFC 8291) and signed with VAPID (RFC 8292). Tested against a stand-in push service that decrypts and verifies them; **not yet tried with a real browser vendor's push service**. On iPhones it works only after the app is added to the home screen.
+**Web Push** needs three settings made with `python scripts/make_vapid_keys.py`. Messages are encrypted for the browser (RFC 8291) and signed with VAPID (RFC 8292). Tested against a stand-in push service that decrypts and verifies them; **not yet tried with a real browser vendor's push service**. On iPhones it works only after the app is added to the home screen.
 
 ### Admin
 
@@ -367,7 +367,7 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 - All SQL is parameterised. Only `index.html`, `manifest.json`, `sw.js`, `css/`, `js/`, `assets/`, `docs/` are
   web-visible — never `server/`, `data/`, tests or dotfiles (tested, including `..` and `%2e%2e`).
 - Responses carry `nosniff`, `X-Frame-Options: DENY`, a strict referrer policy and a content-security policy (see [SECURITY.md](SECURITY.md)); API responses are `no-store`.
-- Admin routes are declared as such and checked centrally; the role cannot be granted over HTTP. There is no second factor for admins.
+- Admin routes are declared as such and checked centrally; the role cannot be granted over HTTP. Admins need a second step (an authenticator code) before any admin route answers; see "Second step" and [SECURITY.md](SECURITY.md).
 - PAN, GSTIN and registration numbers are stored unencrypted and shown in full to admins and their owner only.
 - One-time codes: 6 digits, stored only as a keyed hash bound to the number and purpose, valid 5 minutes, usable once, 5 guesses, limited per number and
   per address. The code is never in an API answer or a log (the development senders are refused with demo mode off).

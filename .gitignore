@@ -8,10 +8,10 @@ Thumbs.db
 __pycache__/
 *.pyc
 
-# Node (if tooling is added later)
+# Node (tests, type check, Tailwind, Playwright)
 node_modules/
 
-# Secrets — the data.gov.in key must come from the environment, never the repo
+# Secrets: every key comes from the environment or this ignored file, never the repo
 .env
 .env.*
 !.env.example
@@ -20,7 +20,7 @@ node_modules/
 .claude/
 *.log
 
-# Local runtime data (an old SQLite file from before PostgreSQL may still be here)
+# Local data files. The database itself is PostgreSQL, outside this folder; data/ may hold a file from before that
 data/
 *.db
 *.db-wal

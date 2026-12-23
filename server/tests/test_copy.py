@@ -1,4 +1,4 @@
-"""scripts/sqlite_to_postgres.py: copies an old SQLite file into PostgreSQL, checks the counts, and never loses a row quietly."""
+"""scripts/legacy/sqlite_to_postgres.py: copies an old SQLite file into PostgreSQL, checks the counts, and never loses a row quietly."""
 import hashlib
 import io
 import os
@@ -12,7 +12,7 @@ from unittest import mock
 from sqlalchemy import create_engine, text
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'scripts'))
+sys.path.insert(0, str(ROOT / 'scripts' / 'legacy'))
 
 import sqlite_to_postgres  # noqa: E402
 from legacy_sqlite_schema import SQLITE_SCHEMA  # noqa: E402

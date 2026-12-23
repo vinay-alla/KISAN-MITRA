@@ -1,6 +1,6 @@
 """The PostgreSQL schema, checked without a PostgreSQL server.
 
-These compare server/schema.py with the old SQLite schema (frozen in scripts/legacy_sqlite_schema.py, which the
+These compare server/schema.py with the old SQLite schema (frozen in scripts/legacy/legacy_sqlite_schema.py, which the
 copy script reads) and with the first migration. They do not prove that PostgreSQL accepts the SQL or enforces the
 rules: server/tests/test_postgres_rules.py does that against a real database.
 """
@@ -24,7 +24,7 @@ if HAVE_PACKAGES:
     from server import schema
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'scripts'))
+sys.path.insert(0, str(ROOT / 'scripts' / 'legacy'))
 from legacy_sqlite_schema import SQLITE_SCHEMA  # noqa: E402
 SOFT_DELETED = {'users', 'lots', 'orders'}
 ADDED_LATER = {'ingestion_runs', 'forecast_runs', 'forecast_series', 'otp_codes', 'kyc_documents', 'files', 'outbox', 'payments', 'payment_events',

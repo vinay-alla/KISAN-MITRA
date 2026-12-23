@@ -20,7 +20,7 @@ class Ctx:
     ip: str
     raw_body: bytes = b''
     params: dict = field(default_factory=dict)
-    user: object = None          # sqlite Row of the authenticated user
+    user: object = None          # the row of the signed-in user (db.Row)
     session_id: str = ''
     _json: object = None
     admin_note: dict = field(default_factory=dict)      # what an admin route wants written in the audit entry

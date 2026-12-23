@@ -1,8 +1,8 @@
 """The PostgreSQL schema (SQLAlchemy 2). Changes reach a database through Alembic: server/migrations.
 
-NOT USED BY THE RUNNING SERVER YET. It still creates and reads SQLite through server/db.py.
+The server reads and writes these tables with plain SQL through server/db.py.
 
-Choices that differ from the SQLite schema:
+Choices worth knowing:
 - money is NUMERIC(12,2), so one total cannot reach ₹1,000 crore (10^10); quantities are NUMERIC(12,3)
 - times are TIMESTAMPTZ and calendar dates are DATE
 - users, lots and orders are soft-deleted (deleted_at), and a user or lot that has trade records cannot be removed

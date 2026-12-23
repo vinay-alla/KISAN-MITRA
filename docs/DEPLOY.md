@@ -118,7 +118,7 @@ Only needed if you ran the server before the move to PostgreSQL and want to keep
 ```bash
 export KM_DATABASE_URL=postgresql+psycopg://user:password@host:5432/dbname
 alembic upgrade head                                   # empty tables
-python scripts/sqlite_to_postgres.py --from data/kisanmitra.db --to "$KM_DATABASE_URL" --report copy-report.json
+python scripts/legacy/sqlite_to_postgres.py --from data/kisanmitra.db --to "$KM_DATABASE_URL" --report copy-report.json
 ```
 
 The SQLite file is only read. Every table's row count is compared and printed. A row that cannot be copied is never

@@ -16,7 +16,7 @@ python devserver.py                  # app + API on http://127.0.0.1:8800
 node --test                                              # front end
 node --test tests/logic.test.js                          # one file; add --test-name-pattern="..." for one test
 npm run typecheck                                        # tsc over the `// @ts-check` JavaScript
-python -m unittest discover -s server/tests -t .         # server, about 10 minutes
+python -m unittest discover -s server/tests -t .         # server, 10 minutes or more
 python -m unittest server.tests.test_otp                 # one file; append .Class.test_name for one test
 python -m unittest discover -s ml/tests -t .             # forecasting (needs ml/requirements.txt)
 npm run test:e2e                                         # Playwright; starts its own servers on ports 8810-8815
@@ -24,7 +24,8 @@ npx playwright test e2e/csp.spec.js -g "part of a title" # one browser test
 python tests/contract/run_local.py                       # HTTP contract; --record rewrites tests/contract/snapshots.json
 
 npm run build:css                    # after adding a Tailwind class; css/tailwind.css is committed
-npm run build:sw                     # last, after changing anything in index.html, css/, js/ or assets/: names the offline cache after the files
+npm run build:sw                     # last, after changing anything in index.html, css/, js/ or assets/: names the offline cache after the files and lists the preloads
+python scripts/verify_live.py        # calls each outside service that has a key; sends no message
 bash scripts/security_scan.sh        # pip-audit, npm audit, bandit, secret patterns
 python scripts/readme_results.py     # reruns suites and rewrites the README results block (never edit it by hand)
 ```
@@ -33,7 +34,7 @@ Each server test file makes its own database schema and Redis prefix, so files c
 
 ## Architecture
 
-**Front end (`js/`, no build step for scripts).** `app.js` is the hash router and shell; `pages.js` maps a path to a `render*` function in `js/pages/`. A page returns `{ html, mount }`: the markup, and a function that attaches its events. All state lives in `store.js` (localStorage), so the app works with no server at all: that is the GitHub Pages demo. `api.js` detects a server at start. When there is one, `remote.js` sends each store action in order and then pulls the authoritative state back, and listens to Server-Sent Events. The server's answer always wins. `logic.js` holds the pure decision rules.
+**Front end (`js/`, no build step for scripts).** `app.js` is the hash router and shell; `pages.js` maps a path to a `render*` function in `js/pages/`, fetched when first opened; `i18n.js` likewise fetches only the chosen language. A page returns `{ html, mount }`: the markup, and a function that attaches its events. All state lives in `store.js` (localStorage), so the app works with no server at all: that is the GitHub Pages demo. `api.js` detects a server at start. When there is one, `remote.js` sends each store action in order and then pulls the authoritative state back, and listens to Server-Sent Events. The server's answer always wins. `logic.js` holds the pure decision rules.
 
 There are three modes, and a page has to be right in all of them: static demo (no server, samples from `data.js`), demo server (`KM_DEMO_MODE=1`, seeded accounts), and real mode, where `production.js` empties the samples in place so pages show "no recent data" instead of an invented figure.
 
@@ -47,13 +48,13 @@ Outside services (Claude in `ai.py`, MSG91 in `sms.py`, `mail.py`, Razorpay in `
 
 ## Rules the tests enforce
 
-- **Languages.** Every fixed sentence needs all six: Hindi and Marathi inline in `DICT` in `js/i18n.js`, the others in `js/lang/{bn,te,ta}.js`, with matching placeholders. Use `t()` / `tf()` in pages, and `messages.add({...})` with `msg(language, key)` for text the server writes.
+- **Languages.** Every fixed sentence needs all six: the English text is the key, and `js/lang/{hi,mr,bn,te,ta}.js` hold the translations with matching placeholders (the notice and terms are in `js/lang/legal/`). Use `t()` / `tf()` in pages, and `messages.add({...})` with `msg(language, key)` for text the server writes.
 - **Escaping.** Templates are strings: pass any value through `esc()`. A test renders every page with hostile input.
 - **A new route** needs an entry in `tests/contract/routes.py` and a contract check. A new `/api/health` flag, or a new "switched off" 503 code, is listed in `test_api.py` / `test_fuzz.py`.
 - **A new column or table** is listed in `server/tests/test_schema.py`, and in `server/privacy.py` (export and erase) if it holds personal data.
-- **A new JavaScript file** is listed in `APP_SHELL` in `sw.js`, and the version line there is generated (`npm run build:sw`), never typed.
+- **A new JavaScript file** is listed in `APP_SHELL` in `sw.js` (a language file in `ONE_LANGUAGE`). The version line there and the preload block in `index.html` are generated (`npm run build:sw`), never typed.
 - Sample data shown to a user must be labelled as sample data; unmeasured quality is stated as not measured.
 
 ## Where to look
 
-`docs/API.md` (routes and settings), `docs/DATABASE.md`, `docs/REDIS.md`, `docs/DEPLOY.md`, `docs/SECURITY.md`, `docs/LAUNCH.md` (what is left before real users), `PROJECT_STATUS.md` (what works, what is unproven).
+`docs/API.md` (routes and settings), `docs/DECISIONS.md` (why it is built this way), `docs/DATABASE.md`, `docs/REDIS.md`, `docs/DEPLOY.md`, `docs/SECURITY.md`, `docs/LAUNCH.md` (what is left before real users), `OWNER_TODO.md` (keys and accounts to add), `PROJECT_STATUS.md` (what works, what is unproven).

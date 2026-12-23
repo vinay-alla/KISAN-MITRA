@@ -1,7 +1,7 @@
 """Copy a Kisan Mitra SQLite database (the one used before P2) into an empty PostgreSQL database.
 
     KM_DATABASE_URL=postgresql+psycopg://user:password@host/dbname  alembic upgrade head      # once: create the tables
-    python scripts/sqlite_to_postgres.py --from data/kisanmitra.db --to "$KM_DATABASE_URL" --report copy-report.json
+    python scripts/legacy/sqlite_to_postgres.py --from data/kisanmitra.db --to "$KM_DATABASE_URL" --report copy-report.json
 
 What it promises:
   * The SQLite file is only read (opened read-only) and is never changed. Keep it until you are happy.
@@ -27,7 +27,7 @@ import sys
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from sqlalchemy import BigInteger, Date, DateTime, Float, Integer, Numeric, SmallInteger, create_engine, func, select, text  # noqa: E402
 
