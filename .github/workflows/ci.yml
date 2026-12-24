@@ -194,7 +194,7 @@ jobs:
           docker run -d --name km-db --network km-net -e POSTGRES_PASSWORD=ci-only -e POSTGRES_USER=km -e POSTGRES_DB=kisan_mitra postgres:16
           for i in $(seq 1 30); do docker exec km-db pg_isready -U km -d kisan_mitra && break; sleep 1; done
           docker run -d --name km-redis --network km-net redis:7
-          env_args="-e KM_DATABASE_URL=postgresql+psycopg://km:ci-only@km-db:5432/kisan_mitra -e KM_REDIS_URL=redis://km-redis:6379/0"
+          env_args="-e KM_DATABASE_URL=postgresql+psycopg://km:ci-only@km-db:5432/kisan_mitra -e KM_REDIS_URL=redis://km-redis:6379/0 -e KM_DATA_KEYS=$(openssl rand -hex 24)"
           docker run -d --name km --network km-net -p 8800:8800 $env_args kisan-mitra
           docker run -d --name km-worker --network km-net $env_args -e KM_ROLE=worker kisan-mitra
           docker run -d --name km-scheduler --network km-net $env_args -e KM_ROLE=scheduler kisan-mitra
@@ -223,7 +223,9 @@ jobs:
           curl -fsk https://localhost/api/health | grep -q '"demoMode": false'
           bash deploy/backup.sh
       - if: always()
-        run: docker compose --profile tls logs --tail 100
+        run: |
+          sudo ss -ltnp "( sport = :80 or sport = :443 )"      # who holds the ports, if Caddy could not take them
+          docker compose --profile tls logs --tail 100
 
   security:
     runs-on: ubuntu-latest

@@ -19,7 +19,7 @@ estimate, prices are labelled samples and old forecasts are shown as out of date
 
 1. Push the repository to GitHub.
 2. In Render: **New → Blueprint**, choose the repository. Render reads [`render.yaml`](../render.yaml).
-3. When asked, enter `ANTHROPIC_API_KEY` (or leave it empty). `KM_SECRET` and `KM_ADMIN_KEY` are generated.
+3. When asked, enter `ANTHROPIC_API_KEY` (or leave it empty). `KM_SECRET`, `KM_ADMIN_KEY` and `KM_DATA_KEYS` are generated. Copy `KM_DATA_KEYS` somewhere safe, away from the database backups: without it PAN, GSTIN and authenticator keys cannot be read again.
 4. To add live prices, add `DATA_GOV_IN_API_KEY` under the service's **Environment**.
 5. Wait for the deploy, then open `https://<your-service>.onrender.com/api/health`. Check `features`.
 6. Open the root URL and press **Try Demo Farmer Account**.
