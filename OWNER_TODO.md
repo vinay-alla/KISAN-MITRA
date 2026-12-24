@@ -85,11 +85,10 @@ Without it photos stay in the database, which works.
 
 ## 9. Two small decisions from the last check (24 December 2026)
 
-- **A known hole in Pillow, with no fix yet.** `bash scripts/security_scan.sh` reports CVE-2026-137940 in Pillow 13.0.0, the newest version, so the scan and
-  the CI security job fail. It lets a crafted TIFF picture crash a program that uses Pillow's `ImageMath`. This app does not use it and accepts only
-  JPEG, PNG and WebP; every older version has many more known holes, so going back would be worse. When a new version is out:
-  `pip install -U "Pillow<14"`, run the scan again, and raise the lower limit in `requirements.txt`. If you would rather have the job pass until then, add
-  `--ignore-vuln CVE-2026-137940` to the `pip_audit` line in the script; nobody has switched the warning off for you.
+- **A known hole in Pillow, with no fix yet: remove the exception later.** Pillow 13.0.0, the newest version, has CVE-2026-137940: a crafted TIFF picture can
+  crash a program that uses Pillow's `ImageMath`. This app does not use it and accepts only JPEG, PNG and WebP; every older version has many more known
+  holes. You agreed on 24 December 2026 to accept this one finding, so `scripts/security_scan.sh` ignores it, and only it. When a fixed version is out: raise
+  the lower limit in `requirements.txt`, run `pip install -r requirements.txt`, and take `--ignore-vuln CVE-2026-137940` out of the script.
 - **The old SQLite importer** is kept in `scripts/legacy/`, not deleted: it is the only way to read `data/kisanmitra.db` on your computer, and its tests
   would have had to go with it. If you do not need that file, delete `scripts/legacy/`, `server/tests/test_copy.py`, the SQLite comparison in
   `server/tests/test_schema.py`, and `data/kisanmitra.db*`.

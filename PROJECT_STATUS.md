@@ -71,7 +71,7 @@ How to run it: [README.md](README.md#-run-it). Commands: [CLAUDE.md](CLAUDE.md).
   The GitHub Pages demo cannot send security headers. Full list: [docs/SECURITY.md](docs/SECURITY.md).
 - **Inline styles** stay allowed only on a server with online payment switched on, because Razorpay's own script needs them.
 - **A known hole in Pillow 13.0.0** (CVE-2026-137940), the newest version, has no fix yet. The app never uses the affected part (`ImageMath`) and accepts only JPEG, PNG and
-  WebP, but `scripts/security_scan.sh` and the CI security job fail until Pillow releases one ([OWNER_TODO.md](OWNER_TODO.md)).
+  WebP, so `scripts/security_scan.sh` accepts this one finding for now, and fails if `ImageMath` is ever used ([OWNER_TODO.md](OWNER_TODO.md)).
 - **Measured on one development machine only**, both load and page speed.
 - `data/kisanmitra.db` on the developer's machine is a file from before PostgreSQL. It is ignored by git and used by nothing; `scripts/legacy/` can still import it.
 
