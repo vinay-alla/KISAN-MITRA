@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import './helpers/env.js';
+import './helpers/dict.js';
 
 const { normalize, parseLot, toQuintals, wordsToDigits } = await import('../js/voice-lot.js');
 const fixture = JSON.parse(fs.readFileSync(new URL('./fixtures/voice-lot-sentences.json', import.meta.url), 'utf8'));

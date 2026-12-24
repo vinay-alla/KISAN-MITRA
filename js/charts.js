@@ -39,7 +39,7 @@ function bar(x, y, w, h, dir, fill, title) {
 const text = (x, y, content, { anchor = 'start', size = 11, fill = INK, weight = 600 } = {}) =>
   `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${fill}">${esc(content)}</text>`;
 
-const svg = (height, label, body) => `<svg viewBox="0 0 ${WIDTH} ${height}" width="100%" style="display:block;max-width:420px;margin:0 auto" role="img" aria-label="${esc(label)}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+const svg = (height, label, body) => `<svg viewBox="0 0 ${WIDTH} ${height}" width="100%" class="block max-w-[420px] mx-auto" role="img" aria-label="${esc(label)}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
 
 // Columns over time. items: [{label, value, title}]. Only the tallest and the latest carry a number.
 export function columnChart(items, { label, format = shortRupees }) {

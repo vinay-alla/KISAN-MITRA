@@ -6,7 +6,7 @@ const { api } = await import('../js/api.js');
 const { store } = await import('../js/store.js');
 const remote = await import('../js/remote.js');
 const chats = await import('../js/pages/chats.js');
-const { DICT } = await import('../js/i18n.js');
+const { DICT } = await import('./helpers/dict.js');
 const D = await import('../js/data.js');
 const { canAccess } = await import('../js/logic.js');
 

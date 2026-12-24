@@ -2,9 +2,10 @@
 // and demo mode off (port 8813). Razorpay's own checkout script is replaced in the browser by a small fake that answers the way
 // Checkout does, signed with the stand-in's key secret: what is proved is our side (the amount, the signature check, the pickup gate).
 import { test, expect } from '@playwright/test';
+import { at } from './ports.js';
 import { signUp } from './helpers.js';
 
-const APP = 'http://127.0.0.1:8813/';
+const APP = at(8813);
 const KEY_SECRET = 'standin_key_secret';
 // Calls the API the way the app does (same module, so the cookie session and its CSRF header are handled).
 const call = (page, method, path, body) => page.evaluate(async ([m, p, b]) => {

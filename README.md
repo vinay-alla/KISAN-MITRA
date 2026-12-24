@@ -4,11 +4,9 @@
 
 **A full-stack marketplace in six languages that helps farmers decide _when_, _where_ and _to whom_ to sell — live bidding, price forecasting on real mandi data, and a tool-using AI assistant.**
 
-Live demo (static pages with sample data, no server): **https://vinay-alla.github.io/KISAN-MITRA/** · [Run it locally](#-run-it) · [Results](#-results) · [Architecture](#%EF%B8%8F-architecture) · [API](docs/API.md)
+Live demo (static pages with sample data, no server): **https://vinay-alla.github.io/KISAN-MITRA/** · [Run it locally](#-run-it) · [Results](#-results) · [Architecture](#%EF%B8%8F-architecture) · [Decisions](docs/DECISIONS.md) · [API](docs/API.md)
 
-<!-- TODO(owner): record docs/demo.gif (script in docs/DEMO_GIF.md), then uncomment:
-<img src="docs/demo.gif" alt="Farmer lists a lot, a buyer bids, the farmer accepts in real time" width="720" />
--->
+<img src="docs/demo.gif" alt="Two phones side by side: a farmer lists cotton, a buyer bids, the bid appears on the farmer's phone, the farmer accepts, and the app switches to Hindi" width="720" />
 
 ![Python](https://img.shields.io/badge/server-Python%20%2B%20PostgreSQL-3776AB?style=flat-square&logo=python&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/app-vanilla%20JS%20%2B%20PWA-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
@@ -63,7 +61,7 @@ Built for Smart India Hackathon 2026, **Problem Statement 26132** (*strengthenin
 <td align="center" width="25%"><img src="docs/screenshots/home.jpg" width="200" alt="Farmer home" /><br/><sub>Today's recommendation</sub></td>
 <td align="center" width="25%"><img src="docs/screenshots/lot-detail.jpg" width="200" alt="Lot with a live bid" /><br/><sub>Advice and live bids</sub></td>
 <td align="center" width="25%"><img src="docs/screenshots/market.jpg" width="200" alt="Market page" /><br/><sub>Market and forecast</sub></td>
-<td align="center" width="25%"><img src="docs/screenshots/home-hindi.jpg" width="200" alt="Hindi interface" /><br/><sub>हिंदी · मराठी</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/home-hindi.jpg" width="200" alt="Hindi interface" /><br/><sub>In Hindi, one of six languages</sub></td>
 </tr>
 <tr>
 <td align="center"><img src="docs/screenshots/fpo-pools.jpg" width="200" alt="FPO pooling" /><br/><sub>FPO pooling tiers</sub></td>
@@ -83,7 +81,9 @@ More: [login](docs/screenshots/login.jpg) · [quality grading](docs/screenshots/
 - **Small, explicit backend.** FastAPI on PostgreSQL and Redis, with our own auth (PBKDF2, revocable signed sessions, rate limits), the Claude tool loop and BM25 retrieval.
 - **Honest ML.** Time-ordered splits with a test that fails if a feature can see the future; the model is chosen per market on validation data only; synthetic data cannot overwrite published results.
 - **Bounded agent.** Read-only tools, caps on steps, tool calls and time, forced-schema grading re-validated by the server, no name, phone or village sent to the model.
-- **Escape by default** templates, with a test that renders every page with hostile input.
+- **Escape by default** templates, with a test that renders every page with hostile input, and a content-security policy that forbids inline scripts and styles.
+- **Two-step sign-in for admins** (authenticator app and recovery codes), and PAN, GSTIN and authenticator keys encrypted in the database.
+- **Light first visit.** One language and one page are fetched at a time: 1,115 KB became 246 KB, and on simulated slow 3G the main content shows after 10.7 s instead of 26.2 s ([measurements](docs/PERFORMANCE.md), including what got slower).
 - **Found by testing, then fixed:** database lock errors under concurrent load (a connection per request), bid latency tails from SQLite writer starvation (before the move to PostgreSQL), a partial bid shown as the whole lot, server errors from malformed input.
 
 ## 📊 Results
@@ -133,11 +133,11 @@ The naive baseline is the price on the same weekday a week before the day being 
 
 | Suite | Tests |
 |---|---:|
-| Front end (`node --test`) | 329 |
-| API (`unittest`) | 655 |
+| Front end (`node --test`) | 364 |
+| API (`unittest`) | 709 |
 | ML pipeline (`unittest`) | 36 |
-| Browser end-to-end (Playwright) | 44 |
-| **Total** | **1064** |
+| Browser end-to-end (Playwright) | 128 |
+| **Total** | **1237** |
 
 Interface languages: 6 (English, हिंदी, বাংলা, मराठी, తెలుగు, தமிழ்).
 
@@ -196,8 +196,8 @@ js/            app: router, store, sync, pure logic, pages/ (one module per page
 server/        API, SSE, agent, tools, knowledge notes, forecasts.json, loadtest.py, simulate.py
 ml/            fetch · features · backtest · train · evaluate, with its own tests and requirements
 tests/  server/tests/  ml/tests/  e2e/
-docs/          API.md · DEPLOY.md · RUNBOOK.md · SECURITY.md · PRIVACY.md · CHAOS.md · LAUNCH.md · PERFORMANCE.md
-scripts/       backup · seed export · screenshots · README results
+docs/          DECISIONS.md · API.md · DEPLOY.md · RUNBOOK.md · SECURITY.md · PRIVACY.md · CHAOS.md · LAUNCH.md · PERFORMANCE.md
+scripts/       verify_live · backup · seed export · screenshots · README results
 ```
 
 ## 🚀 Run it
@@ -224,11 +224,11 @@ Optional environment variables (see [API.md](docs/API.md#configuration)): `ANTHR
 node --test                                            # front end (Node 20+)
 python -m unittest discover -s server/tests -t .       # API
 python -m unittest discover -s ml/tests -t .           # ML pipeline
-npm install && npm run typecheck && npm run test:e2e   # types and browser tests
+npm install && npm run typecheck && npm run test:e2e   # types and browser tests (Microsoft Edge, or Chromium with CI=1)
 python -m server.simulate --farmers 100 --buyers 80    # consistency under load
 ```
 
-CI runs all of these (except the long simulation) and builds the Docker image.
+CI runs all of these (except the long simulation) and builds the Docker image. `python scripts/verify_live.py` checks the outside services you have keys for.
 
 ### Forecasting
 
@@ -249,10 +249,12 @@ CI runs all of these (except the long simulation) and builds the Docker image.
 
 ## ⚠️ Known limitations
 
+What is still open, and who has to do it: [OWNER_TODO.md](OWNER_TODO.md) (keys, accounts, reviews), [docs/LAUNCH.md](docs/LAUNCH.md) (before real users) and [PROJECT_STATUS.md](PROJECT_STATUS.md) (future scope).
+
 - The forecasting model does not beat simple baselines overall, and the committed data is out of date; price data after October 2025 is thin in the source copy.
 - The assistant and photo grading have not been evaluated against the live API or labelled photos.
 - Never deployed to a real host: only the static demo is online. Razorpay, MSG91, data.gov.in, Claude and S3 storage have been tested against stand-ins only. The server has no TLS of its own (use a proxy, or the Compose `tls` profile).
-- Hindi, Bengali, Marathi, Telugu and Tamil cover the fixed interface text (tests enforce that no English label sits in a page template untranslated). Still English: text written by other users (notes, chat), the assistant's canned demo replies, and the names of real businesses and people that are not in the demo data. Lot sizes and units, dates, the demo data's places, mandis, businesses and people, soil and weather notes, the bid, offer and pool messages, the sell-or-hold advice, the buyer options and their reasons, the sample market notes and alerts, and the demo sign-in buttons follow the chosen language. The translations were largely written with an AI assistant and **have not been reviewed by a native speaker**.
+- Hindi, Bengali, Marathi, Telugu and Tamil cover the fixed interface text (tests open every screen, press every button and ask the assistant every suggested question in each language, and fail on English). Still English: text written by other users (notes, chat), the names of real businesses and people that are not in the demo data, and about 120 rarer error messages from the server (mostly admin pages, set-up problems and messages that name a field). Lot sizes and units, dates, the demo data's places, mandis, businesses and people, soil and weather notes, the bid, offer and pool messages, the sell-or-hold advice, the buyer options and their reasons, the sample market notes and alerts, and the demo sign-in buttons follow the chosen language. The translations were largely written with an AI assistant and **have not been reviewed by a native speaker**.
 - Voice input and spoken replies depend on what the browser and device offer for each language, and have not been tested with recorded speech.
 - Without a backend, data stays in the browser and can be edited by whoever uses it. The demand board, ratings, farmer-reported prices and the offline outbox need the backend.
 - Ratings and the fair-price check start empty: they become useful only once enough real users take part. Reputation is shown as "new" until 3 ratings.
@@ -262,15 +264,7 @@ CI runs all of these (except the long simulation) and builds the Docker image.
 - The earnings comparison depends on prices having been collected on the sale day (it cannot be filled in afterwards from this server's data), averages all reporting markets rather than the nearest one, and ignores grade.
 - Forward contracts rest on trust: a default only shows on a profile, and a person who opens a new account starts clean (sign-up does not verify identity). Disputed claims wait until an admin decides them, on the evidence the two sides typed. The delivery day of a formula price is the day either side marks the order delivered. Contract actions need a connection (they are not queued offline).
 - Chat messages and photos are stored unencrypted in the server's database, and chat notifications reach a closed app only as in-app notices on next open (no push). Admins can read a chat only if someone reported it.
-- Admin: no second factor; KYC numbers are stored unencrypted and checked for format only; the audit log lives in the same database, so whoever holds the file can change it; a suspended person has no way to appeal inside the app and could register again with another number; metrics describe this one server and count active users only from when this version first ran.
-
-## 🛣️ Roadmap
-
-- [ ] Fresh daily data and a scheduled retrain (workflow included, needs a data.gov.in key)
-- [ ] Add arrivals, weather and policy features; judge the model per crop and horizon
-- [ ] Measure grading and assistant quality on a labelled set
-- [ ] Check SMS, payments, prices and AI against the real services
-- [ ] Live payments, refunds and payouts (needs a payment and licensing decision); WhatsApp notifications
+- Admin: KYC numbers are encrypted in the database but checked for format only, and scanned documents are not encrypted by the app; the audit log lives in the same database, so whoever holds the file can change it; a suspended person has no way to appeal inside the app and could register again with another number; metrics describe this one server and count active users only from when this version first ran.
 
 ## 👥 Team & context
 

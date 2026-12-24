@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import './helpers/env.js';
 
-const { DICT, t, tf } = await import('../js/i18n.js');
+const { DICT } = await import('./helpers/dict.js');
+const { t, tf } = await import('../js/i18n.js');
 const { store } = await import('../js/store.js');
 
 const PAGES = path.resolve(import.meta.dirname, '..', 'js', 'pages');
@@ -66,4 +67,21 @@ test('those sentences are no longer written out in English in the pages', () => 
   // a phrase is fine as the key of t() or tf(): that is where it is translated
   for (const [file, text] of files) for (const s of OLD) if (new RegExp(`(?<!\\btf?\\(['"\`])${escapeRe(s)}`).test(text)) offenders.push(`${file}: ${s}`);
   assert.deepEqual(offenders, []);
+});
+
+test('a moment is written in the reader’s language, and something that is not a date is left out', async () => {
+  const { localDate } = await import('../js/i18n.js');
+  const { store } = await import('../js/store.js');
+  const at = new Date(2026, 11, 23, 11, 7);
+  const said = {};
+  for (const language of ['English', 'हिंदी', 'मराठी', 'বাংলা', 'తెలుగు', 'தமிழ்']) {
+    store.set({ language });
+    said[language] = localDate(at);
+    assert.match(said[language], /23/);
+    assert.match(said[language], /11:07/);
+    if (language !== 'English') assert.doesNotMatch(said[language], /[A-Za-z]/, language);
+  }
+  assert.match(said.English, /Dec/);
+  assert.equal(localDate('nonsense'), '');
+  store.set({ language: 'English' });
 });

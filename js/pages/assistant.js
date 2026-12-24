@@ -11,6 +11,7 @@ import { store } from '../store.js';
 import { toast } from '../ui.js';
 import { esc } from '../util.js';
 import { SPEECH_LOCALE, navigateTo, pageWrap, speak, validLotDraft } from './shared.js';
+import { productionMode } from '../production.js';
 
 /* ---------------- AI ASSISTANT ---------------- */
 
@@ -76,6 +77,11 @@ function botReplyBuyer(text) {
 }
 
 function botReply(text) {
+  // The built-in replies quote the sample catalogue. On a real server they would be invented prices and buyers.
+  if (productionMode()) {
+    return api.ai ? t('The assistant could not answer just now. Please try again in a few minutes.')
+      : t('The assistant is switched off on this server. Prices are under Market Intelligence, and buyers’ bids are on each lot’s page.');
+  }
   if (store.get().user?.role === 'buyer') return botReplyBuyer(text);
   if (mentions(text, 'tomato') || (mentions(text, 'when') && mentions(text, 'sell')))
     return pick(
@@ -159,7 +165,7 @@ export function agentExtrasHtml(msg) {
     ${draft ? `
       <div class="mt-2 rounded-xl border border-primary/40 bg-card p-2.5">
         <div class="text-[11px] font-bold text-muted-foreground">${t('Draft lot — not created yet')}</div>
-        <div class="font-bold text-sm">${esc(t(draft.crop))} · ${esc(draft.quantity)} qtl · ${esc(t(draft.grade))}</div>
+        <div class="font-bold text-sm">${esc(t(draft.crop))} · ${esc(draft.quantity)} ${t('qtl')} · ${esc(t(draft.grade))}</div>
         <button type="button" data-draft="${esc(JSON.stringify({ crop: draft.crop, quantity: draft.quantity, grade: draft.grade }))}" class="mt-2 w-full bg-primary text-primary-foreground text-xs font-bold py-2 rounded-lg hover:opacity-90 transition">${t('Review and create')}</button>
       </div>` : ''}
     ${sources.length ? `<div class="mt-2 text-[10px] text-muted-foreground">${t('Sources')}: ${sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" class="underline">${esc(s.title || s.url)}</a>`).join(' · ')}</div>` : ''}`;
@@ -252,7 +258,7 @@ export function renderAssistant() {
       input.value = '';
       log.scrollTop = log.scrollHeight;
       const typingId = 'typing-' + Date.now();
-      log.insertAdjacentHTML('beforeend', `<div id="${typingId}" class="chat-bubble-in flex justify-start"><div class="bg-primary-light rounded-2xl rounded-tl-sm px-4 py-3 text-sm flex gap-1"><span class="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce"></span><span class="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce" style="animation-delay:.15s"></span><span class="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce" style="animation-delay:.3s"></span></div></div>`);
+      log.insertAdjacentHTML('beforeend', `<div id="${typingId}" class="chat-bubble-in flex justify-start"><div class="bg-primary-light rounded-2xl rounded-tl-sm px-4 py-3 text-sm flex gap-1"><span class="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce"></span><span class="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce delay-dot-2"></span><span class="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce delay-dot-3"></span></div></div>`);
       log.scrollTop = log.scrollHeight;
       const deliver = (replyText, ai = false, extras = {}) => {
         document.getElementById(typingId)?.remove();

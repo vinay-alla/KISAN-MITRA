@@ -29,7 +29,7 @@ export function applyProductionMode() {
   Object.assign(d.FPO_INFO, { name: '', members: 0, pooled: '', bargainGain: '', benefits: d.FPO_INFO.benefits });
   // Sample weather and its alerts: shown only before a real forecast loads, and a made-up forecast is worse than none.
   Object.assign(d.WEATHER_FALLBACK, { temp: null, condition: '', humidity: null, wind: null, rainChance: null, feelsLike: null, daily: [], alerts: [], tips: [] });
-  for (const key of Object.keys(d.SEED_BIDS || {})) delete d.SEED_BIDS[key];
+  for (const samples of [d.SEED_BIDS, d.LOT_OPTIONS]) for (const key of Object.keys(samples || {})) delete samples[key];
   // The stand-in people the app fills a profile from when a field is missing: a made-up phone number, FPO or temperature is not the user's.
   const blank = { name: '', fullName: '', location: '', weather: null, phone: '', memberSince: '' };
   Object.assign(d.DEFAULT_FARMER, blank, { fpo: '' });

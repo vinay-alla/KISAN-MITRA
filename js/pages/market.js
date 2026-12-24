@@ -1,15 +1,17 @@
 // @ts-check
 // The market page.
+import { api } from '../api.js';
 import { store } from '../store.js';
 import { isRemote } from '../remote.js';
 import { productionMode } from '../production.js';
 import { loadReports, reportsFor } from '../reports.js';
 import * as D from '../data.js';
 import { forecastFor, outdatedForecastFor } from '../forecast.js';
-import { t, tf, names, sampleText } from '../i18n.js';
+import { dateText, t, tf, names, sampleText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { esc, inr, stateFromLocation } from '../util.js';
 import { cropBadge, cropThumb, currentFarmer, farmerReportsHtml, fetchLiveMandiPrices, fetchLiveTrend, fetchStoredPrices, mspLineHtml, openReportPriceModal, pageWrap, sellHoldCardHtml, sparkline, trendBadge } from './shared.js';
+import { emptyHtml, errorHtml, loadingHtml } from './states.js';
 
 /* ---------------- MARKET INTELLIGENCE ---------------- */
 
@@ -49,21 +51,21 @@ function forecastChartSvg(f) {
   const band = [...points.map((p, i) => at(i, p.high)), ...points.map((p, i) => at(i, p.low)).reverse()].join(' ');
   const end = points[points.length - 1];
   return `
-    <svg viewBox="0 0 ${W} ${H}" class="block w-full max-w-lg mx-auto h-auto text-primary" role="img" aria-label="${esc(`${f.mandi}: ${inr(f.lastPrice)} → ${inr(end.price)} (${inr(end.low)}–${inr(end.high)})`)}">
+    <svg viewBox="0 0 ${W} ${H}" class="block w-full max-w-lg mx-auto h-auto text-primary" role="img" aria-label="${esc(`${names(f.mandi)}: ${inr(f.lastPrice)} → ${inr(end.price)} (${inr(end.low)}–${inr(end.high)})`)}">
       <polygon points="${band}" fill="currentColor" opacity="0.15"></polygon>
       <polyline points="${points.map((p, i) => at(i, p.price)).join(' ')}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></polyline>
       <circle cx="${x(0).toFixed(1)}" cy="${y(f.lastPrice).toFixed(1)}" r="3.5" fill="currentColor"></circle>
     </svg>
-    <div class="flex justify-between text-[10px] text-muted-foreground"><span>${esc(f.lastDate)} · ${inr(f.lastPrice)}</span><span>${esc(end.date)} · ${inr(end.price)}</span></div>`;
+    <div class="flex justify-between text-[10px] text-muted-foreground"><span>${esc(dateText(f.lastDate))} · ${inr(f.lastPrice)}</span><span>${esc(dateText(end.date))} · ${inr(end.price)}</span></div>`;
 }
 
 function outdatedPanelHtml(f) {
   return `
     <div class="bg-muted rounded-xl p-3 mt-3">
       <div class="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">${icon('clock', 'w-3.5 h-3.5')}${t('Past forecast — out of date')}</div>
-      <p class="text-[11px] text-muted-foreground mt-0.5 mb-2">${esc(tf('{mandi} · prices up to {date}', { mandi: f.mandi, date: f.dataThrough }))}. ${t('Too old to base a decision on; shown for reference only.')}</p>
+      <p class="text-[11px] text-muted-foreground mt-0.5 mb-2">${esc(tf('{mandi} · prices up to {date}', { mandi: names(f.mandi), date: dateText(f.dataThrough) }))}. ${t('Too old to base a decision on; shown for reference only.')}</p>
       ${forecastChartSvg(f)}
-      <p class="text-[10px] text-muted-foreground mt-1">${t('Prices from')}: ${esc(f.source || '')}</p>
+      <p class="text-[10px] text-muted-foreground mt-1">${t('Prices from')}: ${esc(t(f.source || ''))}</p>
     </div>`;
 }
 
@@ -82,10 +84,10 @@ function forecastPanelHtml(commodity) {
     <div class="bg-primary-light rounded-xl p-3 mt-5">
       <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
         <div class="flex items-center gap-1.5 text-xs font-bold text-primary">${icon('zap', 'w-3.5 h-3.5')}${t('Price forecast')}</div>
-        <span class="text-[10px] font-semibold text-muted-foreground">${esc(tf('{mandi} · prices up to {date}', { mandi: f.mandi, date: f.dataThrough }))}</span>
+        <span class="text-[10px] font-semibold text-muted-foreground">${esc(tf('{mandi} · prices up to {date}', { mandi: names(f.mandi), date: dateText(f.dataThrough) }))}</span>
       </div>
       ${forecastChartSvg(f)}
-      <p class="text-[10px] text-muted-foreground mt-1">${t('Shaded area: 80% likely range')} · ${t('Prices from')}: ${esc(f.source || '')}</p>
+      <p class="text-[10px] text-muted-foreground mt-1">${t('Shaded area: 80% likely range')} · ${t('Prices from')}: ${esc(t(f.source || ''))}</p>
       ${f.method === 'model' ? '' : `<p class="text-[11px] font-semibold mt-1">${t('No model beat the simple estimate for this market in testing, so the simple estimate is shown.')}</p>`}
     </div>`;
 }
@@ -127,7 +129,7 @@ export function renderMarket(initialId) {
     `;
   }
 
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/market-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-market"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Market Intelligence')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Mandi prices, price outlook &amp; the best time to sell')}</p>
@@ -159,12 +161,14 @@ export function renderMarket(initialId) {
       const trendNote = bodyEl.querySelector('#trend-note');
       if (!badge || !list || !note || !chart || !trendNote) return;
       const none = (newest) => {
-        list.innerHTML = `<div class="card p-4 text-sm text-muted-foreground" data-no-data>${t('No recent data')}${newest ? ` · ${tf('The latest price we have is from {date}.', { date: newest })}` : ''}</div>`;
+        list.innerHTML = `<div data-no-data>${emptyHtml(t('No recent data'), { iconName: 'trending', detail: newest ? tf('The latest price we have is from {date}.', { date: dateText(newest) }) : '' })}</div>`;
         badge.innerHTML = liveBadgeHtml('fallback');
         chart.innerHTML = '';
         trendNote.textContent = '';
         note.textContent = '';
       };
+      list.innerHTML = loadingHtml();
+      badge.innerHTML = liveBadgeHtml('loading');
       try {
         const stored = await fetchStoredPrices(commodity.name);
         if (current !== commodity) return;
@@ -180,7 +184,10 @@ export function renderMarket(initialId) {
           trendNote.textContent = tf('Median price per day across markets, up to {date}. Source: Agmarknet via data.gov.in.', { date: stored.days[stored.days.length - 1].date });
         } else chart.innerHTML = '';
       } catch {
-        if (current === commodity) none(null);
+        if (current !== commodity) return;
+        none(null);
+        list.innerHTML = errorHtml(t('Prices could not be loaded.'));
+        list.querySelector('[data-retry]')?.addEventListener('click', () => loadStored(commodity));
       }
     }
 
@@ -190,6 +197,7 @@ export function renderMarket(initialId) {
       const note = bodyEl.querySelector('#trend-note');
       if (!chart || !note) return;
       try {
+        if (!api.liveMandi) throw new Error('No live feed here');      // asking would only leave an error in the console
         const live = await fetchLiveTrend(commodity.name, stateFromLocation(currentFarmer().location));
         if (current !== commodity) return;
         chart.innerHTML = sparkline(live.prices, live.labels);
@@ -207,6 +215,7 @@ export function renderMarket(initialId) {
       if (!badge || !list) return;
       badge.innerHTML = liveBadgeHtml('loading');
       try {
+        if (!api.liveMandi) throw new Error('No live feed here');
         const state = stateFromLocation(currentFarmer().location);
         const liveMandis = await fetchLiveMandiPrices(commodity.name, state);
         if (current !== commodity) return; // user switched crops while this was in flight
@@ -214,7 +223,7 @@ export function renderMarket(initialId) {
         badge.innerHTML = liveBadgeHtml('live');
         const best = bodyEl.querySelector('#today-price');
         if (best) best.textContent = inr(Math.max(...liveMandis.map((m) => m.price)));
-        note.textContent = `Source: eNAM / Agmarknet, data.gov.in — arrival date ${liveMandis[0]?.arrivalDate || 'today'}.`;
+        note.textContent = tf('Prices as of {date}. Source: Agmarknet via data.gov.in.', { date: liveMandis[0]?.arrivalDate || t('Today') });
       } catch (e) {
         if (current !== commodity) return;
         badge.innerHTML = liveBadgeHtml('fallback');

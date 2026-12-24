@@ -33,6 +33,7 @@ MAX_OPEN_PER_BUYER = 20
 DELIVERED_STAGE = 3         # index into the catalogue's order stages
 
 messages.add({
+    'contract.goods': {'en': '{id} · {quantity} qtl', 'hi': '{id} · {quantity} क्विंटल', 'mr': '{id} · {quantity} क्विंटल', 'bn': '{id} · {quantity} কুইন্টাল', 'te': '{id} · {quantity} క్వింటాళ్లు', 'ta': '{id} · {quantity} குவிண்டால்'},
     'contract.offer': {'en': 'Forward contract offer for your {crop}', 'hi': 'आपकी {crop} के लिए अग्रिम सौदे का प्रस्ताव', 'mr': 'तुमच्या {crop} साठी आगाऊ कराराचा प्रस्ताव', 'bn': 'আপনার {crop}-এর জন্য আগাম চুক্তির প্রস্তাব', 'te': 'మీ {crop} కోసం ముందస్తు ఒప్పంద ప్రతిపాదన', 'ta': 'உங்கள் {crop}-க்கு முன்கூட்டிய ஒப்பந்த முன்மொழிவு'},
     'contract.counter': {'en': 'New terms proposed for the {crop} contract', 'hi': '{crop} सौदे के लिए नई शर्तें आईं', 'mr': '{crop} करारासाठी नव्या अटी आल्या', 'bn': '{crop} চুক্তির নতুন শর্ত প্রস্তাব করা হয়েছে', 'te': '{crop} ఒప్పందానికి కొత్త షరతులు ప్రతిపాదించారు', 'ta': '{crop} ஒப்பந்தத்துக்கு புதிய நிபந்தனைகள் முன்மொழியப்பட்டன'},
     'contract.accepted': {'en': '{crop} contract accepted', 'hi': '{crop} का सौदा स्वीकार हुआ', 'mr': '{crop} करार स्वीकारला', 'bn': '{crop} চুক্তি গৃহীত হয়েছে', 'te': '{crop} ఒప్పందం అంగీకరించబడింది', 'ta': '{crop} ஒப்பந்தம் ஏற்கப்பட்டது'},
@@ -137,7 +138,7 @@ def announce(row):
 def tell(conn, row, user_id, key, **params):
     language = messages.language_of(conn, user_id)
     notify(conn, user_id, 'contract', messages.msg(language, f'contract.{key}', crop=row['crop'], **params),
-           f"{row['id']} · {row['quantity']:g} qtl", f"#/contracts/{row['id']}")
+           messages.msg(language, 'contract.goods', id=row['id'], quantity=f"{row['quantity']:g}"), f"#/contracts/{row['id']}")
 
 
 # ------------------------------------------------------------------ things that happen with time

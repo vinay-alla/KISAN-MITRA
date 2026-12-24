@@ -1,10 +1,11 @@
 // A server with demo mode off (KM_DEMO_MODE=0, port 8812): every page opens without a script error, and none of the
 // built-in sample people, prices, providers or listings is on screen. Empty states say so instead.
 import { test, expect } from '@playwright/test';
+import { at } from './ports.js';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 
-const APP = 'http://127.0.0.1:8812/';
+const APP = at(8812);
 const phone = (first) => `${first}${String(Date.now()).slice(-6)}${String(Math.floor(Math.random() * 900) + 100)}`;
 
 // Words that only appear in the built-in sample catalogue (js/data.js, server/seed.json).
@@ -34,6 +35,7 @@ async function codeFor(number) {
 // back, which would otherwise put the session back after it was cleared.
 async function signedOut(page) {
   await page.waitForLoadState('networkidle');
+  await page.goto(`${APP}manifest.json`);          // the app is closed first: a late event cannot save its state again after this
   await page.evaluate(() => { localStorage.clear(); });
   await page.context().clearCookies();
 }
@@ -143,6 +145,14 @@ test('a farmer lists a lot and its page opens: no estimated options, no sample b
   const text = await page.locator('#app-main').innerText();
   for (const marker of SAMPLE_MARKERS) expect(text).not.toContain(marker);
   expect(text).not.toMatch(/Nashik APMC|Lasalgaon|Pune APMC/);       // sample mandis that estimated "ways to sell" would have named
+  // The home page of a farmer who has a lot: it used to look for the first sample lot, which a real server does not have.
+  for (const route of ['/', '/profile']) {
+    await page.goto(`${APP}#${route}`);
+    await expect(page.locator('h1')).not.toHaveText('Something went wrong');
+    const page1 = await page.locator('#app-main').innerText();
+    expect(page1).not.toMatch(/\+9%|undefined|NaN|null/);
+    if (route === '/') expect(page1).toContain('No recommendation yet');
+  }
   expect(errors).toEqual([]);
 });
 

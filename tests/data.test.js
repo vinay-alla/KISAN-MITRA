@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import './helpers/env.js';
 
 const D = await import('../js/data.js');
-const { DICT, t } = await import('../js/i18n.js');
+const { DICT } = await import('./helpers/dict.js');
+const { t } = await import('../js/i18n.js');
 const { store } = await import('../js/store.js');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -264,9 +265,12 @@ test('each page module imports only files that exist, with no cycle back to the 
 });
 
 test('the translation dictionary has no key defined twice', () => {
-  const keys = [...read('js/i18n.js').matchAll(/^  '((?:[^'\\]|\\.)*)':\s*\{/gm)].map((m) => m[1]);
-  assert.ok(keys.length > 150);
-  assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), []);
+  for (const code of ['hi', 'mr', 'bn', 'te', 'ta']) {
+    const table = read(`js/lang/${code}.js`).split('export const NAMES')[0];
+    const keys = [...table.matchAll(/^  "((?:[^"\\]|\\.)*)":/gm)].map((m) => m[1]);
+    assert.ok(keys.length > 1000, `${code}: ${keys.length}`);
+    assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), [], code);
+  }
 });
 
 test('no absolute /assets, /js or /css URLs (they break on GitHub Pages sub-paths)', () => {

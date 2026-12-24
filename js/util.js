@@ -7,6 +7,9 @@ const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&
 // Escape untrusted text (user input, third-party API data) before it goes into an HTML
 // template string. Templates here build innerHTML, so every non-literal value that a user
 // or a remote service can influence must pass through this.
+/** The class that hands a share to `w-pct`, `h-pct` or `left-pct` (css/style.css), since the page's policy allows no inline styles. */
+export const pct = (share) => `pct-${Math.max(0, Math.min(100, Math.round(Number(share) || 0)))}`;
+
 export function esc(value) {
   if (value === null || value === undefined) return '';
   return String(value).replace(/[&<>"']/g, (c) => ESC_MAP[c]);

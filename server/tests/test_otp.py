@@ -268,6 +268,15 @@ class SignInAndReset(OtpCase):
         self.assertTrue(self.ok('GET', '/api/auth/me', token=token)['user']['phoneVerified'])
         self.err('POST', '/api/me/phone/request', {}, status=401)
 
+    def test_a_lot_says_the_farmer_is_verified_only_when_the_phone_was(self):
+        farmer, user, _ = self.signup()
+        buyer = self.signup(role='buyer', company='Checking Mills')[0]
+        lot = self.ok('POST', '/api/lots', {'crop': 'Cotton', 'quantity': 18, 'grade': 'Grade A'}, farmer, status=201)['lot']
+        shown = lambda: next(item['verified'] for item in self.ok('GET', '/api/market/lots', token=buyer)['lots'] if item['id'] == lot['id'])      # noqa: E731
+        self.assertTrue(shown())
+        self.db().write('UPDATE users SET phone_verified_at = NULL WHERE id = ?', (user['id'],))
+        self.assertFalse(shown())
+
 
 class Cleanup(OtpCase):
     def test_the_daily_cleanup_removes_old_codes_and_keeps_recent_ones(self):

@@ -11,7 +11,7 @@ import uvicorn
 
 from .protocol import Protocol
 from .queueing import job_queue
-from . import admin, envfile, alerts, bus, contracts, forecasts, jobs, queueing, webpush, settings_check, routes_admin, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_earnings, routes_forecast, routes_mandi, routes_market, routes_files, routes_kyc_docs, routes_otp, routes_payments, routes_prices, routes_privacy, sessions  # noqa: F401  (importing registers the routes)
+from . import admin, envfile, alerts, bus, contracts, forecasts, jobs, queueing, webpush, settings_check, routes_admin, routes_ai, routes_alerts, routes_auth, routes_chat, routes_community, routes_contracts, routes_crop, routes_earnings, routes_forecast, routes_mandi, routes_market, routes_files, routes_kyc_docs, routes_otp, routes_payments, routes_prices, routes_privacy, routes_second_factor, sessions  # noqa: F401  (importing registers the routes)
 from .config import Config
 from .core import Ctx, admin_ok, is_admin, suspension
 from .db import Database
@@ -20,6 +20,7 @@ from .events import discard_events, take_events, take_outbox_wakeup
 from .security import TokenSigner, hash_password
 from .seed import remove_demo_users, remove_sample_catalogue, seed_catalogue, seed_demo_users
 from .util import ApiError, now_ms
+from .vault import Vault, missing_keys
 from .web import build_asgi
 
 
@@ -39,6 +40,11 @@ class App:
         # A worker never signs or checks a token, so it must not be the one to create it.
         secret = self.cfg.secret or (self.db.get_or_create_meta('signing_secret', lambda: secrets.token_hex(32)) if role == 'server' else 'unused')
         self.signer = TokenSigner(secret)
+        self.vault = Vault.open(self.cfg, self.db) if role == 'server' else None
+        lost = missing_keys(self.db, self.vault) if self.vault else {}
+        if lost:
+            raise SystemExit('Some stored values were encrypted with keys that are not in KM_DATA_KEYS: '
+                             + ', '.join(f'key {k} ({n} values)' for k, n in lost.items()) + '. Put the old key back, after the new one (docs/SECURITY.md).')
         self.hub = bus.EventHub(self.cfg.redis_url, self.cfg.redis_prefix, quiet=self.cfg.quiet)
         self.limiter = bus.RateLimiter(self.hub.redis, self.cfg.redis_prefix, quiet=self.cfg.quiet)
         self.cache = bus.Cache(self.hub.redis, self.cfg.redis_prefix, quiet=self.cfg.quiet)
@@ -117,6 +123,11 @@ class App:
             if admin_ok(ctx):
                 return
             self.limiter.hit(bucket, 600)
+        self.require_admin_session(ctx)
+        routes_second_factor.check(ctx)
+
+    def require_admin_session(self, ctx: Ctx):
+        """A signed-in admin, whether or not they have shown the second step yet."""
         self.authenticate(ctx)
         if not is_admin(self.db.conn(), ctx.user['id']):
             bucket = f"admindenied|{ctx.user['id']}"
@@ -129,7 +140,7 @@ class App:
     def invoke(self, fn, ctx: Ctx, auth):
         """Runs a route function after its guard has passed. Returns (status, payload)."""
         entry = None
-        if auth == 'admin' and (ctx.method != 'GET' or getattr(fn, 'sensitive', False)):
+        if auth in ('admin', 'admin_session') and (ctx.method != 'GET' or getattr(fn, 'sensitive', False)):
             # Written before the action runs, so nothing an admin does can happen without a trace.
             entry = admin.start_entry(ctx, fn.__name__)
         try:
@@ -239,7 +250,7 @@ def serve(host='127.0.0.1', port=8800):
     print('  live mandi prices: ' + ('enabled' if app.cfg.mandi_api_key else 'disabled (set DATA_GOV_IN_API_KEY)'))
     if app.cfg.admin_key:
         print('  admin API: enabled')
-    print('  web push: ' + ('enabled' if webpush.enabled(app.cfg) else 'disabled (set KM_VAPID_* and install requirements-push.txt)'))
+    print('  web push: ' + ('enabled' if webpush.enabled(app.cfg) else 'disabled (set KM_VAPID_*)'))
     if app.cfg.demo_mode and host not in ('127.0.0.1', 'localhost', '::1'):
         print('  WARNING: demo mode is on while listening on a public interface — set KM_DEMO_MODE=0 for real users.')
     if app.cfg.ai_key:

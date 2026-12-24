@@ -6,7 +6,13 @@ cd "$(dirname "$0")/.."
 PY="${PYTHON:-python}"
 status=0
 echo "== known vulnerabilities in Python packages"
-"$PY" -m pip_audit -r requirements.txt -r requirements-push.txt -r requirements-dev.txt || status=1
+# One accepted finding, until Pillow releases a fix: CVE-2026-137940 (every version up to 13.0.0, the newest) needs ImageMath, which the app does not
+# use. Remove the exception when `pip install -U Pillow` brings a fixed version. Every other finding still fails.
+echo "accepted for now: CVE-2026-137940 in Pillow (no fix released; see docs/SECURITY.md)"
+"$PY" -m pip_audit --ignore-vuln CVE-2026-137940 -r requirements.txt -r requirements-push.txt -r requirements-dev.txt || status=1
+if git grep -nI --untracked "ImageMath" -- '*.py'; then
+  echo "ImageMath is used, so CVE-2026-137940 can no longer be accepted"; status=1
+fi
 echo "== known vulnerabilities in npm packages"
 npm audit || status=1
 echo "== bandit (server, scripts, ml; tests and virtualenvs excluded): HIGH issues fail, MEDIUM are listed"

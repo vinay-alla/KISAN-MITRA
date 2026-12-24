@@ -7,8 +7,9 @@ import { compareHoldPeriods, sharedTripCost, storageEconomics } from '../logic.j
 import { liveTrips } from '../remote.js';
 import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
-import { clamp, distanceKm, esc, fmtKm, inr, money, toNumber } from '../util.js';
+import { clamp, distanceKm, esc, fmtKm, inr, money, pct, toNumber } from '../util.js';
 import { card, pageWrap, stars, telHref, wireLocateButton } from './shared.js';
+import { emptyHtml } from './states.js';
 
 /* ---------------- LOGISTICS: TRANSPORT & STORAGE ---------------- */
 
@@ -78,7 +79,7 @@ function storageCalculatorHtml() {
     <div class="mt-3"><label for="sc-fac" class="text-xs font-bold text-muted-foreground">${t('Storage')}</label>
       <select id="sc-fac" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1">
         <option value="best" ${storageCalc.facilityId === 'best' ? 'selected' : ''}>${t('Best match for this crop')}</option>
-        ${D.STORAGE_FACILITIES.map((f) => `<option value="${esc(f.id)}" ${f.id === storageCalc.facilityId ? 'selected' : ''}>${esc(names(f.name))} — ${money(f.ratePerDay)}/qtl/day</option>`).join('')}
+        ${D.STORAGE_FACILITIES.map((f) => `<option value="${esc(f.id)}" ${f.id === storageCalc.facilityId ? 'selected' : ''}>${esc(names(f.name))} — ${money(f.ratePerDay)}/${t('qtl')}/${t('day')}</option>`).join('')}
         <option value="farm" ${storageCalc.facilityId === 'farm' ? 'selected' : ''}>${t('Keep it at the farm (no storage cost)')}</option>
       </select></div>
     <div class="mt-3"><label for="sc-days" class="text-xs font-bold text-muted-foreground">${t('Hold for')}: <span id="sc-days-val">${storageCalc.days}</span> ${t('days')}</label>
@@ -115,7 +116,7 @@ function tripQuoteHtml(trip, qty) {
       <div class="bg-muted rounded-xl p-2"><div class="text-[10px] font-semibold text-muted-foreground">${t('Your share')}</div><div class="font-extrabold text-sm">${inr(q.myCost)}</div></div>
       <div class="bg-primary/10 rounded-xl p-2"><div class="text-[10px] font-semibold text-primary">${t('You save')}</div><div class="font-extrabold text-sm text-primary">${inr(q.saving)}</div></div>
     </div>
-    <p class="text-[11px] text-muted-foreground mt-2">${esc(tf('Alone you would pay {cost} for a {vehicle}. At full load this trip costs {rate}/qtl.', { cost: inr(q.soloCost), vehicle: trip.soloVehicle, rate: money(q.totalCost / trip.capacityQtl) }))}</p>`;
+    <p class="text-[11px] text-muted-foreground mt-2">${esc(tf('Alone you would pay {cost} for a {vehicle}. At full load this trip costs {rate}/qtl.', { cost: inr(q.soloCost), vehicle: sampleText(trip.soloVehicle), rate: money(q.totalCost / trip.capacityQtl) }))}</p>`;
 }
 
 function sharedTripCardHtml(trip, booking) {
@@ -132,10 +133,10 @@ function sharedTripCardHtml(trip, booking) {
         </div>
         <div class="text-right shrink-0"><div class="text-xs font-bold ${left ? 'text-primary' : 'text-destructive'}">${left ? `${left} ${t('qtl left')}` : t('Full')}</div></div>
       </div>
-      <div class="mt-3 h-2 rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(filled)}" aria-label="${t('Truck filled')}"><div class="h-full bg-primary rounded-full" style="width:${filled}%"></div></div>
+      <div class="mt-3 h-2 rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(filled)}" aria-label="${t('Truck filled')}"><div class="h-full bg-primary rounded-full w-pct ${pct(filled)}"></div></div>
       <div class="text-[10px] text-muted-foreground mt-1">${esc(tf('{booked} / {cap} qtl booked', { booked: trip.bookedQtl + mine, cap: trip.capacityQtl }))}</div>
       ${booking ? `
-        <div class="mt-3 rounded-xl bg-primary/10 text-primary p-3 text-sm font-semibold flex items-center gap-2">${icon('checkCircle', 'w-4 h-4 shrink-0')}<span>${t('Your seat')}: ${mine} qtl · ${inr(booking.myCost)}</span></div>
+        <div class="mt-3 rounded-xl bg-primary/10 text-primary p-3 text-sm font-semibold flex items-center gap-2">${icon('checkCircle', 'w-4 h-4 shrink-0')}<span>${t('Your seat')}: ${mine} ${t('qtl')} · ${inr(booking.myCost)}</span></div>
         <button data-cancel-trip="${esc(trip.id)}" class="mt-2 w-full border border-border text-sm font-bold py-2 rounded-lg hover:bg-muted transition">${t('Cancel my booking')}</button>`
       : `
         <div class="mt-3"><label for="st-qty-${esc(trip.id)}" class="text-xs font-bold text-muted-foreground">${t('Quantity (quintals)')}</label>
@@ -149,7 +150,7 @@ function sharedTripsHtml() {
   const bookings = store.get().sharedTripBookings;
   return `
     ${card(`<div class="flex gap-2 text-sm">${icon('info', 'w-4 h-4 text-primary shrink-0 mt-0.5')}<span>${t('Share one truck with other farmers heading to the same mandi. The trip cost is split across every quintal on board, so your cost per quintal falls as the truck fills.')}</span></div>`, 'p-3')}
-    ${liveTrips().map((trip) => sharedTripCardHtml(trip, bookings[trip.id])).join('')}`;
+    ${liveTrips().map((trip) => sharedTripCardHtml(trip, bookings[trip.id])).join('') || emptyHtml(t('No shared trips are planned right now.'), { iconName: 'truck', always: true })}`;
 }
 
 function wireSharedTrips(root, rerender) {
@@ -185,7 +186,7 @@ function wireSharedTrips(root, rerender) {
 
 let logisticsTab = 'transport';
 export function renderLogistics() {
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/logistics-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-logistics"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Transport & Storage')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Arrange pickup and storage to protect your produce and cut post-harvest loss')}</p>
@@ -220,7 +221,7 @@ export function renderLogistics() {
             <div class="mt-1">${stars(p.rating)}</div>
           </div>
           <div class="text-right shrink-0">
-            <div class="font-extrabold text-primary">${money(p.ratePerKm)}<span class="text-xs font-bold text-muted-foreground">/km</span></div>
+            <div class="font-extrabold text-primary">${money(p.ratePerKm)}<span class="text-xs font-bold text-muted-foreground">/${t('km')}</span></div>
             <div class="text-[10px] text-muted-foreground">${esc(sampleText(p.eta))}</div>
           </div>
         </div>
@@ -246,7 +247,7 @@ export function renderLogistics() {
             <div class="mt-1">${stars(s.rating)}</div>
           </div>
           <div class="text-right shrink-0">
-            <div class="font-extrabold text-primary">${money(s.ratePerDay)}<span class="text-xs font-bold text-muted-foreground">/qtl/day</span></div>
+            <div class="font-extrabold text-primary">${money(s.ratePerDay)}<span class="text-xs font-bold text-muted-foreground">/${t('qtl')}/${t('day')}</span></div>
             <div class="text-[10px] text-muted-foreground">${esc(sampleText(s.capacity))}</div>
           </div>
         </div>
@@ -283,8 +284,12 @@ export function renderLogistics() {
         return;
       }
       list.innerHTML = tab === 'transport'
-        ? transportItems.map((p) => transportCard(p, isBooked('transport', p.name), userCoords ? fmtKm(distanceKm(userCoords.lat, userCoords.lon, p.lat, p.lon)) : null)).join('')
-        : storageCalculatorHtml() + storageItems.map((s) => storageCard(s, isBooked('storage', s.name), userCoords ? fmtKm(distanceKm(userCoords.lat, userCoords.lon, s.lat, s.lon)) : null)).join('');
+        ? transportItems.map((p) => transportCard(p, isBooked('transport', p.name), userCoords ? sampleText(fmtKm(distanceKm(userCoords.lat, userCoords.lon, p.lat, p.lon))) : null)).join('')
+        : storageCalculatorHtml() + storageItems.map((s) => storageCard(s, isBooked('storage', s.name), userCoords ? sampleText(fmtKm(distanceKm(userCoords.lat, userCoords.lon, s.lat, s.lon))) : null)).join('');
+      if (!(tab === 'transport' ? transportItems : storageItems).length) {
+        list.innerHTML = emptyHtml(tab === 'transport' ? t('No transport providers are listed yet.') : t('No storage places are listed yet.'), { iconName: 'truck', always: true });
+        return;
+      }
       if (tab === 'storage') wireStorageCalculator(list);
 
       list.querySelectorAll('[data-book-transport]').forEach((btn) => btn.addEventListener('click', () => {
@@ -333,7 +338,7 @@ export function renderLogistics() {
     const statusEl = root.querySelector('#logistics-locate-status');
     wireLocateButton(root.querySelector('#logistics-locate'), ({ location, lat, lon }) => {
       userCoords = { lat, lon };
-      statusEl.textContent = `Sorted by distance from ${location}`;
+      statusEl.textContent = tf('Sorted by distance from {place}', { place: names(location) });
       statusEl.classList.remove('hidden');
       render();
     });

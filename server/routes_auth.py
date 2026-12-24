@@ -298,7 +298,7 @@ def remove_account(conn, uid, now) -> list:
 def _marketplace_rows(ctx):
     skip = {l['farmerLotId'] for l in catalogue_for(ctx.cfg)['availableLots'] if l.get('farmerLotId')}
     rows = ctx.db.all(
-        "SELECT l.*, u.full_name AS owner_name, u.fpo AS owner_fpo FROM lots l JOIN users u ON u.id = l.user_id"
+        "SELECT l.*, u.full_name AS owner_name, u.fpo AS owner_fpo, u.phone_verified_at AS owner_phone_verified_at FROM lots l JOIN users u ON u.id = l.user_id"
         " WHERE l.deleted_at IS NULL AND l.status NOT IN ('Sold','Payment Received','Offer Accepted') AND l.user_id != ?"
         f" AND {NOT_SUSPENDED.format('l.user_id')} ORDER BY l.created_at DESC LIMIT 200",
         (ctx.user['id'],))
@@ -309,7 +309,7 @@ def market_lot(row, reps=None, file_url=None) -> dict:
     return {
         'id': row['id'], 'farmerLotId': row['id'], 'farmer': row['owner_name'], 'fpo': row['owner_fpo'], 'crop': row['crop'],
         'quantity': row['quantity'], 'unit': row['unit'], 'grade': row['grade'], 'location': row['location'],
-        'distance': '—', 'askingPrice': row['asking_price'] or 0, 'harvestDate': row['harvest_date'], 'verified': True,
+        'distance': '—', 'askingPrice': row['asking_price'] or 0, 'harvestDate': row['harvest_date'], 'verified': row['owner_phone_verified_at'] is not None,      # the only thing about a farmer that is ever checked
         'userPhoto': (file_url(row['photo_file_id']) if file_url else None) or row['photo'], 'farmerReputation': (reps or {}).get(row['user_id']),
     }
 

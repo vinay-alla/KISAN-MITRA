@@ -10,11 +10,12 @@ import { openModal, toast } from '../ui.js';
 import { esc, inr } from '../util.js';
 import { chatButtonHtml, wireChatButtons } from './chats.js';
 import { currentFarmer, openGrievanceModal, openPrintableReceipt, openRatingModal, pageWrap, receiptModalHtml } from './shared.js';
+import { syncedEmptyHtml } from './states.js';
 
 /* ---------------- ORDERS ---------------- */
 
 export function renderOrders() {
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/orders-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-orders"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Orders')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Track offers from acceptance to payment')}</p>
@@ -62,7 +63,7 @@ export function renderOrders() {
         <div class="flex items-center mt-4 mb-1">
           ${D.ORDER_STAGES.map((s, i) => `
             <div class="flex-1 min-w-0 flex flex-col items-center relative">
-              ${i > 0 ? `<div class="absolute right-1/2 top-3 w-full h-0.5 ${i <= stage ? 'bg-primary' : 'bg-border'}" style="left:-50%"></div>` : ''}
+              ${i > 0 ? `<div class="absolute right-1/2 top-3 w-full h-0.5 ${i <= stage ? 'bg-primary' : 'bg-border'} -left-1/2"></div>` : ''}
               <div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold z-10 ${i <= stage ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}">${i < stage ? icon('check', 'w-3.5 h-3.5') : i + 1}</div>
               <span class="text-[9px] font-semibold text-center mt-1 w-full break-words px-0.5 ${i <= stage ? 'text-foreground' : 'text-muted-foreground'}">${esc(t(s))}</span>
             </div>`).join('')}
@@ -85,7 +86,7 @@ export function renderOrders() {
     const list = root.querySelector('#orders-list');
     function render() {
       const orders = allOrders();
-      list.innerHTML = orders.length ? orders.map(orderHtml).join('') : `<p class="text-center text-muted-foreground py-10">${t('No orders yet. Accept an offer from a lot to see it here.')}</p>`;
+      list.innerHTML = orders.length ? orders.map(orderHtml).join('') : syncedEmptyHtml(t('No orders yet. Accept an offer from a lot to see it here.'), { iconName: 'truck' });
       wireChatButtons(list);
       list.querySelectorAll('[data-rate]').forEach((btn) => btn.addEventListener('click', () => {
         openRatingModal({ order: orders.find((x) => x.id === btn.dataset.rate), asFarmer: true, onDone: render });
@@ -103,11 +104,14 @@ export function renderOrders() {
       }));
       list.querySelectorAll('[data-record]').forEach((btn) => btn.addEventListener('click', () => {
         const o = orders.find((x) => x.id === btn.dataset.record);
-        const text = `Order ${o.id}\nLot: ${o.lotId}\nCrop: ${esc(t(o.crop))} (${o.quantity} ${esc(t(o.unit))})\nBuyer: ${esc(names(o.buyer))}\nRate: ${inr(o.rate)}/${t('qtl')}\nAmount: ${inr(o.amount)}\nDate: ${esc(dateText(o.date))}`;
+        const text = [
+          [t('Order ID'), o.id], [t('Lot'), o.lotId], [t('Crop'), `${t(o.crop)} (${o.quantity} ${t(o.unit)})`], [t('Buyer'), names(o.buyer)],
+          [t('Rate'), `${inr(o.rate)}/${t('qtl')}`], [t('Amount'), inr(o.amount)], [t('Order Date'), dateText(o.date)],
+        ].map(([label, value]) => `${label}: ${value}`).join('\n');
         openModal(`
           <div class="p-5">
             <h3 class="font-extrabold text-lg mb-3">${t('Digital Transaction Record')}</h3>
-            <pre class="text-xs bg-muted rounded-xl p-3 whitespace-pre-wrap font-sans">${text}</pre>
+            <pre class="text-xs bg-muted rounded-xl p-3 whitespace-pre-wrap font-sans">${esc(text)}</pre>
             <div class="flex gap-2 mt-4">
               <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Close')}</button>
               <button id="copy-record" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Copy')}</button>

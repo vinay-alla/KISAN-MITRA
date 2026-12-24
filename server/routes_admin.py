@@ -48,17 +48,20 @@ def _note(value, label='Note', required=True):
 
 # ------------------------------------------------------------------ asking to be checked
 
-def _kyc_dict(row):
+SEALED = ('pan', 'gstin')          # stored encrypted (vault.py)
+
+
+def _kyc_dict(ctx, row):
     out = {'kind': row['kind'], 'status': row['status'], 'note': row['note'], 'version': row['version'],
            'submittedAt': iso(row['submitted_at']), 'reviewedAt': iso(row['reviewed_at'])}
     keys = ('pan', 'gstin', 'fssai') if row['kind'] == 'buyer' else ('fpo', 'registration')
-    out.update({k: row[k] for k in keys if row[k]})
+    out.update({k: ctx.app.vault.unseal(row[k], f'kyc_applications.{k}', row['user_id']) if k in SEALED else row[k] for k in keys if row[k]})
     return out
 
 
 def _own_kyc(ctx):
     row = ctx.db.one('SELECT * FROM kyc_applications WHERE user_id = ?', (ctx.user['id'],))
-    return {'application': _kyc_dict(row) if row else None}
+    return {'application': _kyc_dict(ctx, row) if row else None}
 
 
 @route('GET', '/api/kyc', roles=KYC_ROLES)
@@ -99,6 +102,8 @@ def submit_kyc(ctx):
         fields['registration'] = text(b.get('registration'), 'Registration number', min_len=5, max_len=40)
     if not ctx.cfg.demo_mode and not ctx.db.one('SELECT 1 FROM kyc_documents WHERE user_id = ?', (ctx.user['id'],)):
         raise conflict('Attach a photo or scan of your registration document first.', 'documents_required')
+    for k in SEALED:
+        fields[k] = ctx.app.vault.seal(fields[k], f'kyc_applications.{k}', ctx.user['id'])
     with ctx.db.transaction() as c:
         c.execute('SELECT pg_advisory_xact_lock(?)', (ctx.user['id'],))      # two submissions at once must not both read the same version
         old = c.execute('SELECT version FROM kyc_applications WHERE user_id = ?', (ctx.user['id'],)).fetchone()
@@ -125,7 +130,7 @@ def kyc_queue(ctx):
         'SELECT k.*, u.full_name, u.company, u.phone_display, u.location, u.role, u.phone_verified_at,'
         ' (SELECT COUNT(*) FROM kyc_documents d WHERE d.user_id = k.user_id) AS documents FROM kyc_applications k JOIN users u ON u.id = k.user_id'
         ' WHERE k.status = ? ORDER BY k.submitted_at LIMIT 200', (status,))
-    return {'applications': [{**_kyc_dict(r), 'userId': r['user_id'], 'name': r['full_name'], 'company': r['company'],
+    return {'applications': [{**_kyc_dict(ctx, r), 'userId': r['user_id'], 'name': r['full_name'], 'company': r['company'],
                               'phone': r['phone_display'], 'location': r['location'], 'role': r['role'], 'documents': r['documents'],
                               'phoneVerified': r['phone_verified_at'] is not None} for r in rows]}
 

@@ -10,7 +10,8 @@
     "test": "node --test",
     "typecheck": "tsc -p tsconfig.json",
     "test:e2e": "playwright test",
-    "build:css": "tailwindcss -c tailwind.config.js -i css/tailwind.src.css -o css/tailwind.css --minify"
+    "build:css": "tailwindcss -c tailwind.config.js -i css/tailwind.src.css -o css/tailwind.css --minify",
+    "build:sw": "node scripts/build_sw.mjs"
   },
   "engines": {
     "node": ">=20"

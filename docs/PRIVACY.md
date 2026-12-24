@@ -12,7 +12,7 @@ This is the engineering view behind the notice people read in the app (`js/pages
 | Sign-ins (address, browser name) | `sessions` | stay signed in, list/revoke devices | — |
 | Lots, photos, bids, orders, contracts, ratings, grievances | `lots`, `offers`, `orders`, `contracts`, `ratings`, `grievances` and their events | the trade itself; the other party has the same record | — |
 | Chat text and pictures | `chat_messages`, `files` | talking to the trade partner | — |
-| Business numbers (PAN, GSTIN, FSSAI, registration) and documents | `kyc_applications`, `kyc_documents`/`files` | admin verification | — |
+| Business numbers (PAN, GSTIN, FSSAI, registration) and documents | `kyc_applications` (PAN and GSTIN encrypted), `kyc_documents`/`files` | admin verification | — |
 | Advance payments | `payments`, `payment_events` | the order's advance | Razorpay gets what the person types in its window |
 | Alerts, bookings, price reports, crop checks | `price_alerts`, `alert_events`, `bookings`, `pool_contributions`, `trip_bookings`, `price_reports`, `crop_checks` | features | the crop picture and the typed questions go to Anthropic when the person uses those features; the server does not send name or phone |
 | Push address | `push_subscriptions`, `outbox` | notifications | the browser vendor's push service |
@@ -54,5 +54,5 @@ A test (`server/tests/test_privacy.py`) lists every table that points at a user 
 - **Consent is recorded as a version and a time** (`users.policy_version`, `users.policy_accepted_at`); older versions of the text are not archived by the software (keep them in git).
 - **The export** covers what the server holds about the person. It does not include the other side's copy of a shared record (a partner's messages are the partner's data) and it leaves out picture bytes and KYC document files (it lists them).
 - **Keys and numbers are not encrypted in the database** (PAN, GSTIN); the database host and backups must be protected.
-- **Fonts** come from Google, **weather and place names** from Open-Meteo and OpenStreetMap, directly from the browser. Self-hosting fonts would remove one.
+- **Weather and place names** come from Open-Meteo and OpenStreetMap, directly from the browser. Fonts are served by the app itself, so opening it tells no one else.
 - **Hindi and Marathi text** is machine-assisted; the other four app languages show the English text for the notice.

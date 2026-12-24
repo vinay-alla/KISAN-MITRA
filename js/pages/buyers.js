@@ -6,12 +6,13 @@ import { icon } from '../icons.js';
 import { toast } from '../ui.js';
 import { esc } from '../util.js';
 import { openBuyerVerification, pageWrap, stars } from './shared.js';
+import { emptyHtml } from './states.js';
 
 /* ---------------- VERIFIED BUYERS ---------------- */
 
 export function renderBuyers() {
   const crops = ['All', ...new Set(D.COMMODITIES.map((c) => c.name))];
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/buyers-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-buyers"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Verified Buyers')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Reliable buyers matched to your crops, with trust scores')}</p>
@@ -57,7 +58,7 @@ export function renderBuyers() {
     const list = root.querySelector('#buyers-list');
     function render() {
       const items = D.BUYERS.filter((b) => crop === 'All' || b.crops.includes(crop));
-      list.innerHTML = items.map(buyerHtml).join('') || `<p class="text-center text-muted-foreground py-8">${t('No buyers for this crop yet.')}</p>`;
+      list.innerHTML = items.map(buyerHtml).join('') || emptyHtml(D.BUYERS.length ? t('No buyers for this crop yet.') : t('No verified buyers are listed yet.'), { iconName: 'users', always: true });
       list.querySelectorAll('[data-quote]').forEach((btn) => btn.addEventListener('click', () => toast(tf('Quote request sent to {name}', { name: names(btn.dataset.quote) }), { tone: 'success', icon: 'checkCircle' })));
       list.querySelectorAll('[data-verify]').forEach((btn) => btn.addEventListener('click', () => openBuyerVerification(D.BUYERS.find((b) => b.id === btn.dataset.verify))));
     }

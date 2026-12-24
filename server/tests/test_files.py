@@ -68,6 +68,16 @@ class Processing(unittest.TestCase):
             files.process_image(gif.getvalue(), 1280)
         self.assertEqual(e.exception.status, 415)
 
+    def test_other_formats_never_reach_their_parser(self):
+        """Pillow can read dozens of formats, and each parser is another chance of a hole. An upload meets only the three we accept."""
+        from PIL import Image, TiffImagePlugin
+        tiff = io.BytesIO()
+        Image.new('I', (4, 4)).save(tiff, 'TIFF')
+        with unittest.mock.patch.object(TiffImagePlugin.TiffImageFile, '_open', side_effect=AssertionError('the TIFF parser was called')):
+            with self.assertRaises(ApiError) as e:
+                files.process_image(tiff.getvalue(), 1280)
+        self.assertEqual(e.exception.status, 415)
+
 
 @needs_storage
 class StorageCase(ApiTestCase):

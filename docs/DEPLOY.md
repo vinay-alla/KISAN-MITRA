@@ -19,7 +19,7 @@ estimate, prices are labelled samples and old forecasts are shown as out of date
 
 1. Push the repository to GitHub.
 2. In Render: **New → Blueprint**, choose the repository. Render reads [`render.yaml`](../render.yaml).
-3. When asked, enter `ANTHROPIC_API_KEY` (or leave it empty). `KM_SECRET` and `KM_ADMIN_KEY` are generated.
+3. When asked, enter `ANTHROPIC_API_KEY` (or leave it empty). `KM_SECRET`, `KM_ADMIN_KEY` and `KM_DATA_KEYS` are generated. Copy `KM_DATA_KEYS` somewhere safe, away from the database backups: without it PAN, GSTIN and authenticator keys cannot be read again.
 4. To add live prices, add `DATA_GOV_IN_API_KEY` under the service's **Environment**.
 5. Wait for the deploy, then open `https://<your-service>.onrender.com/api/health`. Check `features`.
 6. Open the root URL and press **Try Demo Farmer Account**.
@@ -95,7 +95,7 @@ See the table in [API.md](API.md#configuration). The ones that matter for a publ
 With demo mode off the server, worker and scheduler look over their settings before they start and refuse unsafe ones, listing every error (a `*` CORS origin, an admin key under 24 characters, a secret under 32, a half-set-up S3, Razorpay, push or SMS, live payments without a webhook secret, a service address that is not http or https).
 Softer problems (proxy settings, a missing data.gov.in key, plain-http service addresses) are printed as warnings. Run `python -m server.settings_check` with your environment loaded to see the same list without starting anything. Details in [SECURITY.md](SECURITY.md).
 
-The page is served under a strict content-security policy: scripts only from the app itself and `checkout.razorpay.com`. If you add a new outside service the browser must reach (analytics, maps), add its address to `PAGE_CSP` in `server/web.py`, or the browser will block it.
+The page is served under a strict content-security policy: scripts, styles and fonts only from the app itself, plus Razorpay's checkout when online payment is on. If you add a new outside service the browser must reach (analytics, maps), add its address to `page_policy` in `server/web.py`, or the browser will block it.
 Styles are built ahead of time: after adding or changing Tailwind classes run `npm run build:css` and commit `css/tailwind.css` (a test fails if it is out of date).
 
 ## Making someone an admin
@@ -107,7 +107,9 @@ python scripts/make_admin.py <their phone number>
 ```
 
 It uses `KM_DATABASE_URL`, like the server. `--revoke` takes the role away. The **Admin** page appears in their
-menu after the app next syncs.
+menu after the app next syncs. The first time they open it they set up two-step sign-in with an authenticator app (such as Google
+Authenticator or Aegis) and are shown ten recovery codes to write down. If they lose both the phone and the codes, run the script
+with `--reset-2fa` and they set it up again.
 
 ## Copying an old SQLite database
 
@@ -116,7 +118,7 @@ Only needed if you ran the server before the move to PostgreSQL and want to keep
 ```bash
 export KM_DATABASE_URL=postgresql+psycopg://user:password@host:5432/dbname
 alembic upgrade head                                   # empty tables
-python scripts/sqlite_to_postgres.py --from data/kisanmitra.db --to "$KM_DATABASE_URL" --report copy-report.json
+python scripts/legacy/sqlite_to_postgres.py --from data/kisanmitra.db --to "$KM_DATABASE_URL" --report copy-report.json
 ```
 
 The SQLite file is only read. Every table's row count is compared and printed. A row that cannot be copied is never

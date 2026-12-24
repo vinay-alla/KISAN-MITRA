@@ -109,9 +109,9 @@ export function renderLotDetail(id) {
       </div>`;
   }
 
-  const heroImage = D.LOT_HERO_IMAGES[lot.crop];
-  const hasHero = !!heroImage;
-  const html = (hasHero ? `<div class="page-photo-bg" style="background-image:url('${heroImage}')"></div>` : '') + pageWrap(`
+  const hero = D.LOT_HERO_CLASS[lot.crop];
+  const hasHero = !!hero;
+  const html = (hasHero ? `<div class="page-photo-bg ${hero}"></div>` : '') + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2 flex items-center gap-2">
       <a href="#/lots" class="w-8 h-8 rounded-full ${hasHero ? 'bg-white/90 backdrop-blur' : 'border border-border'} flex items-center justify-center shrink-0">${icon('arrowLeft', 'w-4 h-4')}</a>
       <div>
@@ -150,7 +150,7 @@ export function renderLotDetail(id) {
       openModal(`
         <div class="p-5">
           <h3 class="font-extrabold text-lg mb-1">${t('Accept This Bid')}</h3>
-          <p class="text-sm text-muted-foreground mb-4">${tf('Accept {buyer}\'s bid for {crop} at <b class="text-foreground">{price}/qtl</b> for {qty} {unit}? Other bids on this lot will be declined.', { buyer: esc(names(bid.buyer)), crop: esc(t(lot.crop)), price: inr(bid.price), qty: esc(Math.min(Number(bid.quantity) || lot.quantity, lot.quantity)), unit: esc(lot.unit) })}</p>
+          <p class="text-sm text-muted-foreground mb-4">${tf('Accept {buyer}\'s bid for {crop} at <b class="text-foreground">{price}/qtl</b> for {qty} {unit}? Other bids on this lot will be declined.', { buyer: esc(names(bid.buyer)), crop: esc(t(lot.crop)), price: inr(bid.price), qty: esc(Math.min(Number(bid.quantity) || lot.quantity, lot.quantity)), unit: esc(t(lot.unit)) })}</p>
           <div class="flex gap-2">
             <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Cancel')}</button>
             <button id="confirm-accept-bid" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold">${t('Confirm')}</button>

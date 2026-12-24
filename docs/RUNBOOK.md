@@ -85,7 +85,7 @@ Notifications go after `KM_NOTIFICATION_KEEP_DAYS` (90). Sessions and phone code
 
 ## Deploying a change
 
-1. `git pull`, run the tests (`docs/DEVELOPMENT.md`), run `bash scripts/clean_copy_check.sh` when you can wait ~30 minutes.
+1. `git pull`, run the tests ([CLAUDE.md](../CLAUDE.md) lists the commands), run `bash scripts/clean_copy_check.sh` when you can wait ~30 minutes.
 2. Build the image; the container start applies pending migrations (`alembic upgrade head`) before the server starts. A migration that fails stops the container: the old one keeps running only if you start the new one beside it first.
 3. Check `/readyz`, then one sign-in and one page.
 4. To go back: redeploy the old image. Migrations are written to be undone (`alembic downgrade -1`) but a restore from backup is the only safe way to undo data changes.

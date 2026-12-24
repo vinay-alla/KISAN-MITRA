@@ -1,14 +1,16 @@
 // @ts-check
 // The admin panel. The server decides who may use it (every request here is checked there); this only draws it.
 import { api, pictureSrc } from '../api.js';
-import { t, tf } from '../i18n.js';
+import { t, tf, localDate } from '../i18n.js';
 import { icon } from '../icons.js';
 import { isRemote } from '../remote.js';
 import { closeModal, openModal, toast } from '../ui.js';
 import { esc, inr } from '../util.js';
 import { adminDocumentsHtml } from './kyc-documents.js';
 import { columnChart, barChart } from '../charts.js';
+import { asksForSecondStep, askSecondStep, securityHtml, wireSecurity } from './second-factor.js';
 import { card, pageWrap, sectionHead } from './shared.js';
+import { emptyHtml, errorHtml, loadingHtml } from './states.js';
 
 export const SECTIONS = [
   ['', 'Overview'], ['kyc', 'KYC'], ['grievances', 'Grievances'], ['chats', 'Flagged chats'], ['users', 'Users'], ['log', 'Audit log'],
@@ -21,7 +23,7 @@ const ALERT_KIND = { price_reached: 'Price reached', forecast_target: 'Forecast 
 
 const when = (iso) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return localDate(d);
 };
 
 export function durationText(hours) {
@@ -39,7 +41,7 @@ const WAIT = 'bg-accent/20 text-accent-foreground';
 const button = (label, attrs, tone = 'border border-border') => `<button type="button" ${attrs} class="text-xs font-bold px-3 py-2 rounded-lg ${tone} hover:opacity-90 transition">${t(label)}</button>`;
 const primary = 'bg-primary text-primary-foreground';
 const danger = 'border border-destructive/40 text-destructive';
-const empty = (text) => card(`<p class="text-sm text-muted-foreground">${t(text)}</p>`);
+const empty = (text) => emptyHtml(t(text), { iconName: 'checkCircle' });
 const detail = (label, value) => (value ? `<div class="text-xs"><span class="text-muted-foreground">${t(label)}:</span> <b class="break-all">${esc(value)}</b></div>` : '');
 
 /* ---------------- overview ---------------- */
@@ -245,16 +247,28 @@ function askNote({ title, intro, label = 'Note', required = true, submit, tone =
       const note = m.querySelector('#note-text').value.trim();
       const error = m.querySelector('#note-error');
       if (required && note.length < 5) { error.textContent = t('Write at least 5 characters.'); return; }
-      try { await send(note); closeModal(); } catch (err) { error.textContent = t(err.message); }
+      try { await send(note); closeModal(); } catch (err) { if (!stepExpired(err)) error.textContent = t(err.message); }
     }),
   });
 }
 
 const done = (message) => toast(message, { tone: 'success', icon: 'checkCircle' });
-const failed = (err) => toast(err.message, { tone: 'error' });
+const failed = (err) => { if (!stepExpired(err)) toast(err.message, { tone: 'error' }); };
+// The second step lasts some hours. When it runs out in the middle of something, the page is drawn again and asks for it.
+function stepExpired(err) {
+  if (!asksForSecondStep(err)) return false;
+  closeModal();
+  window.dispatchEvent(new Event('hashchange'));
+  return true;
+}
 
 const VIEWS = {
-  async '' (box) { box.innerHTML = overviewHtml(await api.get('api/admin/metrics')); },
+  async '' (box, _state, reload) {
+    const [metrics, second] = await Promise.all([api.get('api/admin/metrics'), api.get('api/admin/2fa')]);
+    box.innerHTML = `${overviewHtml(metrics)}<div class="mt-5">${securityHtml(second)}</div>`;
+    wireSecurity(box, reload);
+  },
+
 
   async kyc(box, state, reload) {
     const status = state.kyc || 'pending';
@@ -388,11 +402,17 @@ export function renderAdmin(section = '') {
     const box = root.querySelector('#admin-body');
     const message = (text) => { box.innerHTML = card(`<p class="text-sm text-muted-foreground">${text}</p>`); };
     if (!isRemote()) { message(t('The admin panel needs the Kisan Mitra server.')); return; }
-    message(t('Loading…'));
+    box.innerHTML = loadingHtml();
     async function load() {
       // draw into a detached node first, so a slow answer never lands on a page the admin has already left
       const next = document.createElement('div');
-      try { await VIEWS[view](next, chosen, load); } catch (e) { if (box.isConnected) message(esc(t(e.message))); return; }
+      try { await VIEWS[view](next, chosen, load); } catch (e) {
+        if (!box.isConnected) return;
+        if (asksForSecondStep(e)) { askSecondStep(box, e, () => { box.innerHTML = loadingHtml(); load(); }); return; }
+        box.innerHTML = errorHtml(t(e.message));
+        box.querySelector('[data-retry]')?.addEventListener('click', () => { box.innerHTML = loadingHtml(); load(); });
+        return;
+      }
       if (!box.isConnected) return;
       box.replaceChildren(...next.childNodes);
     }

@@ -5,7 +5,7 @@ import { api, pictureSrc } from '../api.js';
 import * as D from '../data.js';
 import { forecastFor } from '../forecast.js';
 import { productionMode } from '../production.js';
-import { currentLangCode, t, tf, reasonText, names, dateText, sampleText } from '../i18n.js';
+import { chooseLanguage, currentLangCode, localDate, t, tf, reasonText, names, dateText, sampleText } from '../i18n.js';
 import { LANGS } from '../langs.js';
 import { SPEECH_LOCALE, listenError, sayAloud, stopSpeaking } from '../speech.js';
 import { icon } from '../icons.js';
@@ -13,7 +13,8 @@ import { GRIEVANCE_TYPES, currentMsp, mspGap, priceCheck, sellOrHoldAnalysis, va
 import { allLots, allOrders, endSession, isRemote, pull as pullNow } from '../remote.js';
 import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
-import { esc, initials, inr, newId, phoneKey, toNumber } from '../util.js';
+import { navigateTo } from '../navigate.js';
+import { esc, initials, inr, newId, pct, phoneKey, toNumber } from '../util.js';
 
 /* ---------------- helpers ---------------- */
 
@@ -32,13 +33,13 @@ export function stars(rating) {
 // CROP_STYLE), falling back to a tinted circle with a flat line-art icon otherwise.
 export function cropBadge(cropName, box = 'w-12 h-12', iconSize = 'w-6 h-6', userPhoto = null) {
   if (pictureSrc(userPhoto)) {
-    return `<img src="${esc(pictureSrc(userPhoto))}" alt="${esc(cropName)}" class="${box} rounded-xl object-cover shrink-0 ring-1 ring-black/5" />`;
+    return `<img src="${esc(pictureSrc(userPhoto))}" alt="${esc(t(cropName))}" class="${box} rounded-xl object-cover shrink-0 ring-1 ring-black/5" />`;
   }
   const s = D.cropStyle(cropName);
   if (s.photo) {
-    return `<img src="${s.photo}" alt="${esc(cropName)}" class="${box} rounded-xl object-cover shrink-0 ring-1 ring-black/5" />`;
+    return `<img src="${s.photo}" alt="${esc(t(cropName))}" class="${box} rounded-xl object-cover shrink-0 ring-1 ring-black/5" />`;
   }
-  return `<div class="${box} rounded-xl flex items-center justify-center shrink-0" style="background:${s.bg};color:${s.fg}">${icon(s.icon, iconSize)}</div>`;
+  return `<div class="${box} rounded-xl flex items-center justify-center shrink-0 bg-primary-light text-primary">${icon(s.icon, iconSize)}</div>`;
 }
 
 // Small round version for inline use (chips, pills).
@@ -126,15 +127,12 @@ export function sparkline(trend, days) {
   if (!trend.length) return '';
   const min = Math.min(...trend), max = Math.max(...trend);
   const range = max - min || 1;
-  return `<div class="flex items-end gap-2 h-24">
+  return `<div class="flex items-end gap-2">
     ${trend.map((v, i) => {
-      const h = 16 + ((v - min) / range) * 64;
+      const h = 20 + ((v - min) / range) * 80;
       const isLast = i === trend.length - 1;
-      const style = isLast
-        ? `height:${h}px;background-image:linear-gradient(180deg, hsl(142 60% 42%), hsl(142 62% 30%));box-shadow:0 4px 10px -4px rgba(20,90,40,0.5)`
-        : `height:${h}px;background-image:linear-gradient(180deg, hsl(142 45% 82%), hsl(142 40% 72%))`;
       return `<div class="flex-1 flex flex-col items-center gap-1.5">
-        <div class="w-full rounded-t-md transition-all" style="${style}"></div>
+        <div class="w-full h-20 flex items-end"><div class="w-full rounded-t-md spark ${isLast ? 'spark-now' : ''} h-pct ${pct(h)}"></div></div>
         <span class="text-[10px] font-semibold ${isLast ? 'text-primary' : 'text-muted-foreground'}">${t(days[i])}</span>
       </div>`;
     }).join('')}
@@ -168,7 +166,7 @@ export function currentFpoOperator() {
   return { ...D.DEFAULT_FPO_OPERATOR, ...(u && u.role === 'fpo_operator' ? u : {}) };
 }
 
-export { SPEECH_LOCALE };
+export { SPEECH_LOCALE, navigateTo };
 
 export function speakOrToast(input) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -214,6 +212,19 @@ export function languageButtonsHtml(current) {
   return LANGS.map((l) => `<button data-lang="${l.name}" lang="${l.code}" aria-pressed="${current === l.name}" class="lang-btn text-sm font-bold py-2.5 rounded-xl border ${current === l.name ? 'bg-primary text-primary-foreground border-primary' : 'border-border'}">${l.name}</button>`).join('');
 }
 
+export function wireLanguageButtons(root) {
+  root.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try { await chooseLanguage(b.dataset.lang); } catch {
+      b.disabled = false;
+      toast('This language could not be loaded. Check your connection and try again.', { tone: 'error', icon: 'alert' });
+      return;
+    }
+    toast(tf('Language set to {lang}', { lang: b.dataset.lang }), { tone: 'success', icon: 'languages' });
+    navigateTo(location.hash || '#/', true);
+  }));
+}
+
 // Reads the device's real GPS position, reverse-geocodes it to a place name (OpenStreetMap
 // Nominatim) and pulls live temperature for those coordinates (Open-Meteo) — no API key needed.
 function getBrowserPosition() {
@@ -234,9 +245,10 @@ async function reverseGeocode(lat, lon) {
   if (!res.ok) throw new Error('Could not resolve an address for your location.');
   const data = await res.json();
   const a = data.address || {};
-  const place = a.village || a.town || a.city || a.suburb || a.county || a.state_district || 'Your Location';
-  const state = a.state || a.country || '';
-  return state ? `${place}, ${state}` : place;
+  const place = a.village || a.town || a.city || a.suburb || a.county || a.state_district || '';
+  const found = [place, a.state || a.country].filter(Boolean).join(', ');
+  if (!found) throw new Error('Could not resolve an address for your location.');
+  return found;
 }
 
 function weatherIconFor(code) {
@@ -291,7 +303,7 @@ async function fetchLiveTemp(lat, lon) {
   const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m`);
   if (!res.ok) throw new Error('weather unavailable');
   const data = await res.json();
-  return Math.round(data?.current?.temperature_2m ?? 28);
+  return rounded(data?.current?.temperature_2m);
 }
 
 async function getLiveLocation() {
@@ -388,7 +400,7 @@ export function wireLocateButton(btn, onResolved) {
   const original = btn.innerHTML;
   btn.addEventListener('click', async () => {
     btn.disabled = true;
-    btn.innerHTML = `<span class="spinner inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full"></span> Locating…`;
+    btn.innerHTML = `<span class="spinner inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full"></span> ${t('Locating…')}`;
     try {
       const result = await getLiveLocation();
       toast(tf('Location set to {place}', { place: result.location }), { tone: 'success', icon: 'pin' });
@@ -439,6 +451,8 @@ export function statusTone(status) {
 
 /* ---------------- PAYMENT RECEIPT ---------------- */
 
+const receiptFooter = () => esc(tf('Made on {date} by Kisan Mitra. No signature is needed.', { date: localDate(new Date(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }));
+
 export function receiptModalHtml(o, farmer) {
   return `
     <div class="p-5">
@@ -446,7 +460,7 @@ export function receiptModalHtml(o, farmer) {
         <div class="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">${icon('receipt', 'w-5 h-5')}</div>
         <div class="min-w-0">
           <h3 class="font-extrabold text-lg">${t('Payment Receipt')}</h3>
-          <p class="text-xs text-muted-foreground">Kisan Mitra · Receipt #${o.id}-RCPT</p>
+          <p class="text-xs text-muted-foreground">${t('Kisan Mitra')} · ${t('Receipt')} #${esc(o.id)}-RCPT</p>
         </div>
         <span class="ml-auto text-[10px] font-bold px-2 py-1 rounded-full bg-primary/10 text-primary shrink-0">${t('PAID')}</span>
       </div>
@@ -465,10 +479,10 @@ export function receiptModalHtml(o, farmer) {
         <span class="font-bold">${t('Total Paid')}</span>
         <span class="text-2xl font-extrabold text-primary">${inr(o.amount)}</span>
       </div>
-      <p class="text-[10px] text-muted-foreground mt-3">Generated ${new Date().toLocaleString('en-IN')} · Digitally generated receipt from Kisan Mitra.</p>
+      <p class="text-[10px] text-muted-foreground mt-3">${receiptFooter()}</p>
       <div class="flex gap-2 mt-4">
-        <button data-close class="flex-1 border border-border rounded-xl py-2.5 font-semibold">${t('Close')}</button>
-        <button id="print-receipt" class="flex-1 bg-primary text-primary-foreground rounded-xl py-2.5 font-semibold flex items-center justify-center gap-1.5">${icon('receipt', 'w-4 h-4')}Print / Save PDF</button>
+        <button data-close class="border border-border rounded-xl px-4 py-2.5 font-semibold">${t('Close')}</button>
+        <button id="print-receipt" class="flex-1 min-w-0 bg-primary text-primary-foreground rounded-xl px-2 py-2.5 font-semibold flex items-center justify-center gap-1.5">${icon('receipt', 'w-4 h-4 shrink-0')}${t('Print or save as PDF')}</button>
       </div>
     </div>`;
 }
@@ -478,18 +492,11 @@ export function receiptModalHtml(o, farmer) {
 export function openPrintableReceipt(o, farmer) {
   const win = window.open('', '_blank');
   if (!win) { toast('Please allow pop-ups to print the receipt.', { tone: 'error', icon: 'alert' }); return; }
-  win.document.write(`<!doctype html><html><head><title>Receipt ${o.id}</title>
+  win.document.write(`<!doctype html><html lang="${document.documentElement.lang}"><head><title>${t('Receipt')} ${o.id}</title>
     <meta charset="UTF-8" />
-    <style>
-      body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:420px;margin:40px auto;color:#222;padding:0 20px}
-      h1{font-size:20px;margin-bottom:4px}
-      .row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee;font-size:14px}
-      .total{font-size:22px;font-weight:800;color:#166b2b;margin-top:16px;display:flex;justify-content:space-between;align-items:baseline}
-      .paid{display:inline-block;background:#dcfce7;color:#166b2b;font-weight:700;padding:2px 10px;border-radius:999px;font-size:12px;margin-left:8px}
-      .footer{font-size:11px;color:#888;margin-top:28px}
-    </style></head><body>
+    <link rel="stylesheet" href="${new URL('css/print.css', location.href).href}" /></head><body>
     <h1>${t('Kisan Mitra — Payment Receipt')}</h1>
-    <p>Receipt #${o.id}-RCPT<span class="paid">${t('PAID')}</span></p>
+    <p>${t('Receipt')} #${o.id}-RCPT<span class="paid">${t('PAID')}</span></p>
     <div class="row"><span>${t('Order ID')}</span><b>${o.id}</b></div>
     <div class="row"><span>${t('Lot')}</span><b>${o.lotId}</b></div>
     <div class="row"><span>${t('Crop')}</span><b>${esc(t(o.crop))} · ${o.quantity} ${esc(t(o.unit))}</b></div>
@@ -498,11 +505,14 @@ export function openPrintableReceipt(o, farmer) {
     <div class="row"><span>${t('Rate')}</span><b>${inr(o.rate)}/${t('qtl')}</b></div>
     <div class="row"><span>${t('Order Date')}</span><b>${esc(dateText(o.date))}</b></div>
     <div class="total"><span>${t('Total Paid')}</span><span>${inr(o.amount)}</span></div>
-    <p class="footer">Generated ${new Date().toLocaleString('en-IN')} · Digitally generated receipt from Kisan Mitra.</p>
+    <p class="footer">${receiptFooter()}</p>
     </body></html>`);
   win.document.close();
   win.focus();
-  win.print();
+  // The styles are a file (the page's policy allows no inline ones), so wait for it before printing.
+  const sheet = win.document.querySelector('link');
+  const print = () => win.print();
+  if (sheet && !sheet.sheet) { sheet.addEventListener('load', print, { once: true }); sheet.addEventListener('error', print, { once: true }); } else print();
 }
 
 /* ---------------- BUYER VERIFICATION (KYC / trust checklist) ---------------- */
@@ -518,24 +528,24 @@ function verifyStatusChip(status) {
     not_applicable: { cls: 'bg-muted text-muted-foreground', icon: 'check', label: 'N/A' },
   };
   const s = map[status] || map.not_verified;
-  return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${s.cls} shrink-0">${icon(s.icon, 'w-3 h-3')}${s.label}</span>`;
+  return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${s.cls} shrink-0">${icon(s.icon, 'w-3 h-3')}${t(s.label)}</span>`;
 }
 
 function verifyRow(label, status, detail) {
   return `
     <div class="flex items-start justify-between gap-3 py-2 border-b border-border last:border-0">
       <div class="min-w-0">
-        <div class="text-sm font-semibold">${label}</div>
-        ${detail ? `<div class="text-xs text-muted-foreground mt-0.5">${detail}</div>` : ''}
+        <div class="text-sm font-semibold">${t(label)}</div>
+        ${detail ? `<div class="text-xs text-muted-foreground mt-0.5">${esc(sampleText(detail))}</div>` : ''}
       </div>
       ${verifyStatusChip(status)}
     </div>`;
 }
 
 function scoreBar(value, max = 100) {
-  const pct = Math.max(0, Math.min(100, Math.round((value / max) * 100)));
-  const tone = pct >= 85 ? 'hsl(142 55% 40%)' : pct >= 60 ? 'hsl(38 92% 54%)' : 'hsl(3 68% 48%)';
-  return `<div class="progress-track h-2 mt-1"><div class="progress-fill h-2" style="width:${pct}%;background-image:none;background-color:${tone}"></div></div>`;
+  const share = Math.max(0, Math.min(100, Math.round((value / max) * 100)));
+  const tone = share >= 85 ? 'bg-primary' : share >= 60 ? 'bg-accent' : 'bg-destructive';
+  return `<div class="progress-track h-2 mt-1"><div class="h-2 rounded-full ${tone} w-pct ${pct(share)}"></div></div>`;
 }
 
 function buyerVerificationHtml(b) {
@@ -563,7 +573,7 @@ function buyerVerificationHtml(b) {
       <div class="card p-3 mb-4 space-y-3">
         <div class="flex items-center justify-between text-sm">
           <span class="text-muted-foreground">${t('Historical Transaction Record')}</span>
-          <span class="font-bold">${k.transactions ?? 0} orders · ${k.transactionVolume || '—'}</span>
+          <span class="font-bold">${esc(tf('{n} orders', { n: k.transactions ?? 0 }))} · ${esc(sampleText(k.transactionVolume || '—'))}</span>
         </div>
         <div>
           <div class="flex items-center justify-between text-sm"><span class="text-muted-foreground">${t('Payment-Performance Score')}</span><span class="font-bold">${k.paymentScore ?? '—'}/100</span></div>
@@ -575,7 +585,7 @@ function buyerVerificationHtml(b) {
         </div>
         <div class="flex items-center justify-between text-sm">
           <span class="text-muted-foreground">${t('Dispute History')}</span>
-          <span class="font-bold ${k.disputes ? 'text-accent-foreground' : 'text-primary'}">${k.disputes ? `${k.disputes} raised · ${k.disputesResolved ?? 0} resolved` : 'None on record'}</span>
+          <span class="font-bold ${k.disputes ? 'text-accent-foreground' : 'text-primary'}">${k.disputes ? esc(tf('{raised} raised · {resolved} resolved', { raised: k.disputes, resolved: k.disputesResolved ?? 0 })) : t('None on record')}</span>
         </div>
       </div>
       <button data-close class="w-full border border-border rounded-xl py-2.5 font-semibold">${t('Close')}</button>
@@ -615,7 +625,7 @@ export function openEditProfileModal(fields) {
     <div class="p-5">
       <h3 class="font-extrabold text-lg mb-3">${t('Edit Profile')}</h3>
       ${fields.map((f) => `
-        <label class="text-xs font-bold text-muted-foreground">${f.label}</label>
+        <label class="text-xs font-bold text-muted-foreground" for="ep-${f.key}">${t(f.label)}</label>
         <input id="ep-${f.key}" value="${esc(f.value)}" class="w-full border border-border rounded-xl px-3 py-2.5 bg-background mt-1 mb-3" />
       `).join('')}
       <div class="flex gap-2">
@@ -651,7 +661,7 @@ export function renderFpoOperatorProfile() {
   const op = currentFpoOperator();
   const F = D.FPO_INFO;
   const st = store.get();
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/members-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-members"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Profile')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Your FPO account, language &amp; voice preferences')}</p>
@@ -662,7 +672,7 @@ export function renderFpoOperatorProfile() {
           <div class="w-16 h-16 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-2xl font-extrabold shrink-0">${initials(names(op.fullName))}</div>
           <div class="flex-1 min-w-0">
             <div class="font-extrabold text-lg">${esc(names(op.fullName))}</div>
-            <div class="text-xs text-muted-foreground font-semibold">${esc(sampleText(op.designation))} · ${esc(names(F.name))}</div>
+            <div class="text-xs text-muted-foreground font-semibold">${esc(sampleText(op.designation))} · ${esc(names(F.name || op.fpo))}</div>
             <div class="text-xs text-muted-foreground">${esc(op.phone)} · ${esc(names(op.location))}</div>
           </div>
           <button id="edit-profile-btn" class="text-xs font-bold text-primary shrink-0 inline-flex items-center gap-1">${icon('edit', 'w-3.5 h-3.5')}${t('Edit Profile')}</button>
@@ -671,7 +681,7 @@ export function renderFpoOperatorProfile() {
     </div>
 
     <div class="px-4 md:px-6 mt-5 grid grid-cols-3 gap-3">
-      ${[[F.members, 'Members'], [D.FPO_MEMBER_LOTS.reduce((s, m) => s + m.quantity, 0), 'Qtl Pooled'], [F.bargainGain.split(' ')[0], 'Avg. Gain']].map(([v, l]) => card(`<div class="text-center"><div class="text-lg font-extrabold text-primary">${v}</div><div class="text-[10px] text-muted-foreground font-semibold mt-0.5">${t(l)}</div></div>`)).join('')}
+      ${[[F.members || '—', 'Members'], [D.FPO_MEMBER_LOTS.reduce((s, m) => s + m.quantity, 0), 'Qtl Pooled'], [F.bargainGain.split(' ')[0] || '—', 'Avg. Gain']].map(([v, l]) => card(`<div class="text-center"><div class="text-lg font-extrabold text-primary">${v}</div><div class="text-[10px] text-muted-foreground font-semibold mt-0.5">${t(l)}</div></div>`)).join('')}
     </div>
 
     <div class="px-4 md:px-6 mt-6">
@@ -704,11 +714,7 @@ export function renderFpoOperatorProfile() {
   `);
 
   function mount(root) {
-    root.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => {
-      store.setLanguage(b.dataset.lang);
-      toast(tf('Language set to {lang}', { lang: b.dataset.lang }), { tone: 'success', icon: 'languages' });
-      navigateTo('#/profile', true);
-    }));
+    wireLanguageButtons(root);
     root.querySelector('#voice-toggle').addEventListener('click', () => {
       store.set({ voiceEnabled: st.voiceEnabled === false ? true : false });
       navigateTo('#/profile', true);
@@ -744,7 +750,7 @@ export function renderBuyerProfile() {
   const matched = D.BUYERS.find((b) => b.name === B.company);
   const sourcingCrops = matched ? matched.crops : [...new Set(offers.map((o) => o.crop))];
 
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/buyer-profile-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-buyer-profile"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Profile')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Your business account, language &amp; voice preferences')}</p>
@@ -820,11 +826,7 @@ export function renderBuyerProfile() {
   `);
 
   function mount(root) {
-    root.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => {
-      store.setLanguage(b.dataset.lang);
-      toast(tf('Language set to {lang}', { lang: b.dataset.lang }), { tone: 'success', icon: 'languages' });
-      navigateTo('#/profile', true);
-    }));
+    wireLanguageButtons(root);
     const voiceBtn = root.querySelector('#voice-toggle');
     if (voiceBtn) voiceBtn.addEventListener('click', () => {
       store.set({ voiceEnabled: st.voiceEnabled === false ? true : false });
@@ -859,7 +861,7 @@ export function validLotDraft(d) {
 export function grievanceOwner() { return phoneKey(store.get().user?.phone); }
 function grievanceReferences() {
   const map = new Map();
-  allOrders().forEach((o) => { if (!map.has(o.id)) map.set(o.id, `${o.id} · ${esc(t(o.crop))} · ${o.buyer || ''}`.replace(/ · $/, '')); });
+  allOrders().forEach((o) => { if (!map.has(o.id)) map.set(o.id, `${o.id} · ${esc(t(o.crop))} · ${esc(names(o.buyer || ''))}`.replace(/ · $/, '')); });
   return [...map];
 }
 
@@ -919,12 +921,6 @@ export function openGrievanceModal({ orderId = '', onSaved } = {}) {
   });
 }
 
-// Late-bound to avoid circular import; set by app.js
-/** @type {(hash: string, rerender?: boolean) => void} */
-export let navigateTo = (hash) => { location.hash = hash; };
-/** @param {(hash: string) => void} fn */
-export function setNavigator(fn) { navigateTo = fn; }
-
 /* ---------------- REPUTATION (from ratings left after real trades) ---------------- */
 
 // `rep` comes from the server: {count, average, paidOnTimePct, provisional}, or null for someone never rated.
@@ -934,6 +930,20 @@ function contractRecordHtml(rep) {
   const failed = Math.trunc(Number(rep?.contractsDefaulted)) || 0;
   return (failed > 0 ? ` <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">${esc(tf('Defaulted on {n} contracts', { n: failed }))}</span>` : '')
     + (done > 0 ? ` <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${esc(tf('{n} contracts completed', { n: done }))}</span>` : '');
+}
+
+/** The badge beside a farmer's lot. On a server only one thing about a farmer is ever checked: that the phone number is theirs. The demo's sample lots keep their sample badge. */
+export function lotTrustHtml(l) {
+  const good = (text) => `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">${icon('badgeCheck', 'w-3 h-3')}${t(text)}</span>`;
+  if (l.farmerLotId && 'farmerReputation' in l) return l.verified ? good('Phone verified') : '';
+  return l.verified ? good('Verified') : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">${t('Unverified')}</span>`;
+}
+
+/** What the farmer asks for a lot; most leave it open and let buyers bid. */
+export function askingPriceHtml(l) {
+  if (!(Number(l.askingPrice) > 0)) return `<div class="text-xs font-semibold text-muted-foreground">${t('No asking price')}</div>`;
+  return `<div class="font-extrabold text-primary">${inr(l.askingPrice)}</div>
+            <div class="text-[10px] text-muted-foreground">${t('per quintal')}</div>`;
 }
 
 export function reputationChipHtml(rep) {

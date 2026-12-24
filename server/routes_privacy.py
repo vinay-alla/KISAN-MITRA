@@ -22,6 +22,6 @@ def export_my_data(ctx):
     if wait:
         raise ApiError(429, 'rate_limited', 'You can download your data a few times an hour. Try again later.', headers={'Retry-After': str(wait)})
     ctx.app.limiter.hit(f'export|{ctx.user["id"]}', 3600)
-    data = privacy.build_export(ctx.db, ctx.user['id'])
+    data = privacy.build_export(ctx.db, ctx.user['id'], ctx.app.vault)
     audit(ctx, 'data_export', 'user', str(ctx.user['id']))
     return data

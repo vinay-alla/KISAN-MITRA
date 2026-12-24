@@ -10,6 +10,7 @@ Providers (KM_MAIL_PROVIDER):
 import json
 import smtplib
 import ssl
+from contextlib import contextmanager
 from email.message import EmailMessage
 
 DEV_PROVIDERS = ('memory', 'file')
@@ -42,24 +43,41 @@ def send(cfg, to: str, subject: str, body: str) -> None:
         with open(cfg.mail_file, 'a', encoding='utf-8') as f:
             f.write(json.dumps({'to': to, 'subject': subject, 'body': body}, ensure_ascii=False) + '\n')
         return
-    _smtp(cfg, to, subject, body)
+    deliver(cfg, to, subject, body)
 
 
-def _smtp(cfg, to, subject, body):
+@contextmanager
+def _connected(cfg):
+    """A connection to the mail server, encrypted and signed in."""
+    secure = ssl.create_default_context()
+    if cfg.smtp_port == 465:
+        server = smtplib.SMTP_SSL(cfg.smtp_host, cfg.smtp_port, timeout=10, context=secure)
+    else:
+        server = smtplib.SMTP(cfg.smtp_host, cfg.smtp_port, timeout=10)
+    with server:
+        if cfg.smtp_port != 465 and cfg.smtp_host not in LOCAL_HOSTS:
+            server.starttls(context=secure)             # raises if the server cannot encrypt: the code is not sent in the clear
+        if cfg.smtp_user:
+            server.login(cfg.smtp_user, cfg.smtp_password)
+        yield server
+
+
+def deliver(cfg, to, subject, body):
+    """Sends through the mail server, whatever provider is chosen."""
     try:
         message = EmailMessage()
         message['From'], message['To'], message['Subject'] = cfg.mail_from, to, subject
         message.set_content(body)
-        secure = ssl.create_default_context()
-        if cfg.smtp_port == 465:
-            server = smtplib.SMTP_SSL(cfg.smtp_host, cfg.smtp_port, timeout=10, context=secure)
-        else:
-            server = smtplib.SMTP(cfg.smtp_host, cfg.smtp_port, timeout=10)
-        with server:
-            if cfg.smtp_port != 465 and cfg.smtp_host not in LOCAL_HOSTS:
-                server.starttls(context=secure)             # raises if the server cannot encrypt: the code is not sent in the clear
-            if cfg.smtp_user:
-                server.login(cfg.smtp_user, cfg.smtp_password)
+        with _connected(cfg) as server:
             server.send_message(message)
     except (smtplib.SMTPException, OSError, ValueError) as e:
         raise MailError(f'the mail server did not take the message ({type(e).__name__})') from None
+
+
+def sign_in(cfg):
+    """Connects and signs in, and sends nothing: for scripts/verify_live.py."""
+    try:
+        with _connected(cfg):
+            pass
+    except (smtplib.SMTPException, OSError, ValueError) as e:
+        raise MailError(f'could not connect or sign in to the mail server ({type(e).__name__})') from None

@@ -93,15 +93,18 @@ class S3Backend:
 
 # ------------------------------------------------------------------ pictures
 
+KNOWN_BUT_REFUSED = (b'GIF8', b'BM', b'II*\x00', b'MM\x00*')      # GIF, BMP, TIFF (both byte orders): say which formats are welcome
+
+
 def process_image(data: bytes, max_edge: int, quality: int = 82):
     """Returns (jpeg bytes, width, height) for any JPEG, PNG or WebP picture, or raises ApiError 415/422 for anything else."""
     from PIL import Image, ImageOps, UnidentifiedImageError
     if not data or len(data) > MAX_UPLOAD:
         raise ApiError(413, 'image_too_large', 'That picture is too large. Try a smaller one.')
     try:
-        img = Image.open(io.BytesIO(data))
-        if img.format not in ('JPEG', 'PNG', 'WEBP'):
+        if data.startswith(KNOWN_BUT_REFUSED):
             raise ApiError(415, 'unsupported_image', 'Send a JPEG, PNG or WebP picture.')
+        img = Image.open(io.BytesIO(data), formats=('JPEG', 'PNG', 'WEBP'))      # no other parser ever sees an upload
         if img.width * img.height > MAX_PIXELS:
             raise ApiError(413, 'image_too_large', 'That picture has too many pixels. Try a smaller one.')
         img.load()

@@ -1,6 +1,6 @@
 """The PostgreSQL schema, checked without a PostgreSQL server.
 
-These compare server/schema.py with the old SQLite schema (frozen in scripts/legacy_sqlite_schema.py, which the
+These compare server/schema.py with the old SQLite schema (frozen in scripts/legacy/legacy_sqlite_schema.py, which the
 copy script reads) and with the first migration. They do not prove that PostgreSQL accepts the SQL or enforces the
 rules: server/tests/test_postgres_rules.py does that against a real database.
 """
@@ -24,13 +24,14 @@ if HAVE_PACKAGES:
     from server import schema
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'scripts'))
+sys.path.insert(0, str(ROOT / 'scripts' / 'legacy'))
 from legacy_sqlite_schema import SQLITE_SCHEMA  # noqa: E402
 SOFT_DELETED = {'users', 'lots', 'orders'}
-ADDED_LATER = {'ingestion_runs', 'forecast_runs', 'forecast_series', 'otp_codes', 'kyc_documents', 'files', 'outbox', 'payments', 'payment_events'}      # not in the SQLite schema: added by migrations 0002 to 0004
+ADDED_LATER = {'ingestion_runs', 'forecast_runs', 'forecast_series', 'otp_codes', 'kyc_documents', 'files', 'outbox', 'payments', 'payment_events',
+               'admin_totp', 'admin_recovery_codes'}      # not in the SQLite schema: added by migrations 0002 to 0004, and 0007
 ADDED_COLUMNS = {'users': {'phone_verified_at', 'onboarded_at', 'policy_version', 'policy_accepted_at', 'email', 'email_verified_at'},   # 0003, 0005, 0006
                  'lots': {'photo_file_id'}, 'chat_messages': {'image_file_id'}, 'crop_checks': {'thumbnail_file_id'},          # migration 0004
-                 'orders': {'advance_paise', 'advance_paid_at'}}
+                 'orders': {'advance_paise', 'advance_paid_at'}, 'sessions': {'second_factor_at'}}          # 0007
 MONEY = {
     'lots.asking_price', 'offers.price', 'offers.amount', 'orders.rate', 'orders.amount', 'demands.price',
     'pools.base_price', 'shared_trips.rate_per_km', 'shared_trips.solo_rate_per_km', 'trip_bookings.per_qtl',

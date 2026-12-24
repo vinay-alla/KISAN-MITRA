@@ -1,12 +1,14 @@
 """Headers, the content-security policy, and the start-up settings check."""
+import os
 import re
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from server import settings_check
 from server.config import Config
 from server.tests.helpers import ApiTestCase
-from server.web import PAGE_CSP
+from server.web import PAGE_CSP, PAYING_PAGE_CSP
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -19,6 +21,9 @@ class Headers(ApiTestCase):
         script = next(p for p in csp.split('; ') if p.startswith('script-src'))
         self.assertNotIn("'unsafe-inline'", script)
         self.assertNotIn("'unsafe-eval'", script)
+        self.assertNotIn('unsafe', csp)                 # nor inline styles
+        self.assertNotIn('google', csp)
+        self.assertNotIn('razorpay', csp)               # this server takes no online payments
         self.assertIn("object-src 'none'", csp)
         self.assertIn("frame-ancestors 'none'", csp)
         self.assertIn("base-uri 'self'", csp)
@@ -71,7 +76,13 @@ class Page(unittest.TestCase):
         # hosts only used as links people click (not loaded by the page) need no entry
         links_only = {'www.pib.gov.in', 'kvk.icar.gov.in', 'www.w3.org', 'github.com', 'vinay-alla.github.io'}
         for host in sorted(hosts - links_only):
-            self.assertTrue(host in PAGE_CSP or host.split('.', 1)[1] in PAGE_CSP, f'{host} is used by the app but not allowed by the policy')
+            self.assertTrue(host in PAYING_PAGE_CSP or host.split('.', 1)[1] in PAYING_PAGE_CSP, f'{host} is used by the app but not allowed by the policy')
+
+    def test_only_a_server_that_takes_payments_allows_what_razorpay_needs(self):
+        self.assertIn("style-src 'self' 'unsafe-inline'", PAYING_PAGE_CSP)
+        self.assertNotIn("'unsafe-inline'", next(p for p in PAYING_PAGE_CSP.split('; ') if p.startswith('script-src')))
+        self.assertIn('https://checkout.razorpay.com', PAYING_PAGE_CSP)
+        self.assertEqual({'unsafe-eval' in p for p in (PAGE_CSP, PAYING_PAGE_CSP)}, {False})
 
     def test_the_built_stylesheet_has_every_class_the_page_uses(self):
         css = (ROOT / 'css' / 'tailwind.css').read_text(encoding='utf-8')
@@ -80,7 +91,7 @@ class Page(unittest.TestCase):
 
 
 def cfg(**kw):
-    return Config(demo_mode=kw.pop('demo_mode', False), **kw)
+    return Config(**{'demo_mode': False, 'data_keys': ('d' * 32,), **kw})
 
 
 class Settings(unittest.TestCase):
@@ -102,6 +113,13 @@ class Settings(unittest.TestCase):
         self.assertTrue(any('KM_SECRET' in e for e in self.errors(secret='short')))
         self.assertEqual(settings_check.check(cfg(demo_mode=True, admin_key='short'))[0], [])
         self.assertEqual(self.errors(admin_key='x' * 24, secret='y' * 32), [])
+
+    def test_a_real_server_needs_a_key_for_what_it_encrypts(self):
+        with mock.patch.dict(os.environ, {'KM_DATA_KEYS': ''}):
+            self.assertTrue(any('KM_DATA_KEYS' in e for e in self.errors(data_keys=())))
+            self.assertEqual(settings_check.check(cfg(demo_mode=True, data_keys=()))[0], [])
+        self.assertTrue(any('KM_DATA_KEYS' in e for e in self.errors(data_keys=('d' * 32, 'short'))))      # an old key counts too
+        self.assertEqual(self.errors(data_keys=('d' * 32, 'e' * 32)), [])
 
     def test_half_set_up_services_are_refused(self):
         self.assertTrue(any('storage' in e for e in self.errors(s3_bucket='b')))
@@ -135,6 +153,19 @@ class Settings(unittest.TestCase):
             settings_check.enforce(cfg(cors_origin='*', admin_key='short', quiet=True))
         self.assertIn('KM_CORS_ORIGIN', str(stop.exception))
         self.assertIn('KM_ADMIN_KEY', str(stop.exception))
+
+
+class NoSharedErrors(unittest.TestCase):
+    def test_an_error_object_is_made_when_it_is_raised(self):
+        """One kept at module level collects a traceback, with everything the request held, each time it is raised."""
+        import ast
+        from pathlib import Path
+        shared = []
+        for path in sorted((Path(__file__).resolve().parents[1]).glob('*.py')):
+            for node in ast.parse(path.read_text(encoding='utf-8')).body:
+                if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) and getattr(node.value.func, 'id', '').endswith(('Error', 'bad', 'conflict', 'forbidden')):
+                    shared.append(f'{path.name}:{node.lineno}')
+        self.assertEqual(shared, [])
 
 
 if __name__ == '__main__':

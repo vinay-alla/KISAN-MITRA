@@ -45,3 +45,30 @@ test('a server with demo mode off empties every sample list and keeps crop names
 test('applying it twice changes nothing more', async () => {
   assert.equal(applyProductionMode(), false);
 });
+
+test('every screen draws without the samples', async () => {
+  const { ROUTES, loadPage } = await import('../js/pages.js');
+  const { store } = await import('../js/store.js');
+  for (const role of ['farmer', 'buyer', 'fpo_operator']) {
+    store.set({ user: { role, name: 'Asha', fullName: 'Asha Patil', phone: '9876500001', location: 'Nashik, Maharashtra', fpo: '', company: '' } });
+    for (const route of Object.keys(ROUTES)) {
+      await loadPage(route);
+      let page;
+      assert.doesNotThrow(() => { page = ROUTES[route](); }, `${route} for a ${role}`);
+      assert.ok(page.html.length > 100, route);
+    }
+  }
+});
+
+test('crop suggestions name the crops and show no price', async () => {
+  const { ROUTES, loadPage } = await import('../js/pages.js');
+  await loadPage('/crop-suggestions');
+  const { html } = ROUTES['/crop-suggestions']();
+  assert.match(html, /View market details/);
+  assert.doesNotMatch(html, /Current market price|₹/);
+});
+
+test('without a price there is nothing to advise', async () => {
+  const { getOptions } = await import('../js/logic.js');
+  assert.deepEqual(getOptions({ id: 'LOT-1', crop: 'Tomato', grade: 'Grade A' }), []);
+});

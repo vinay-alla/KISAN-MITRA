@@ -4,7 +4,7 @@ import './helpers/env.js';
 
 const { fetchLiveTrend, fetchLiveMandiPrices } = await import('../js/pages/shared.js');
 const { mandiRowHtml } = await import('../js/pages/market.js');
-const { DICT } = await import('../js/i18n.js');
+const { DICT } = await import('./helpers/dict.js');
 
 const realFetch = globalThis.fetch;
 const iso = (daysAgo) => new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 10);

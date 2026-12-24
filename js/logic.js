@@ -38,7 +38,7 @@ export function rankOptions(options) {
 // the lot's grade (quality-to-buyer matching: exporters want Premium only, processors take A/B).
 export function generateOptions(lot) {
   const commodity = D.COMMODITIES.find((c) => c.name.toLowerCase() === String(lot.crop).toLowerCase());
-  if (!commodity) return [];
+  if (!commodity?.mandis.length) return [];      // a real server has no sample price to work from
   const buyers = D.BUYERS.filter((b) => b.crops.includes(lot.crop) && (!b.preferredGrades || b.preferredGrades.includes(lot.grade)));
   const opts = [];
   commodity.mandis.forEach((m, i) => {

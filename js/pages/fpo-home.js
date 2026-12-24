@@ -5,6 +5,7 @@ import { greet, t, names, sampleText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { esc } from '../util.js';
 import { card, cropBadge, currentFpoOperator, fpoLotStatusTone, pageWrap } from './shared.js';
+import { emptyHtml } from './states.js';
 
 export function renderFpoOperatorHome() {
   const op = currentFpoOperator();
@@ -15,7 +16,7 @@ export function renderFpoOperatorHome() {
     <div class="relative z-10 px-4 md:px-6 pt-6 flex items-start justify-between">
       <div>
         <h1 class="font-display text-2xl font-extrabold text-white drop-shadow-md">${greet(op.name)}</h1>
-        <div class="text-xs text-white/90 font-semibold mt-0.5 drop-shadow">${esc(sampleText(op.designation))} · ${esc(names(F.name))}</div>
+        <div class="text-xs text-white/90 font-semibold mt-0.5 drop-shadow">${esc(sampleText(op.designation))} · ${esc(names(F.name || op.fpo))}</div>
         <div class="inline-flex items-center gap-1.5 text-white/90 text-sm font-semibold mt-1 drop-shadow">${icon('pin', 'w-4 h-4')}${esc(names(op.location))}</div>
       </div>
       <div class="text-right bg-white/85 backdrop-blur rounded-xl px-2.5 py-1.5 shadow-soft shrink-0">
@@ -25,7 +26,7 @@ export function renderFpoOperatorHome() {
     </div>
 
     <div class="px-4 md:px-6 mt-6 grid grid-cols-3 gap-3">
-      ${[['users', F.members, 'Members'], ['package', pooledVolume, 'Qtl Pooled Now'], ['trending', F.bargainGain.split(' ')[0], 'Avg. FPO Gain']].map(([ic, v, l]) => card(`
+      ${[['users', F.members || '—', 'Members'], ['package', pooledVolume, 'Qtl Pooled Now'], ['trending', F.bargainGain.split(' ')[0] || '—', 'Avg. FPO Gain']].map(([ic, v, l]) => card(`
         <div class="text-center">
           <div class="flex justify-center text-primary mb-1">${icon(ic, 'w-4 h-4')}</div>
           <div class="text-lg font-extrabold">${v}</div>
@@ -56,7 +57,7 @@ export function renderFpoOperatorHome() {
             </div>
             <div class="text-xs text-muted-foreground">${esc(t(m.crop))} · ${m.quantity} ${esc(t(m.unit))} · ${esc(t(m.grade))}</div>
           </div>
-        </div>`).join('')}
+        </div>`).join('') || emptyHtml(t('No member lots have been pooled yet.'), { iconName: 'users', always: true })}
     </div>
 
     <div class="px-4 md:px-6 mt-6">
@@ -69,7 +70,7 @@ export function renderFpoOperatorHome() {
               <div class="font-bold text-sm">${esc(t(a.title))}</div>
               <p class="text-sm text-muted-foreground mt-1">${esc(t(a.desc))}</p>
             </div>
-          </div>`)).join('')}
+          </div>`)).join('') || emptyHtml(t('No market alerts right now.'), { iconName: 'bell', always: true })}
       </div>
     </div>
   `);

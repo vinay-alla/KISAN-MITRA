@@ -5,10 +5,10 @@ PostgreSQL 16. Written in step P2 of [PRODUCTION_PLAN.md](PRODUCTION_PLAN.md); w
 
 | Piece | File | What it does |
 |---|---|---|
-| Tables | `server/schema.py` | The 50 tables as SQLAlchemy models: types, keys, checks, indexes |
-| Migrations | `server/migrations/` | Alembic. `alembic upgrade head` creates or updates the tables |
+| Tables | `server/schema.py` | The 52 tables as SQLAlchemy models: types, keys, checks, indexes |
+| Migrations | `server/migrations/` | Alembic. `alembic upgrade head` creates or updates the tables. The newest is `0008`: PAN and GSTIN encrypted |
 | Runtime layer | `server/db.py` | A pooled connection per request thread; runs the SQL the routes write |
-| Old data | `scripts/sqlite_to_postgres.py` | Copies a pre-P2 SQLite file in, with counts and a report |
+| Old data | `scripts/legacy/sqlite_to_postgres.py` | Copies a pre-P2 SQLite file in, with counts and a report |
 | Backups | `scripts/backup.py` | `pg_dump` to a checked file |
 
 ## Running it
@@ -92,5 +92,5 @@ leaves stays open with a deleted counterparty.
 
 ## Old data
 
-`scripts/sqlite_to_postgres.py` is described in [DEPLOY.md](DEPLOY.md#copying-an-old-sqlite-database). The SQLite schema
-it reads is frozen in `scripts/legacy_sqlite_schema.py`.
+`scripts/legacy/sqlite_to_postgres.py` is described in [DEPLOY.md](DEPLOY.md#copying-an-old-sqlite-database). The SQLite schema
+it reads is frozen in `scripts/legacy/legacy_sqlite_schema.py`.

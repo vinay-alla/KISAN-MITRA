@@ -1,9 +1,10 @@
 // The core marketplace flow with two real users in two browser windows, against the real server.
 import { test, expect } from '@playwright/test';
+import { at } from './ports.js';
 import { execFileSync } from 'node:child_process';
 
-const APP = 'http://127.0.0.1:8810/';
-const STATIC = 'http://127.0.0.1:8811/';
+const APP = at(8810);
+const STATIC = at(8811);
 const phone = (first) => `${first}${String(Date.now()).slice(-6)}${String(Math.floor(Math.random() * 900) + 100)}`;
 
 async function signUp(page, role, name, number, extra = {}) {

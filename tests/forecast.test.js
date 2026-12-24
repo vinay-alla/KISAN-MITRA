@@ -8,8 +8,10 @@ const D = await import('../js/data.js');
 const { store } = await import('../js/store.js');
 const { forecastVerdict, sellOrHoldAnalysis } = await import('../js/logic.js');
 const { setForecasts, forecastFor } = await import('../js/forecast.js');
-const { DICT, tf } = await import('../js/i18n.js');
+const { DICT } = await import('./helpers/dict.js');
+const { tf } = await import('../js/i18n.js');
 const { ROUTES, renderDynamic } = await import('../js/pages.js');
+await import('./helpers/pages.js');
 
 const TODAY = '2026-03-10';
 const day = (offset) => new Date(Date.parse(`${TODAY}T00:00:00Z`) + offset * 86400000).toISOString().slice(0, 10);

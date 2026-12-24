@@ -4,13 +4,14 @@
 import { api } from '../api.js';
 import { aboveBelowChart, barChart, columnChart } from '../charts.js';
 import * as D from '../data.js';
-import { t, tf, names } from '../i18n.js';
+import { t, tf, names, localDate } from '../i18n.js';
 import { icon } from '../icons.js';
 import { isRemote } from '../remote.js';
 import { store } from '../store.js';
 import { toast } from '../ui.js';
 import { esc, inr } from '../util.js';
 import { card, pageWrap, sectionHead } from './shared.js';
+import { emptyHtml, loader } from './states.js';
 
 const TITLES = {
   farmer: ['My Earnings', 'What you sold, what you were paid and how it compares'],
@@ -20,7 +21,7 @@ const TITLES = {
 
 const monthName = (m, withYear = true) => {
   const d = new Date(`${m}-01T00:00:00`);
-  return Number.isNaN(d.getTime()) ? m : d.toLocaleDateString('en-IN', withYear ? { month: 'short', year: 'numeric' } : { month: 'short' });
+  return localDate(d, withYear ? { month: 'short', year: 'numeric' } : { month: 'short' }) || m;
 };
 const qtl = (v) => `${Number(v || 0).toLocaleString('en-IN')} ${t('qtl')}`;
 
@@ -218,8 +219,10 @@ export function fpoHtml(e) {
 
 export function earningsHtml(e) {
   const body = e.role === 'buyer' ? buyerHtml(e) : e.role === 'fpo_operator' ? fpoHtml(e) : farmerHtml(e);
-  const something = e.role === 'fpo_operator' ? e.members.length : e.sales.length;
-  return `${body}${something ? `<button type="button" id="export-csv" class="mt-3 w-full flex items-center justify-center gap-1.5 border border-primary text-primary text-sm font-bold py-2.5 rounded-xl">${icon('clipboard', 'w-4 h-4')}${t('Export CSV')}</button>` : ''}`;
+  const something = e.role === 'fpo_operator' ? (e.members || []).length : e.sales.length;
+  const empty = something ? '' : e.role === 'fpo_operator' ? emptyHtml(t('No member sales to show yet.'), { iconName: 'users' })
+    : emptyHtml(e.role === 'buyer' ? t('No paid orders yet. What you spend appears here.') : t('No paid sales yet. What you earn appears here.'), { iconName: 'clipboard' });
+  return `${empty ? `<div class="mb-3">${empty}</div>` : ''}${body}${something ? `<button type="button" id="export-csv" class="mt-3 w-full flex items-center justify-center gap-1.5 border border-primary text-primary text-sm font-bold py-2.5 rounded-xl">${icon('clipboard', 'w-4 h-4')}${t('Export CSV')}</button>` : ''}`;
 }
 
 export function renderEarnings() {
@@ -233,12 +236,8 @@ export function renderEarnings() {
     const box = root.querySelector('#earnings');
     const message = (text) => { box.innerHTML = card(`<p class="text-sm text-muted-foreground">${text}</p>`); };
     if (!isRemote()) { message(t('Earnings are worked out by the Kisan Mitra server. This copy of the app is a demo without one.')); return; }
-    message(t('Loading…'));
 
-    async function load() {
-      let data;
-      try { data = await api.get('api/earnings'); } catch (e) { if (box.isConnected) message(esc(t(e.message))); return; }
-      if (!box.isConnected) return;
+    const load = loader(box, () => api.get('api/earnings'), (data) => {
       box.innerHTML = earningsHtml(data);
       box.querySelector('#export-csv')?.addEventListener('click', () => download(`kisan-mitra-${data.role}-${new Date().toISOString().slice(0, 10)}.csv`, csvFor(data)));
       const share = box.querySelector('#fpo-share');
@@ -250,7 +249,7 @@ export function renderEarnings() {
         } catch (e) { share.checked = !share.checked; toast(e.message, { tone: 'error' }); }
         share.disabled = false;
       });
-    }
+    });
     load();
   }
 

@@ -1,20 +1,29 @@
-# Recording `docs/demo.gif` (60–90 seconds)
+# Recording `docs/demo.gif`
 
-**Set-up.** Run `python devserver.py`. Open two windows side by side, each about 420 px wide: a normal window
-(farmer) and a private window (buyer), both at http://127.0.0.1:8800. Use any screen recorder that saves GIF
-(for example ScreenToGif on Windows). Aim for under 10 MB: 12 frames per second, about 900 px wide.
+The film is made by a script that plays the farmer and the buyer in two real browser windows against a running server. Nothing in it is drawn or sped up.
+Record it again whenever the screens it shows change.
 
-| # | Time | Window | Do | What the viewer should notice |
-|---|---|---|---|---|
-| 1 | 0–6 s | Farmer | Login screen → press **Try Demo Farmer Account** | three roles, one click in |
-| 2 | 6–14 s | Farmer | Home screen; scroll to the recommendation | net return and reasons |
-| 3 | 14–24 s | Farmer | **My Lots → Create New Lot**: Cotton, 18, Grade A → create | a new listing; the green **Live** badge |
-| 4 | 24–32 s | Buyer | **Create Account** as a buyer (company "Demo Textiles") | separate second user |
-| 5 | 32–44 s | Buyer | **Browse Lots** → bid ₹6,600 for 12 quintals on the cotton lot | the farmer's real lot is there |
-| 6 | 44–52 s | Farmer | Do nothing — the **"New bid"** toast appears. Open the lot | real-time delivery |
-| 7 | 52–62 s | Farmer | **Accept This Bid → Confirm** → Orders | order for 12 quintals, ₹79,200 |
-| 8 | 62–68 s | Buyer | The "accepted" toast; **My Offers** shows *Accepted* | both sides stay in step |
-| 9 | 68–78 s | Farmer | **Profile → हिंदी**, open Market | trilingual |
-| 10 | 78–90 s | Farmer | **More → AI Assistant**: "Where should I sell 25 quintals of tomato?" | only if `ANTHROPIC_API_KEY` is set: tool chips appear. Otherwise stop at step 9 |
+```bash
+# an empty database just for the recording
+createdb km_demo                       # or: docker exec km-postgres createdb -U km km_demo
+export KM_DATABASE_URL=postgresql+psycopg://km@127.0.0.1:5432/km_demo KM_REDIS_URL=redis://127.0.0.1:6379/3 KM_DEMO_MODE=1
+alembic upgrade head
+python devserver.py 8820               # leave it running; in another terminal:
+node scripts/record_demo.mjs http://127.0.0.1:8820/ docs/demo.gif
+```
 
-Save as `docs/demo.gif`, uncomment the image block at the top of `README.md`, and commit both.
+What it shows, about 50 seconds long and under 10 MB:
+
+| # | Window | What happens | What the viewer should notice |
+|---|---|---|---|
+| 1 | Farmer | signs in with **Try Demo Farmer Account** | one tap |
+| 2 | Farmer | the home screen and its recommendation | net return and reasons (sample data) |
+| 3 | Farmer | lists 18 quintals of cotton | a new listing in a few taps |
+| 4 | Buyer | creates an account for "Demo Textiles" | a second, separate person |
+| 5 | Buyer | bids ₹6,600 for 12 quintals | the farmer's lot is there |
+| 6 | Farmer | does nothing: "New bid" appears | live delivery |
+| 7 | Farmer | accepts the bid | an order for ₹79,200 |
+| 8 | Buyer | **My Offers** shows *Accepted* | both sides agree |
+| 9 | Farmer | switches to Hindi | the same app in another language |
+
+The assistant is not in the film: without an `ANTHROPIC_API_KEY` it answers with fixed rules, and that should not be presented as the real thing.

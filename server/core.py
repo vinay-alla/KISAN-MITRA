@@ -20,7 +20,7 @@ class Ctx:
     ip: str
     raw_body: bytes = b''
     params: dict = field(default_factory=dict)
-    user: object = None          # sqlite Row of the authenticated user
+    user: object = None          # the row of the signed-in user (db.Row)
     session_id: str = ''
     _json: object = None
     admin_note: dict = field(default_factory=dict)      # what an admin route wants written in the audit entry
@@ -92,7 +92,8 @@ ROUTER = Router()
 
 
 def route(method, pattern, auth='user', roles=None):
-    """auth: 'none' | 'user' (valid session) | 'admin' (a signed-in admin, or X-Admin-Key). roles restricts
+    """auth: 'none' | 'user' (valid session) | 'admin' (a signed-in admin past the second step, or
+    X-Admin-Key) | 'admin_session' (a signed-in admin, second step or not). roles restricts
     'user' routes."""
     def deco(fn):
         ROUTER.add(method, pattern, fn, auth, roles)

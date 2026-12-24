@@ -133,5 +133,5 @@ export function navIcon(name, cls = 'w-5 h-5') {
 // The Kisan Mitra brand mark: an India-map silhouette with a leaf overlaid on it, shipped
 // as a transparent PNG (background-removed) so it drops cleanly onto any badge colour.
 export function kisanMitraMark(cls = 'w-6 h-6') {
-  return `<img src="./assets/logo-192.png" alt="Kisan Mitra" class="${cls} object-contain" />`;
+  return `<img src="./assets/logo-192.webp" alt="Kisan Mitra" class="${cls} object-contain" />`;
 }

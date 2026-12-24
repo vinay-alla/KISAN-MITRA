@@ -4,6 +4,7 @@ import io
 import itertools
 import os
 import re
+import subprocess
 import sys
 import unittest
 from datetime import timedelta
@@ -78,7 +79,9 @@ class Access(AdminHelpers, ApiTestCase):
     def test_every_admin_path_is_declared_as_an_admin_route(self):
         paths = [(rx.pattern, auth) for _m, rx, _f, auth, _r in ROUTER.routes if rx.pattern.startswith('^/api/admin')]
         self.assertGreater(len(paths), 15)
-        self.assertEqual([p for p, auth in paths if auth != 'admin'], [])
+        steps = {f'^/api/admin/2fa{p}$' for p in ('', '/setup', '/confirm', '/verify', '/recovery')}      # how an admin passes the second step
+        self.assertEqual({p for p, auth in paths if auth != 'admin'}, steps)
+        self.assertEqual({p for p, auth in paths if auth == 'admin_session'}, steps)
 
     def test_non_admins_get_403_on_every_admin_route(self):
         people = {role: self.register(role)[0] for role in ('farmer', 'buyer', 'fpo_operator')}
@@ -127,6 +130,13 @@ class Access(AdminHelpers, ApiTestCase):
                 make_admin.set_admin(self.db(), phone)
         with self.assertRaises(ValueError):
             make_admin.set_admin(self.db(), self.register('farmer')[2]['phone'], revoke=True)
+
+    def test_console_script_on_a_console_that_cannot_show_the_name(self):
+        _, _, body = self.register('farmer', fullName='आशा पाटिल')
+        env = {**os.environ, 'KM_DATABASE_URL': self.httpd.app.cfg.database_url, 'KM_DB_SCHEMA': self.httpd.app.cfg.db_schema, 'PYTHONIOENCODING': 'cp1252'}
+        done = subprocess.run([sys.executable, 'scripts/make_admin.py', body['phone']], cwd=Path(__file__).resolve().parents[2], env=env, capture_output=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn(b'is now an admin', done.stdout)
 
     def test_console_script(self):
         token, _, body = self.register('farmer')

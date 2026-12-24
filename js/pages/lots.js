@@ -9,9 +9,10 @@ import { closeModal, openModal, toast } from '../ui.js';
 import { esc, newId, toNumber } from '../util.js';
 import { openVoiceLot } from './voice-lot.js';
 import { compactImageDataUrl, cropBadge, currentFarmer, effectiveStatus, findLot, pageWrap, statusTone, validLotDraft } from './shared.js';
+import { syncedEmptyHtml } from './states.js';
 
 export function renderLots() {
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/lots-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-lots"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('My Lots')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Manage your produce lots and sale recommendations')}</p>
@@ -44,7 +45,7 @@ export function renderLots() {
     const list = root.querySelector('#lots-list');
     function render() {
       const all = allLots();
-      list.innerHTML = all.map(lotHtml).join('');
+      list.innerHTML = all.map(lotHtml).join('') || syncedEmptyHtml(t('You have no lots yet.'), { detail: t('Add what you have harvested to see buyers, prices and your best net return.') });
     }
     render();
 
@@ -108,7 +109,7 @@ export function renderLots() {
             photoUrl = compact;
             photoPreview.src = photoUrl;
             photoPreview.classList.remove('hidden');
-            photoBtn.innerHTML = `${icon('checkCircle', 'w-4 h-4')}Photo added`;
+            photoBtn.innerHTML = `${icon('checkCircle', 'w-4 h-4')}${t('Photo added')}`;
           });
 
           m.querySelector('#create-lot-submit').addEventListener('click', () => {

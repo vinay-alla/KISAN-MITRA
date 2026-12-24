@@ -10,7 +10,8 @@ import { api } from '../api.js';
 import { mountKyc } from './kyc.js';
 import { mountEmail } from './email-card.js';
 import { mountPrivacy } from './privacy-panel.js';
-import { card, currentFarmer, languageButtonsHtml, navigateTo, openEditProfileModal, pageWrap, prototypeDisclaimerHtml, renderBuyerProfile, renderFpoOperatorProfile } from './shared.js';
+import { card, currentFarmer, languageButtonsHtml, navigateTo, openEditProfileModal, pageWrap, prototypeDisclaimerHtml, renderBuyerProfile, renderFpoOperatorProfile, wireLanguageButtons } from './shared.js';
+import { productionMode } from '../production.js';
 
 export function renderProfile() {
   const role = store.get().user?.role;
@@ -43,7 +44,7 @@ function legalLinksHtml() {
 function renderFarmerProfile() {
   const F = currentFarmer();
   const st = store.get();
-  const html = `<div class="page-photo-bg" style="background-image:url('./assets/farmer-profile-hero.jpg')"></div>` + pageWrap(`
+  const html = `<div class="page-photo-bg hero-farmer-profile"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 pb-2">
       <h1 class="font-display text-2xl md:text-3xl font-extrabold text-white drop-shadow-md">${t('Profile')}</h1>
       <p class="text-white/90 mt-1 drop-shadow">${t('Your account, language &amp; voice preferences')}</p>
@@ -63,7 +64,7 @@ function renderFarmerProfile() {
     </div>
 
     <div class="px-4 md:px-6 mt-5 grid grid-cols-3 gap-3">
-      ${[[allLots().length, 'Lots Listed'], [allOrders().filter((o) => o.stage >= 3).length, 'Completed Sales'], ['+9%', 'Avg. FPO Gain']].map(([v, l]) => card(`<div class="text-center"><div class="text-lg font-extrabold text-primary">${v}</div><div class="text-[10px] text-muted-foreground font-semibold mt-0.5">${t(l)}</div></div>`)).join('')}
+      ${[[allLots().length, 'Lots Listed'], [allOrders().filter((o) => o.stage >= 3).length, 'Completed Sales'], productionMode() ? [allOrders().length, 'Orders'] : ['+9%', 'Avg. FPO Gain']].map(([v, l]) => card(`<div class="text-center"><div class="text-lg font-extrabold text-primary">${v}</div><div class="text-[10px] text-muted-foreground font-semibold mt-0.5">${t(l)}</div></div>`)).join('')}
     </div>
 
     <div class="px-4 md:px-6 mt-6">
@@ -108,11 +109,7 @@ function renderFarmerProfile() {
   `);
 
   function mount(root) {
-    root.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => {
-      store.setLanguage(b.dataset.lang);
-      toast(tf('Language set to {lang}', { lang: b.dataset.lang }), { tone: 'success', icon: 'languages' });
-      navigateTo('#/profile', true);
-    }));
+    wireLanguageButtons(root);
     root.querySelector('#voice-toggle').addEventListener('click', () => {
       store.set({ voiceEnabled: st.voiceEnabled === false ? true : false });
       navigateTo('#/profile', true);

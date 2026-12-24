@@ -4,11 +4,13 @@ import * as D from '../data.js';
 import { t, greet, tf, reasonText, names, dateText, sampleText } from '../i18n.js';
 import { icon } from '../icons.js';
 import { getOptions, offerCancelWindow } from '../logic.js';
-import { allLots, allOrders } from '../remote.js';
+import { productionMode } from '../production.js';
+import { allLots, allOrders, hasSynced, isRemote } from '../remote.js';
 import { store } from '../store.js';
 import { closeModal, openModal, toast } from '../ui.js';
 import { esc, inr, toNumber } from '../util.js';
 import { badgeTone, card, cropBadge, currentFarmer, effectiveStatus, navigateTo, pageWrap, speakOrToast, wireLocateButton } from './shared.js';
+import { emptyHtml, syncedEmptyHtml } from './states.js';
 
 /* ---------------- HOME ---------------- */
 
@@ -19,8 +21,8 @@ function renderHomeEmpty(farmer) {
       <div class="inline-flex items-center gap-1.5 text-white/90 text-sm font-semibold mt-0.5 drop-shadow">${icon('pin', 'w-4 h-4')}${esc(names(farmer.location))}</div>
     </div>
     <div class="px-4 md:px-6 mt-6">
-      ${card(`
-        <div class="text-center py-6">
+${isRemote() && !hasSynced() ? syncedEmptyHtml('') : card(`
+        <div class="text-center py-6" data-state="empty">
           <div class="mx-auto w-14 h-14 rounded-full bg-primary-light flex items-center justify-center text-primary mb-3">${icon('package', 'w-6 h-6')}</div>
           <div class="font-extrabold text-lg">${t('List your first lot')}</div>
           <p class="text-sm text-muted-foreground mt-1">${t('Add what you have harvested to see buyers, prices and your best net return.')}</p>
@@ -32,7 +34,7 @@ function renderHomeEmpty(farmer) {
       <a href="#/market" class="text-xs font-bold text-white bg-primary/70 backdrop-blur px-2.5 py-1 rounded-full">${t('View Market')}</a>
     </div>
     <div class="px-4 md:px-6 mt-2 space-y-3">
-      ${D.ALERTS.slice(0, 3).map((a) => card(`<div class="flex-1 min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="font-bold text-sm">${esc(t(a.title))}</span><span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeTone(a.level)}">${esc(t(a.level))}</span></div><p class="text-sm text-muted-foreground mt-1">${esc(t(a.desc))}</p></div>`)).join('')}
+      ${D.ALERTS.slice(0, 3).map((a) => card(`<div class="flex-1 min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="font-bold text-sm">${esc(t(a.title))}</span><span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeTone(a.level)}">${esc(t(a.level))}</span></div><p class="text-sm text-muted-foreground mt-1">${esc(t(a.desc))}</p></div>`)).join('') || emptyHtml(t('No market alerts right now.'), { iconName: 'bell', always: true })}
     </div>
   `);
   return { html };
@@ -41,7 +43,7 @@ function renderHomeEmpty(farmer) {
 export function renderHome() {
   const farmer = currentFarmer();
   const lots = allLots();
-  const lot = lots.find((l) => l.id === D.LOTS[0].id) || lots[0] || null;
+  const lot = lots.find((l) => l.id === D.LOTS[0]?.id) || lots[0] || null;
   if (!lot) return renderHomeEmpty(farmer);
   const options = getOptions(lot);
   const best = options.find((o) => o.best) || options[0];
@@ -52,6 +54,38 @@ export function renderHome() {
   const canCancelOffer = alreadyAccepted && cancelWin.canCancel;
   const hoursLeft = cancelWin.hours;
   const minsLeft = cancelWin.mins;
+
+  // The best way to sell this lot. There is none without a price to compare: a real server with no recent prices, or a crop it has none for.
+  const recommendationHtml = () => `
+    <div class="px-4 md:px-6 mt-5">
+      <div class="card-feature p-4">
+        <div class="relative">
+          <span class="ribbon absolute -top-1 -right-1">☀️ ${t('Best Option')}</span>
+          <div class="text-xs font-bold text-primary-dark mb-1 font-display tracking-wide">${t("TODAY'S RECOMMENDATION")}</div>
+          <div class="flex items-end justify-between gap-3 flex-wrap pr-20">
+            <div>
+              <div class="text-xl font-extrabold text-primary font-display">${t(alreadyAccepted ? 'OFFER ACCEPTED' : 'SELL NOW')}</div>
+              <div class="text-sm font-semibold mt-0.5">${esc(sampleText(best.label))}</div>
+              <div class="text-xs text-muted-foreground mt-0.5">${esc(sampleText(best.pickup))}</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] text-muted-foreground font-semibold">${t('Expected Net Return')}</div>
+              <div class="text-2xl font-extrabold text-gradient-primary font-display">${inr(best.net)}<span class="text-sm font-bold text-muted-foreground">/${t('qtl')}</span></div>
+              <div class="text-[10px] text-muted-foreground">${t('(After all costs)')}</div>
+            </div>
+          </div>
+          <div class="border-t border-primary/20 mt-4 pt-3">
+            <div class="text-xs font-bold mb-2">${t('Why this option?')}</div>
+            <ul class="space-y-1.5 text-sm">
+              ${best.reasons.map((r) => `<li class="flex gap-2">${icon('check', 'w-4 h-4 text-primary shrink-0 mt-0.5')}<span>${esc(reasonText(r))}</span></li>`).join('')}
+            </ul>
+          </div>
+          <a href="#/lots/${lot.id}" class="mt-4 w-full inline-flex items-center justify-center gap-1.5 bg-primary text-primary-foreground font-bold py-2.5 rounded-xl hover:opacity-90 transition shadow-soft">${t('Compare Other Options')} ${icon('chevronRight', 'w-4 h-4')}</a>
+          ${canCancelOffer ? `
+          <button id="cancel-offer-btn" class="mt-2 w-full inline-flex items-center justify-center gap-1.5 border border-destructive/40 text-destructive font-bold py-2.5 rounded-xl hover:bg-destructive/10 transition">${icon('x', 'w-4 h-4')}${t('Cancel Offer')} <span class="font-normal text-xs">(${hoursLeft}h ${minsLeft}m ${t('left to cancel')})</span></button>` : ''}
+        </div>
+      </div>
+    </div>`;
 
   const html = `<div class="page-photo-bg"></div>` + pageWrap(`
     <div class="relative z-10 px-4 md:px-6 pt-6 flex items-start justify-between">
@@ -89,38 +123,13 @@ export function renderHome() {
       `)}
     </div>
 
-    <div class="px-4 md:px-6 mt-5">
-      <div class="card-feature p-4">
-        <div class="relative">
-          <span class="ribbon absolute -top-1 -right-1">☀️ ${t('Best Option')}</span>
-          <div class="text-xs font-bold text-primary-dark mb-1 font-display tracking-wide">${t("TODAY'S RECOMMENDATION")}</div>
-          <div class="flex items-end justify-between gap-3 flex-wrap pr-20">
-            <div>
-              <div class="text-xl font-extrabold text-primary font-display">${t(alreadyAccepted ? 'OFFER ACCEPTED' : 'SELL NOW')}</div>
-              <div class="text-sm font-semibold mt-0.5">${esc(sampleText(best.label))}</div>
-              <div class="text-xs text-muted-foreground mt-0.5">${esc(sampleText(best.pickup))}</div>
-            </div>
-            <div class="text-right">
-              <div class="text-[11px] text-muted-foreground font-semibold">${t('Expected Net Return')}</div>
-              <div class="text-2xl font-extrabold text-gradient-primary font-display">${inr(best.net)}<span class="text-sm font-bold text-muted-foreground">/${t('qtl')}</span></div>
-              <div class="text-[10px] text-muted-foreground">${t('(After all costs)')}</div>
-            </div>
-          </div>
-          <div class="border-t border-primary/20 mt-4 pt-3">
-            <div class="text-xs font-bold mb-2">${t('Why this option?')}</div>
-            <ul class="space-y-1.5 text-sm">
-              ${best.reasons.map((r) => `<li class="flex gap-2">${icon('check', 'w-4 h-4 text-primary shrink-0 mt-0.5')}<span>${esc(reasonText(r))}</span></li>`).join('')}
-            </ul>
-          </div>
-          <a href="#/lots/${lot.id}" class="mt-4 w-full inline-flex items-center justify-center gap-1.5 bg-primary text-primary-foreground font-bold py-2.5 rounded-xl hover:opacity-90 transition shadow-soft">${t('Compare Other Options')} ${icon('chevronRight', 'w-4 h-4')}</a>
-          ${canCancelOffer ? `
-          <button id="cancel-offer-btn" class="mt-2 w-full inline-flex items-center justify-center gap-1.5 border border-destructive/40 text-destructive font-bold py-2.5 rounded-xl hover:bg-destructive/10 transition">${icon('x', 'w-4 h-4')}${t('Cancel Offer')} <span class="font-normal text-xs">(${hoursLeft}h ${minsLeft}m ${t('left to cancel')})</span></button>` : ''}
-        </div>
-      </div>
-    </div>
+    ${best ? recommendationHtml() : `<div class="px-4 md:px-6 mt-5">
+      ${emptyHtml(t('No recommendation yet'), { iconName: 'trending', always: true, detail: t('There is no recent price for this crop here. Bids from buyers appear on the lot’s own page.') })}
+      <a href="#/lots/${lot.id}" class="mt-3 w-full inline-flex items-center justify-center gap-1.5 bg-primary text-primary-foreground font-bold py-2.5 rounded-xl">${t('Open this lot')}</a>
+    </div>`}
 
     <div class="px-4 md:px-6 mt-6 grid grid-cols-3 gap-3">
-      ${[['package', allLots().length, 'Active Lots'], ['clipboard', allOrders().length, 'Orders'], ['trending', '+9%', 'Avg. Gain (FPO)']].map(([ic, v, l]) => card(`
+      ${[['package', allLots().length, 'Active Lots'], ['clipboard', allOrders().length, 'Orders'], productionMode() ? ['checkCircle', allOrders().filter((o) => o.stage >= 3).length, 'Completed Sales'] : ['trending', '+9%', 'Avg. Gain (FPO)']].map(([ic, v, l]) => card(`
         <div class="text-center">
           <div class="flex justify-center text-primary mb-1">${icon(ic, 'w-4 h-4')}</div>
           <div class="text-lg font-extrabold">${v}</div>
@@ -141,7 +150,7 @@ export function renderHome() {
             <p class="text-sm text-muted-foreground mt-1">${esc(t(a.desc))}</p>
             <p class="text-xs text-muted-foreground mt-1">${esc(t(a.time))}</p>
           </div>
-        </div>`)).join('')}
+        </div>`)).join('') || emptyHtml(t('No market alerts right now.'), { iconName: 'bell', always: true })}
     </div>
   `);
 

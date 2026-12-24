@@ -100,7 +100,7 @@ def valid_webhook(cfg, raw_body: bytes, signature):
 def mark_paid(conn, payment_id, provider_payment_id, amount_paise):
     """Records the advance as received. Safe to call any number of times and from any path: only the first call changes anything.
     Returns 'paid', 'already_paid', 'amount_mismatch', 'duplicate_needs_refund' or 'not_found'."""
-    from .core import notify
+    from .notices import tell
     row = conn.execute('SELECT * FROM payments WHERE id = ? FOR UPDATE', (payment_id,)).fetchone()
     if not row:
         return 'not_found'
@@ -118,9 +118,10 @@ def mark_paid(conn, payment_id, provider_payment_id, amount_paise):
     conn.execute("UPDATE payments SET status = 'paid', paid_at = ?, updated_at = ?, failure = NULL, provider_payment_id = ? WHERE id = ?", (now, now, provider_payment_id, row['id']))
     conn.execute('UPDATE orders SET advance_paid_at = ?, updated_at = ? WHERE id = ?', (now, now, order['id']))
     rupees = f"{row['amount_paise'] / 100:,.2f}".rstrip('0').rstrip('.')
-    notify(conn, order['farmer_id'], 'order', f"Advance of ₹{rupees} received for order {order['id']}", f"{order['crop']} · {order['quantity']:g} qtl: you can start the pickup.", '#/orders')
+    about = {'amount': rupees, 'order': order['id'], 'crop': order['crop'], 'quantity': f"{order['quantity']:g}"}
+    tell(conn, order['farmer_id'], 'order', 'advance.received.title', 'advance.received.body', '#/orders', **about)
     if order['buyer_id']:
-        notify(conn, order['buyer_id'], 'order', f"Advance of ₹{rupees} paid for order {order['id']}", f"{order['crop']} · {order['quantity']:g} qtl", '#/offers')
+        tell(conn, order['buyer_id'], 'order', 'advance.paid.title', 'order.goods', '#/offers', **about)
     return 'paid'
 
 

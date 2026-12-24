@@ -3,11 +3,15 @@
 Everything goes through the public API of the server at KM_CONTRACT_BASE_URL. The one exception is moving a
 forward contract's delivery window into the past (see backdate_contract), which no route can do.
 """
+import base64
 import functools
+import hashlib
+import hmac
 import json
 import os
 import re
 import secrets
+import time
 import unittest
 import urllib.error
 import urllib.parse
@@ -48,6 +52,13 @@ def today(offset=0):
 
 def uid_text():
     return secrets.token_hex(5)
+
+
+def one_time_code(secret, half_minutes=0):
+    """What an authenticator app shows for this key (RFC 6238), written here again so that it does not lean on the server's own code."""
+    digest = hmac.new(base64.b32decode(secret), (int(time.time()) // 30 + half_minutes).to_bytes(8, 'big'), hashlib.sha1).digest()
+    at = digest[-1] & 15
+    return str((int.from_bytes(digest[at:at + 4], 'big') & 0x7FFFFFFF) % 1_000_000).zfill(6)
 
 
 class Response:
@@ -145,6 +156,7 @@ class ContractCase(unittest.TestCase):
     """Each test makes its own users and data, so tests do not depend on each other or on run order."""
     maxDiff = None
     _shared = {}
+    _recovery = []           # the shared admin's unused recovery codes
 
     @classmethod
     def setUpClass(cls):
@@ -225,7 +237,12 @@ class ContractCase(unittest.TestCase):
             self.skipTest('set KM_CONTRACT_ADMIN_PHONE and KM_CONTRACT_ADMIN_PASSWORD (an account with the admin role)')
         if 'admin' not in self._shared:
             d = self.need('POST', '/api/auth/login', {'phone': ADMIN_PHONE, 'password': ADMIN_PASSWORD})
-            self._shared['admin'] = User('admin', d['token'], d['user'], ADMIN_PHONE)
+            admin = self._shared['admin'] = User('admin', d['token'], d['user'], ADMIN_PHONE)
+            if self.need('GET', '/api/admin/2fa', None, admin)['enabled']:
+                self.need('POST', '/api/admin/2fa/verify', {'code': ContractCase._recovery.pop()}, admin)
+            else:
+                secret = self.need('POST', '/api/admin/2fa/setup', {'password': ADMIN_PASSWORD}, admin)['secret']
+                ContractCase._recovery = self.need('POST', '/api/admin/2fa/confirm', {'code': one_time_code(secret)}, admin)['recoveryCodes']
         return self._shared['admin']
 
     # -- things ----------------------------------------------------------

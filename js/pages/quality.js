@@ -9,6 +9,8 @@ import { isRemote } from '../remote.js';
 import { toast } from '../ui.js';
 import { esc } from '../util.js';
 import { card, compactImageDataUrl, pageWrap, readAsDataUrl, sectionHead, uploadBox, wireUpload } from './shared.js';
+import { errorHtml } from './states.js';
+import { productionMode } from '../production.js';
 
 /* ---------------- QUALITY GRADING ---------------- */
 
@@ -68,7 +70,7 @@ export function renderQualityCheck() {
       if (isRemote() && api.ai) {
         try {
           const image = await compactImageDataUrl(file, 1000, 0.8);
-          if (!image) throw new Error('That photo is too large to analyse. Try a smaller one.');
+          if (!image) throw new Error(t('That photo is too large to analyse. Try a smaller one.'));
           const r = await api.post('api/ai/grade', { image });
           factors = QUALITY_FACTORS.map((f) => {
             const x = r.factors[f.key];
@@ -78,11 +80,16 @@ export function renderQualityCheck() {
           source = 'ai';
         } catch (e) {
           if (e.code === 'not_produce' || e.code === 'ai_quota') {
-            resultArea.innerHTML = `<div class="card p-4"><img src="${dataUrl}" class="w-full max-h-64 object-cover rounded-xl mb-4" /><p class="text-sm font-semibold text-destructive" role="alert">${esc(e.message)}</p></div>`;
+            resultArea.innerHTML = `<div class="card p-4"><img src="${dataUrl}" class="w-full max-h-64 object-cover rounded-xl mb-4" />${errorHtml(e.message, { retry: false })}</div>`;
             return;
           }
+          if (productionMode()) { resultArea.innerHTML = errorHtml(e.message || t('AI grading failed'), { retry: false }); return; }
           toast(tf('{message} Showing the demo estimate instead.', { message: e.message || t('AI grading failed') }), { tone: 'error', icon: 'alert' });
         }
+      }
+      if (!factors && productionMode()) {       // a simulated grade is for the demo only: here someone could sell on it
+        resultArea.innerHTML = errorHtml(t('Photo grading is switched off on this server.'), { retry: false });
+        return;
       }
       if (!factors) {
         await new Promise((r) => setTimeout(r, 900));

@@ -4,23 +4,27 @@ import {
   FARMER_BOTTOM_NAV, FARMER_MORE_NAV, BUYER_BOTTOM_NAV, BUYER_MORE_NAV,
   FPO_OPERATOR_BOTTOM_NAV, FPO_OPERATOR_MORE_NAV, ALERTS,
 } from './data.js';
-import { ROUTES, renderDynamic, setNavigator } from './pages.js';
+import { ROUTES, loadPage, pageReady, renderDynamic } from './pages.js';
+import { setNavigator } from './navigate.js';
 import { needsWelcome } from './pages/welcome.js';
 import { closeModal, openModal, toast } from './ui.js';
 import { store } from './store.js';
-import { t, tf, currentLangCode } from './i18n.js';
+import { t, tf, currentLangCode, languageReady, loadLanguage, localDate } from './i18n.js';
 import { esc } from './util.js';
 import { api } from './api.js';
 import { canAccess } from './logic.js';
 import { menuHtml } from './menu.js';
 import { openPolicyGate } from './pages/privacy-panel.js';
 import { loadForecasts } from './forecast.js';
-import { initRemote, isRemote, isLive, outboxSize, fetchNotifications, markNotificationsRead } from './remote.js';
+import { fetchNotifications, flushOutbox, initRemote, isLive, isRemote, markNotificationsRead, outboxSize, pull, syncPhase } from './remote.js';
+import { errorHtml, loadingHtml } from './pages/states.js';
 
 const headerEl = document.getElementById('app-header');
+const syncStateEl = document.getElementById('sync-state');
 const mainEl = document.getElementById('app-main');
 const bottomNavEl = document.getElementById('bottom-nav');
 const overlayEl = document.getElementById('menu-overlay');
+const skipLinkEl = document.querySelector('.skip-link');
 
 let menuOpen = false;
 let moreOpen = false; // desktop "More" dropdown
@@ -125,7 +129,7 @@ function renderHeader(path) {
               <a href="${n.link && n.link.startsWith('#/') ? esc(n.link) : '#/'}" data-close class="block rounded-xl border border-border p-3 ${n.read ? '' : 'bg-primary-light'}">
                 <div class="font-bold text-sm">${esc(n.title)}</div>
                 ${n.body ? `<div class="text-xs text-muted-foreground mt-0.5">${esc(n.body)}</div>` : ''}
-                <div class="text-[10px] text-muted-foreground mt-1">${esc(new Date(n.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</div>
+                <div class="text-[10px] text-muted-foreground mt-1">${esc(localDate(n.at))}</div>
               </a>`).join('')}
           </div>` : `<p class="text-sm text-muted-foreground mb-5">${t('No new notifications.')}</p>`;
         if (notifications.some((n) => !n.read)) markNotificationsRead().then(() => renderHeader(currentPath())).catch(() => {});
@@ -180,7 +184,6 @@ function renderOverlay(path) {
 function renderBottomNav(path) {
   const user = store.get().user;
   const { bottom } = navFor(user);
-  bottomNavEl.setAttribute('aria-label', t('Primary navigation'));
   bottomNavEl.innerHTML = `
     <div class="grid grid-cols-5" role="list">
       ${bottom.map((n) => {
@@ -214,7 +217,7 @@ function errorPageHtml() {
 function wireErrorPage(root) {
   root.querySelector('#err-retry')?.addEventListener('click', () => location.reload());
   root.querySelector('#err-reset')?.addEventListener('click', () => {
-    if (window.confirm('This clears your account and all saved data in this browser. Continue?')) {
+    if (window.confirm(t('This clears your account and all saved data in this browser. Continue?'))) {
       store.resetAll();
       location.hash = '#/login';
       location.reload();
@@ -267,6 +270,7 @@ document.addEventListener('click', (e) => {
 // The privacy notice and terms can be read before signing in (the sign-up form links to them).
 const LEGAL_PATHS = ['/privacy', '/terms'];
 
+let turn = 0;      // counts calls to render(): an answer that arrives late belongs to an older one
 function render() {
   const path = currentPath();
   const user = store.get().user;
@@ -283,13 +287,27 @@ function render() {
 
   menuOpen = false;
   moreOpen = false;
+  // The language or the page is not here yet: say so, fetch both, then draw. Whoever moves on meanwhile is not pulled back.
+  const mine = ++turn;
+  if (!languageReady() || !pageReady(path)) {
+    if (painted) mainEl.innerHTML = `<div class="relative z-10 p-4">${loadingHtml()}</div>`;
+    Promise.all([loadLanguage(), loadPage(path)]).then(() => { if (mine === turn) render(); }, () => {
+      if (mine !== turn) return;
+      mainEl.innerHTML = `<div class="relative z-10 p-4">${errorHtml(t('This screen could not be loaded. Check your connection.'))}</div>`;
+      mainEl.querySelector('[data-retry]')?.addEventListener('click', () => location.reload());      // a browser may remember that a script failed, so start clean
+      signalStarted();
+    });
+    return;
+  }
   document.documentElement.lang = currentLangCode();
+  bottomNavEl.setAttribute('aria-label', t('Primary navigation'));
+  if (skipLinkEl) skipLinkEl.textContent = t('Skip to main content');
 
   // Error boundary: a bug in one page must never leave the user on a blank screen.
   let result;
   try {
     result = ROUTES[path] ? ROUTES[path]() : renderDynamic(path);
-    if (!result) result = ROUTES[user ? '/' : '/login']();
+    if (!result) { location.replace(user ? '#/' : '#/login'); return; }      // no such page
   } catch (err) {
     console.error(`Page failed to render: ${path}`, err);
     result = { html: errorPageHtml(), mount: wireErrorPage };
@@ -312,9 +330,18 @@ function render() {
     renderBottomNav(path);
     renderOverlay(path);
   }
+  renderSyncState();
   closeModal();
   askForPolicy();
   window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+  signalStarted();
+}
+
+let started = false;
+function signalStarted() {
+  if (started) return;
+  started = true;
+  window.dispatchEvent(new Event('km:started'));      // see boot.js and register-sw.js
 }
 
 // A server that requires the privacy notice and terms to be accepted: someone who has not accepted the current version is asked, until they do (or sign out).
@@ -326,7 +353,7 @@ function askForPolicy() {
 window.addEventListener('km:policy', askForPolicy);
 
 // The skip link must not touch location.hash — that is the router's state.
-document.querySelector('.skip-link')?.addEventListener('click', (e) => {
+skipLinkEl?.addEventListener('click', (e) => {
   e.preventDefault();
   mainEl.focus({ preventScroll: false });
 });
@@ -405,17 +432,40 @@ document.addEventListener('click', (e) => {
 
 // Someone else's action (a new bid, an accepted offer, a filled pool) changed our data: refresh the
 // page, unless the user is mid-way through typing or has a dialog open.
-window.addEventListener('km:synced', () => {
+window.addEventListener('km:synced', refreshPage);
+function refreshPage() {
   const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if (typing || document.querySelector('#modal-root [role="dialog"], [role="dialog"][aria-modal="true"]')) return;
   if (currentPath() === '/login' || currentPath() === '/welcome') return;
   if (currentPath().startsWith('/chats')) return;     // the chat pages refresh themselves, without jumping to the top
   render();
+}
+
+// The bar above every page while the account's data is on its way, or when it could not be fetched.
+let painted = false;
+function renderSyncState() {
+  const phase = isRemote() ? syncPhase() : 'idle';
+  const hidden = !['loading', 'error'].includes(phase) || currentPath() === '/login' || currentPath() === '/welcome';
+  syncStateEl.classList.toggle('hidden', hidden);
+  syncStateEl.innerHTML = hidden ? '' : phase === 'loading' ? loadingHtml(t('Loading your data…'))
+    : errorHtml(t('Your latest data could not be loaded. You may be seeing what was saved on this phone earlier.'));
+  syncStateEl.querySelector('[data-retry]')?.addEventListener('click', () => {
+    syncStateEl.innerHTML = loadingHtml(t('Loading your data…'));
+    flushOutbox().then(() => pull({ notify: true })).catch(() => {}).finally(renderSyncState);
+  });
+}
+window.addEventListener('km:sync-state', (e) => {
+  if (!painted) return;
+  renderSyncState();
+  if (e.detail.first) refreshPage();
 });
 
 if (!location.hash) location.hash = '#/';
+// What the first screen needs is fetched while the server is asked, not after.
+Promise.allSettled([loadLanguage(), loadPage(store.get().user ? currentPath() : '/login')]);
 // Find out whether a backend is available (and sync if we're signed in to it) before the first paint.
 initRemote().catch((e) => console.error('remote init failed', e)).finally(() => {
+  painted = true;
   render();
   // Forecasts arrive after the first paint; refresh only the screens that show them.
   loadForecasts().then((loaded) => { if (loaded && /^\/(market|lots\/)/.test(currentPath())) render(); });

@@ -261,7 +261,7 @@ push_service = Push()
 PUBLIC, PRIVATE = webpush.generate_keys() if HAS_CRYPTO else ('', '')
 
 
-@unittest.skipUnless(HAS_CRYPTO, 'needs requirements-push.txt')
+@unittest.skipUnless(HAS_CRYPTO, 'needs the cryptography package')
 class WebPush(AlertCase):
     cfg_overrides = {'vapid_public': PUBLIC, 'vapid_private': PRIVATE, 'vapid_subject': 'mailto:test@example.org', 'push_allowed_hosts': ['127.0.0.1']}
 

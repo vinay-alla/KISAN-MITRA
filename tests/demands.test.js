@@ -4,9 +4,10 @@ import './helpers/env.js';
 
 const { farmerDemandHtml, buyerDemandHtml, renderDemands } = await import('../js/pages/demands.js');
 const { ROUTES } = await import('../js/pages.js');
+await import('./helpers/pages.js');
 const { canAccess } = await import('../js/logic.js');
 const D = await import('../js/data.js');
-const { DICT } = await import('../js/i18n.js');
+const { DICT } = await import('./helpers/dict.js');
 const { store } = await import('../js/store.js');
 
 const evil = '<img src=x onerror=alert(1)>';

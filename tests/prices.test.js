@@ -6,7 +6,7 @@ const D = await import('../js/data.js');
 const { currentMsp, mspGap, priceCheck } = await import('../js/logic.js');
 const { priceCheckHtml, farmerReportsHtml, mspLineHtml } = await import('../js/pages/shared.js');
 const { store } = await import('../js/store.js');
-const { DICT } = await import('../js/i18n.js');
+const { DICT } = await import('./helpers/dict.js');
 const { loadReports, reportsFor, clearReports } = await import('../js/reports.js');
 const { api } = await import('../js/api.js');
 

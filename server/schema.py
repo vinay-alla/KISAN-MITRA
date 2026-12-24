@@ -1,8 +1,8 @@
 """The PostgreSQL schema (SQLAlchemy 2). Changes reach a database through Alembic: server/migrations.
 
-NOT USED BY THE RUNNING SERVER YET. It still creates and reads SQLite through server/db.py.
+The server reads and writes these tables with plain SQL through server/db.py.
 
-Choices that differ from the SQLite schema:
+Choices worth knowing:
 - money is NUMERIC(12,2), so one total cannot reach ₹1,000 crore (10^10); quantities are NUMERIC(12,3)
 - times are TIMESTAMPTZ and calendar dates are DATE
 - users, lots and orders are soft-deleted (deleted_at), and a user or lot that has trade records cannot be removed
@@ -102,6 +102,11 @@ def positive(column):
     return CheckConstraint(f'{column} > 0', name=f'{column}_positive')
 
 
+def encrypted(column):
+    """Only what vault.py wrote: a readable value is refused by the database itself."""
+    return CheckConstraint(f"{column} LIKE 'enc:v1:%'", name=f'{column}_encrypted')
+
+
 def not_negative(column):
     return CheckConstraint(f'{column} >= 0', name=f'{column}_not_negative')
 
@@ -174,6 +179,7 @@ class Session(Base):
     revoked = flag(0)
     ip = optional(Text)
     user_agent = optional(Text)
+    second_factor_at = stamp(nullable=True)      # when an admin last showed a code in this session
     __table_args__ = (zero_or_one('revoked'), Index(None, 'user_id'), Index(None, 'expires_at'))
 
 
@@ -181,6 +187,26 @@ class Admin(Base):
     __tablename__ = 'admins'
     user_id = user_ref('CASCADE', primary_key=True, autoincrement=False)
     granted_at = stamp()
+
+
+class AdminTotp(Base):
+    __tablename__ = 'admin_totp'
+    user_id = user_ref('CASCADE', primary_key=True, autoincrement=False)
+    secret = optional(Text)            # encrypted (vault.py); null until a code from it has been confirmed
+    pending = optional(Text)           # a new key that is not confirmed yet
+    last_step = required(BigInteger, server_default=text('0'))      # the half-minute of the last code used: a code counts once
+    created_at = stamp()
+    confirmed_at = stamp(nullable=True)
+
+
+class AdminRecoveryCode(Base):
+    __tablename__ = 'admin_recovery_codes'
+    id = serial()
+    user_id = user_ref('CASCADE')
+    code_hash = required(Text)
+    created_at = stamp()
+    used_at = stamp(nullable=True)
+    __table_args__ = (Index(None, 'user_id'),)
 
 
 class Suspension(Base):
@@ -247,7 +273,7 @@ class KycApplication(Base):
     reviewed_at = stamp(nullable=True)
     reviewed_by = user_ref(nullable=True)
     __table_args__ = (one_of('kind', ('buyer', 'fpo')), one_of('status', ('pending', 'approved', 'rejected')),
-                      Index(None, 'status'))
+                      encrypted('pan'), encrypted('gstin'), Index(None, 'status'))
 
 
 class UserActivity(Base):

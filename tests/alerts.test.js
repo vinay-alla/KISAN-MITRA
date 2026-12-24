@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import './helpers/env.js';
+import './helpers/dict.js';
 
 const { alertHtml, historyHtml, statusNotesHtml } = await import('../js/pages/alerts.js');
 const { keyBytes, pushSupported, disablePush } = await import('../js/push.js');

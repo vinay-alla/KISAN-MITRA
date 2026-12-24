@@ -6,6 +6,7 @@ import { toast } from '../ui.js';
 import { esc } from '../util.js';
 import { mountDocuments } from './kyc-documents.js';
 import { card } from './shared.js';
+import { loader } from './states.js';
 
 const FIELDS = {
   buyer: [['pan', 'PAN', 'ABCDE1234F', true], ['gstin', 'GSTIN', '27ABCDE1234F1Z5', true], ['fssai', 'FSSAI number (optional)', '', false]],
@@ -65,6 +66,5 @@ export async function mountKyc(slot, role) {
       } catch (err) { error.textContent = t(err.message); }
     });
   }
-  try { ({ application } = await api.get('api/kyc')); } catch (err) { slot.innerHTML = card(`<p class="text-sm text-muted-foreground">${esc(t(err.message))}</p>`); return; }
-  if (slot.isConnected) draw();
+  await loader(slot, () => api.get('api/kyc'), (r) => { ({ application } = r); draw(); })();
 }

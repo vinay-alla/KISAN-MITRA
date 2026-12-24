@@ -14,7 +14,7 @@ JUNK_VALUES = [None, '', ' ', 0, -1, 1e308, float('nan') if False else 10 ** 30,
                '\u0000', '😀' * 50, '../../etc/passwd', {'$gt': ''}, [None], -0.0, 'ORD-1', 'LOT-1', '9' * 40]
 PATH_JUNK = ['x', "1'OR'1'='1", 'LOT-0000', '%00', '..', 'a' * 300, '😀', '-1', '0']
 SKIP = {('DELETE', '/api/me'), ('POST', '/api/auth/logout'), ('POST', '/api/auth/logout-all'), ('POST', '/api/me/password'), ('GET', '/api/stream')}
-BODY_KEYS = ['id', 'qty', 'quantity', 'price', 'crop', 'grade', 'type', 'name', 'description', 'ref', 'lotId', 'farmerLotId', 'stage', 'optionId',
+BODY_KEYS = ['id', 'code', 'qty', 'quantity', 'price', 'crop', 'grade', 'type', 'name', 'description', 'ref', 'lotId', 'farmerLotId', 'stage', 'optionId',
              'offerId', 'orderId', 'clientId', 'quick', 'body', 'reason', 'block', 'crop', 'mandi', 'targetPrice', 'radiusKm', 'endpoint', 'keys', 'records', 'buyer', 'rate', 'message', 'history', 'image', 'ids', 'fullName', 'location', 'language', 'weather', 'photo',
              'harvestDate', 'askingPrice', 'phone', 'password', 'role', 'company', 'fpo', 'revertStatus', 'designation', 'rating', 'text',
              'decision', 'action', 'note', 'adminId', 'version', 'pan', 'gstin', 'fssai', 'registration']
@@ -22,6 +22,9 @@ BODY_KEYS = ['id', 'qty', 'quantity', 'price', 'crop', 'grade', 'type', 'name', 
 
 def concrete(pattern, value):
     return re.sub(r'<\w+>', lambda m: value, pattern)
+
+
+PARTS = 4        # the sweep over every route is long, so it is cut into classes that can run in separate processes
 
 
 class Fuzz(ApiTestCase):
@@ -81,20 +84,20 @@ class Fuzz(ApiTestCase):
         elif s >= 400:
             raise AssertionError(f'non-JSON error body: {label}')
 
-    def test_every_route_survives_junk(self):
+    def sweep(self, part):
+        """Every PARTS-th route, starting at `part`."""
         toks = self.tokens()
         admin = self.admin_token()      # without it the admin handlers would never get past the 403
         # give each role something to chew on so deeper code paths run, not just the validators
         lot = self.ok('POST', '/api/lots', {'crop': 'Tomato', 'quantity': 30, 'grade': 'Grade A'}, toks['farmer'], status=201)['lot']
         self.ok('POST', '/api/offers', {'lotId': lot['id'], 'farmerLotId': lot['id'], 'price': 1500, 'quantity': 5}, toks['buyer'], status=201)
-        routes = [(m, p) for m, rx, fn, auth, roles in ROUTER.routes for p in [rx.pattern[1:-1]]]
         count = 0
-        for method, rx, fn, auth, roles in ROUTER.routes:
+        for method, rx, fn, auth, roles in ROUTER.routes[part::PARTS]:
             pattern = re.sub(r'\(\?P<(\w+)>\[\^/\]\+\)', r'<\1>', rx.pattern[1:-1])
             if (method, pattern) in SKIP:
                 continue
             for role, tok in toks.items():
-                token = None if auth == 'none' else admin if auth == 'admin' and role == 'buyer' else tok
+                token = None if auth == 'none' else admin if auth.startswith('admin') and role == 'buyer' else tok
                 for pj in (PATH_JUNK if '<' in pattern else ['']):
                     path = concrete(pattern, pj)
                     # no body, non-JSON, wrong JSON types
@@ -112,11 +115,11 @@ class Fuzz(ApiTestCase):
                 # one authorised role is enough for the value-level sweep (all roles already got the structural one above)
                 allowed = [r for r in toks if not roles or r in roles][:1]
                 for role in allowed:
-                    token = None if auth == 'none' else admin if auth == 'admin' else toks[role]
+                    token = None if auth == 'none' else admin if auth.startswith('admin') else toks[role]
                     for key, val in itertools.product(BODY_KEYS, JUNK_VALUES[:14]):
                         self.check(method, path, {key: val}, token)
                         count += 1
-        self.assertGreater(count, 2000)
+        self.assertGreater(count, 2000)          # in each part: the whole sweep once asked for this many in all
 
     def test_register_and_login_fuzz(self):
         base = {'role': 'farmer', 'fullName': 'Fuzz Tester', 'phone': '9333344444', 'password': 'secret1'}
@@ -137,6 +140,40 @@ class Fuzz(ApiTestCase):
         g = self.ok('POST', '/api/grievances', {'type': 'Other', 'description': 'Line one\nLine two — <b>bold</b> & "quotes"  '}, tok, status=201)['grievance']
         self.assertIn('<b>bold</b>', g['description'])   # stored verbatim; escaping is the renderer's job
 
+
+class EveryRoute1(Fuzz):
+    test_register_and_login_fuzz = test_deep_and_huge_json_do_not_crash_the_parser = test_unicode_and_control_characters_round_trip_safely = None      # once is enough, in Fuzz
+
+    def test_its_share_of_the_routes_survives_junk(self):
+        self.sweep(0)
+
+
+class EveryRoute2(Fuzz):
+    test_register_and_login_fuzz = test_deep_and_huge_json_do_not_crash_the_parser = test_unicode_and_control_characters_round_trip_safely = None      # once is enough, in Fuzz
+
+    def test_its_share_of_the_routes_survives_junk(self):
+        self.sweep(1)
+
+
+class EveryRoute3(Fuzz):
+    test_register_and_login_fuzz = test_deep_and_huge_json_do_not_crash_the_parser = test_unicode_and_control_characters_round_trip_safely = None      # once is enough, in Fuzz
+
+    def test_its_share_of_the_routes_survives_junk(self):
+        self.sweep(2)
+
+
+class EveryRoute4(Fuzz):
+    test_register_and_login_fuzz = test_deep_and_huge_json_do_not_crash_the_parser = test_unicode_and_control_characters_round_trip_safely = None      # once is enough, in Fuzz
+
+    def test_its_share_of_the_routes_survives_junk(self):
+        self.sweep(3)
+
+
+class TheParts(unittest.TestCase):
+    def test_no_route_is_left_out(self):
+        shares = [cls for cls in globals().values() if isinstance(cls, type) and cls.__name__.startswith('EveryRoute')]
+        self.assertEqual(len(shares), PARTS)
+        self.assertEqual(sorted(i for part in range(PARTS) for i in range(len(ROUTER.routes))[part::PARTS]), list(range(len(ROUTER.routes))))
 
 if __name__ == '__main__':
     unittest.main()

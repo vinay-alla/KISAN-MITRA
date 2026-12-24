@@ -8,6 +8,7 @@ const { reputationChipHtml } = await import('../js/pages/shared.js');
 const { canAccess } = await import('../js/logic.js');
 const { api } = await import('../js/api.js');
 const { ROUTES, renderDynamic } = await import('../js/pages.js');
+await import('./helpers/pages.js');
 
 const nasty = '<img src=x onerror=alert(1)>';
 

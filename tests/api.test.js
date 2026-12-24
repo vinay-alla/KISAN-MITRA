@@ -26,6 +26,21 @@ test('detect(): a static host (404, HTML fallback, network error) means offline 
   }
 });
 
+test('detect(): a server met before is still a server when it is slow, unreachable or restarting: never the demo with sample prices', async () => {
+  const real = { status: 'ok', demoMode: false, features: { otp: true } };
+  for (const f of [async () => { throw new TypeError('network'); }, reply(502, undefined), (url, { signal }) => new Promise((_, no) => { signal.addEventListener('abort', () => no(new Error('aborted'))); })]) {
+    globalThis.fetch = reply(200, real);
+    assert.equal(await api.detect(), true);
+    globalThis.fetch = f;
+    assert.equal(await api.detect(20), true);
+    assert.deepEqual([api.online, api.demoMode, api.otp], [true, false, true]);
+  }
+  globalThis.fetch = reply(404, undefined);              // this address now answers as a plain static host
+  assert.equal(await api.detect(), false);
+  globalThis.fetch = async () => { throw new TypeError('network'); };
+  assert.equal(await api.detect(), false, 'and is remembered as one');
+});
+
 test('requests use relative URLs and send the bearer token', async () => {
   let seen;
   globalThis.fetch = async (url, init) => { seen = { url, init }; return { ok: true, status: 200, json: async () => ({ ok: 1 }) }; };
@@ -93,4 +108,35 @@ test('store actions reach the hook; server-state application never does (no echo
   store.applyServerState({ grievances: [] });
   onStoreAction(null);
   assert.deepEqual(seen, ['grievance:add', 'pool:set']);
+});
+
+test('the answer boot.js asked for early is used once, and a silent server still does not hold the app up', async () => {
+  const real = globalThis.fetch;
+  let asked = 0;
+  globalThis.fetch = async () => { asked += 1; return { ok: false, status: 404 }; };
+  const answer = { ok: true, status: 200, json: async () => ({ status: 'ok', demoMode: true, features: {} }) };
+  try {
+    globalThis.kmHealth = Promise.resolve(answer);
+    assert.equal(await api.detect(), true);
+    assert.equal(asked, 0);
+    assert.equal(await api.detect(), false, 'the second time it asks for itself');
+    assert.equal(asked, 1);
+    globalThis.kmHealth = new Promise(() => {});
+    assert.equal(await api.detect(20), false);
+    globalThis.kmHealth = Promise.reject(new TypeError('offline'));
+    assert.equal(await api.detect(), false);
+  } finally { globalThis.fetch = real; delete globalThis.kmHealth; }
+});
+
+test('what the server refuses with is shown in the chosen language, and its code is untouched', async () => {
+  const { chooseLanguage } = await import('../js/i18n.js');
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({ error: { code: 'invalid_credentials', message: 'Incorrect phone number or password.' } }) });
+  try {
+    await assert.rejects(api.post('api/auth/login', {}), { code: 'invalid_credentials', message: 'Incorrect phone number or password.' });
+    await chooseLanguage('हिंदी');
+    await assert.rejects(api.post('api/auth/login', {}), { code: 'invalid_credentials', message: 'फ़ोन नंबर या पासवर्ड गलत है।' });
+    globalThis.fetch = async () => ({ ok: false, status: 400, json: async () => ({ error: { code: 'x', message: 'toString' } }) });
+    await assert.rejects(api.get('api/x'), { message: 'toString' });
+  } finally { globalThis.fetch = real; store.setLanguage('English'); }
 });

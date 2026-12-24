@@ -216,7 +216,7 @@ A buyer agrees today to buy a harvest to be delivered later. Only the two partie
 
 Prices arrive from the price-check job (every `KM_PRICE_CHECK_MINUTES`, when `DATA_GOV_IN_API_KEY` is set) or the admin feed. Notifications go to the in-app list and the SSE stream, and by Web Push when set up. Distance alerts only consider the markets with coordinates in `server/places.py`.
 
-**Web Push** needs `pip install -r requirements-push.txt` and three settings made with `python scripts/make_vapid_keys.py`. Messages are encrypted for the browser (RFC 8291) and signed with VAPID (RFC 8292). Tested against a stand-in push service that decrypts and verifies them; **not yet tried with a real browser vendor's push service**. On iPhones it works only after the app is added to the home screen.
+**Web Push** needs three settings made with `python scripts/make_vapid_keys.py`. Messages are encrypted for the browser (RFC 8291) and signed with VAPID (RFC 8292). Tested against a stand-in push service that decrypts and verifies them; **not yet tried with a real browser vendor's push service**. On iPhones it works only after the app is added to the home screen.
 
 ### Admin
 
@@ -229,7 +229,21 @@ The role is given only on the server itself, never through the API, and never to
 ```bash
 python scripts/make_admin.py <phone>             # the account must exist already
 python scripts/make_admin.py <phone> --revoke
+python scripts/make_admin.py <phone> --reset-2fa # lost phone and no recovery codes: they set it up again
 ```
+
+**Second step.** With demo mode off (or `KM_REQUIRE_ADMIN_2FA=1`) an admin's session opens these routes only after it has shown a
+code from an authenticator app (RFC 6238: SHA-1, 30 s, 6 digits), and again every `KM_ADMIN_2FA_HOURS`. Until then every admin route
+answers `403 second_factor_setup_required` or `403 second_factor_required`. An admin who has turned it on is always asked, on a demo
+server too. `X-Admin-Key` is for scripts and has no second step: leave `KM_ADMIN_KEY` unset if you do not need it.
+
+| | | for a signed-in admin, before or after the second step |
+|---|---|---|
+| GET | `/admin/2fa` | `{required, enabled, verified, recoveryCodesLeft}` |
+| POST | `/admin/2fa/setup` | `{password}` → `{secret, uri}`, shown once. Replacing an existing key needs the second step first |
+| POST | `/admin/2fa/confirm` | `{code}` from the new key → `{recoveryCodes}` (ten, shown once). Every other session of this admin must show a code again |
+| POST | `/admin/2fa/verify` | `{code}`: from the app, or a recovery code; each counts once (`403 invalid_code`). Five wrong ones block for 15 minutes (`429`) |
+| POST | `/admin/2fa/recovery` | `{code}` from the app → ten new `{recoveryCodes}`; the old ones stop working |
 
 | | | |
 |---|---|---|
@@ -301,6 +315,9 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 | `KM_LOG_ERROR_DETAIL` | `0` | `1`: error log lines include the exception message (it may quote personal data; debugging only) |
 | `KM_METRICS_TOKEN` | unset | set it (long, random) to serve `GET /metrics` with `Authorization: Bearer <token>`; unset means the endpoint does not exist |
 | `KM_SECRET` | generated, stored in the DB | token-signing secret (made once, safely, even if several servers start together) |
+| `KM_DATA_KEYS` | made and kept in the DB in demo mode; **required** with demo mode off | encrypts authenticator keys, PAN and GSTIN in the database (AES-256-GCM). One or more keys of 32+ characters, separated by commas: the first writes, all of them read. Changing it: [SECURITY.md](SECURITY.md#changing-the-data-key) |
+| `KM_REQUIRE_ADMIN_2FA` | `1` with demo mode off, else `0` | admins need a second step (see [Admin](#admin)) |
+| `KM_ADMIN_2FA_HOURS` | `12` | hours before an admin's session is asked for a code again |
 | `KM_TOKEN_TTL` | `604800` | session lifetime, seconds |
 | `KM_SMS_PROVIDER` | unset | how one-time codes are sent: `msg91`, or `memory` / `console` / `file` (development: the code is shown to the developer, so these are refused with demo mode off unless `KM_DEV_SMS=1`) |
 | `MSG91_AUTH_KEY` / `MSG91_TEMPLATE_ID` | unset | MSG91 account key (a secret) and the id of the DLT-approved OTP template. **The MSG91 call has not been run against the real service** |
@@ -350,7 +367,7 @@ numbers: `model`, or the baseline that did at least as well on validation data. 
 - All SQL is parameterised. Only `index.html`, `manifest.json`, `sw.js`, `css/`, `js/`, `assets/`, `docs/` are
   web-visible — never `server/`, `data/`, tests or dotfiles (tested, including `..` and `%2e%2e`).
 - Responses carry `nosniff`, `X-Frame-Options: DENY`, a strict referrer policy and a content-security policy (see [SECURITY.md](SECURITY.md)); API responses are `no-store`.
-- Admin routes are declared as such and checked centrally; the role cannot be granted over HTTP. There is no second factor for admins.
+- Admin routes are declared as such and checked centrally; the role cannot be granted over HTTP. Admins need a second step (an authenticator code) before any admin route answers; see "Second step" and [SECURITY.md](SECURITY.md).
 - PAN, GSTIN and registration numbers are stored unencrypted and shown in full to admins and their owner only.
 - One-time codes: 6 digits, stored only as a keyed hash bound to the number and purpose, valid 5 minutes, usable once, 5 guesses, limited per number and
   per address. The code is never in an API answer or a log (the development senders are refused with demo mode off).

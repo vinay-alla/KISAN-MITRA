@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import './helpers/env.js';
 
-const { DICT } = await import('../js/i18n.js');
+const { DICT } = await import('./helpers/dict.js');
 const { store } = await import('../js/store.js');
 
 const ROOT = path.resolve(import.meta.dirname, '..', 'js');
@@ -34,6 +34,23 @@ test('every literal interface string has a Hindi and a Marathi translation', () 
     }
   }
   assert.deepEqual(missing, [], `${missing.length} strings have no translation:\n${missing.join('\n')}`);
+});
+
+// Messages that reach the reader without a t() around them where they are written: both sides of a choice inside toast(), the sign-in
+// form's errors, errors a page shows as they are, and the labels of fields and checks.
+test('messages, field labels and choices have a translation too', () => {
+  const found = [];
+  const quoted = "'((?:\\\\.|[^'\\\\])+)'";
+  for (const file of sources.filter((f) => f.includes(`${path.sep}pages${path.sep}`))) {
+    const text = fs.readFileSync(file, 'utf8');
+    const add = (/** @type {string} */ key) => { if (PLAIN.test(key)) found.push([path.relative(ROOT, file), key.replace(/\\'/g, "'")]); };
+    for (const [, key] of text.matchAll(new RegExp(`\\b(?:showError|verifyRow)\\(${quoted}`, 'g'))) add(key);
+    for (const [, key] of text.matchAll(new RegExp(`\\bkey: '\\w+', label: ${quoted}`, 'g'))) add(key);
+    for (const [, args] of text.matchAll(/\btoast\(([^`\n]*?)(?:, \{|\);)/g)) for (const [, key] of args.matchAll(new RegExp(`(?:\\?|:|\\|\\|)\\s*${quoted}`, 'g'))) add(key);
+    for (const [, args] of text.matchAll(/reject\(new Error\(([^\n]*)/g)) for (const [, key] of args.matchAll(new RegExp(quoted, 'g'))) add(key);
+  }
+  assert.ok(found.length > 30, `only ${found.length} messages found`);
+  assert.deepEqual(found.filter(([, key]) => !DICT[key]?.hi || !DICT[key]?.ta).map((entry) => entry.join(': ')), []);
 });
 
 test('translations keep the placeholders and markup tags of the English text', () => {
@@ -97,4 +114,21 @@ test('no page template has a bare English label right after an interpolation (su
     }
   }
   assert.deepEqual([...new Set(offenders)], []);
+});
+
+test('no page writes a unit in English next to a number it shows', () => {
+  const RAW_UNIT = /\$\{(?:[^{}]|\{[^{}]*\})*\}(?:<[^>]*>)?\s?\/?(qtl|km|kg|quintals?)\b|>\/(qtl|km|kg|day)\b/gi;
+  const offenders = [];
+  for (const file of sources.filter((f) => f.includes(`${path.sep}pages${path.sep}`))) {
+    for (const [index, line] of fs.readFileSync(file, 'utf8').split('\n').entries()) {
+      if (/^\s*(["'`]).*\1,$/.test(line)) continue;       // the English version of a built-in assistant reply
+      for (const match of line.matchAll(RAW_UNIT)) offenders.push(`${path.relative(ROOT, file)}:${index + 1}: ${match[0].slice(-60)}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
+test('dates and times follow the language: no page formats them for English readers only', () => {
+  const offenders = sources.filter((f) => !f.endsWith('i18n.js') && /toLocale(Date|Time)?String\('en-IN', \{ (day|month|hour|year)/.test(fs.readFileSync(f, 'utf8')));
+  assert.deepEqual(offenders.map((f) => path.relative(ROOT, f)), []);
 });

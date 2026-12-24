@@ -7,6 +7,7 @@ import { allLots, allOrders } from '../remote.js';
 import { store } from '../store.js';
 import { esc, inr } from '../util.js';
 import { card, pageWrap, sectionHead } from './shared.js';
+import { syncedEmptyHtml } from './states.js';
 
 /* ---------------- DIGITAL TRANSACTION HISTORY ---------------- */
 
@@ -49,7 +50,7 @@ export function renderHistory() {
 
     list.innerHTML = entries.length
       ? entries.map((e) => e.html).join('')
-      : `<p class="text-center text-muted-foreground py-10">${t('No history yet.')}</p>`;
+      : syncedEmptyHtml(t('No history yet.'), { iconName: 'clipboard' });
   }
 
   return { html, mount };

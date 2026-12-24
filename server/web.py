@@ -13,6 +13,8 @@ The route functions themselves (`fn(ctx)`) are unchanged: they validate their ow
 one the contract tests recorded.
 """
 import asyncio
+import gzip
+import hashlib
 import hmac
 import json
 import mimetypes
@@ -20,7 +22,8 @@ import secrets
 import time
 import urllib.parse
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING
+from functools import lru_cache
+from typing import TYPE_CHECKING, NamedTuple
 
 import anyio.to_thread
 
@@ -48,20 +51,28 @@ SECURITY_HEADERS = {
 }
 JSON_TYPE = 'application/json; charset=utf-8'
 
-# What the page may load and talk to. No inline scripts and no eval; styles are built ahead of time (css/tailwind.css) but
-# the app writes `style="..."` attributes, hence 'unsafe-inline' for styles only. Each outside host is there for a reason:
-# fonts (Google Fonts), Razorpay Checkout (its script, its payment window and its calls), weather (Open-Meteo) and place names (OpenStreetMap).
-PAGE_CSP = '; '.join([
-    "default-src 'self'",
-    "script-src 'self' https://checkout.razorpay.com",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: blob: https://*.razorpay.com",
-    "connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org https://*.razorpay.com",
-    "frame-src https://api.razorpay.com https://checkout.razorpay.com",
-    "worker-src 'self'", "manifest-src 'self'", "media-src 'self' blob:",
-    "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
-])
+def page_policy(payments: bool) -> str:
+    """What the page may load and talk to: itself, the weather (Open-Meteo) and place names (OpenStreetMap). No inline scripts, no eval,
+    no inline styles, no fonts or styles from elsewhere.
+
+    With online payment on, Razorpay Checkout as well: its script, its window and its calls. That script writes a <style> block and style
+    attributes into the page, so inline styles (never scripts) have to be allowed on such a server, and only there."""
+    def when_paying(*hosts):
+        return ''.join(f' {h}' for h in hosts) if payments else ''
+    return '; '.join([
+        "default-src 'self'",
+        "script-src 'self'" + when_paying('https://checkout.razorpay.com'),
+        "style-src 'self'" + when_paying("'unsafe-inline'"),
+        "font-src 'self'",
+        "img-src 'self' data: blob:" + when_paying('https://*.razorpay.com'),
+        "connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org" + when_paying('https://*.razorpay.com'),
+        'frame-src ' + (when_paying('https://api.razorpay.com', 'https://checkout.razorpay.com').strip() or "'none'"),
+        "worker-src 'self'", "manifest-src 'self'", "media-src 'self' blob:",
+        "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+    ])
+
+
+PAGE_CSP, PAYING_PAGE_CSP = page_policy(False), page_policy(True)
 API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 HSTS = 'max-age=31536000; includeSubDomains'
 
@@ -109,6 +120,46 @@ def static_path(url_path: str):
     except ValueError:
         return None
     return path if path.is_file() else None
+
+
+class StaticFile(NamedTuple):
+    content_type: str
+    body: bytes
+    compressed: bytes | None        # gzip, for text; pictures and fonts are compressed already
+    etag: str
+
+
+TYPES = {'.js': 'text/javascript', '.webp': 'image/webp', '.avif': 'image/avif', '.woff2': 'font/woff2'}      # what a machine's own list may lack or get wrong
+
+
+@lru_cache(maxsize=512)
+def _read_static(path, _modified: int, _size: int) -> StaticFile:
+    body = path.read_bytes()
+    ctype = TYPES.get(path.suffix) or mimetypes.guess_type(path.name)[0] or 'application/octet-stream'
+    is_text = ctype.startswith('text/') or ctype in ('application/json', 'image/svg+xml')
+    return StaticFile(f'{ctype}; charset=utf-8' if is_text else ctype, body, gzip.compress(body, 9, mtime=0) if is_text else None, hashlib.sha256(body).hexdigest()[:20])
+
+
+def static_file(path) -> StaticFile:
+    """A file of the app, read and compressed once and again only when it changes on disk."""
+    info = path.stat()
+    return _read_static(path, info.st_mtime_ns, info.st_size)
+
+
+def static_response(path, headers) -> Response:
+    """The file, compressed if the browser can read that, or 304 when the copy it has is still right. `no-cache` lets a browser keep the
+    copy but makes it ask every time, so a deploy is seen at once and an unchanged file costs a few bytes."""
+    file = static_file(path)
+    zipped = file.compressed if 'gzip' in headers.get('accept-encoding', '').lower() else None
+    etag = f'"{file.etag}{"-gz" if zipped else ""}"'
+    out = {'ETag': etag, 'Cache-Control': 'no-cache'}
+    if file.compressed:
+        out['Vary'] = 'Accept-Encoding'
+    if etag in (tag.strip().removeprefix('W/') for tag in headers.get('if-none-match', '').split(',')):
+        return Response(status_code=304, headers=out)
+    if zipped:
+        out['Content-Encoding'] = 'gzip'
+    return Response(zipped or file.body, media_type=file.content_type, headers=out)
 
 
 def client_ip(cfg, headers: list, peer: str) -> str:
@@ -162,7 +213,7 @@ class Edge:
                     extra.append((b'cache-control', b'no-store'))
                 extra += [(k.lower().encode(), v.encode()) for k, v in SECURITY_HEADERS.items() if k.lower().encode() not in have]
                 if b'content-security-policy' not in have:
-                    extra.append((b'content-security-policy', (API_CSP if is_api else PAGE_CSP).encode()))
+                    extra.append((b'content-security-policy', (API_CSP if is_api else PAYING_PAGE_CSP if self.cfg.payments_enabled else PAGE_CSP).encode()))
                 if scope.get('scheme') == 'https' or (self.cfg.trust_proxy and dict(headers).get('x-forwarded-proto', '').lower() == 'https'):
                     extra.append((b'strict-transport-security', HSTS.encode()))          # only over HTTPS: on plain HTTP it would be ignored, and a mistake could lock a test host out
                 extra += [(b'x-request-id', rid.encode()), (b'server', b'KisanMitra/2.0')] + self._cors()
@@ -253,6 +304,8 @@ def check_access(ctx: Ctx, auth, roles):
     km = ctx.app
     if auth == 'admin':
         km.require_admin(ctx)
+    elif auth == 'admin_session':
+        km.require_admin_session(ctx)
     elif auth == 'user':
         km.authenticate(ctx)
         if roles and ctx.user['role'] not in roles:
@@ -423,11 +476,6 @@ def build_asgi(km: 'App') -> FastAPI:
         found = static_path(path) if km.cfg.serve_static and method in ('GET', 'HEAD') else None
         if not found:
             raise ApiError(404, 'not_found', 'Not found.')
-        ctype = mimetypes.guess_type(found.name)[0] or 'application/octet-stream'
-        if found.suffix == '.js':
-            ctype = 'text/javascript'
-        if ctype.startswith('text/') or ctype in ('application/json', 'image/svg+xml'):
-            ctype += '; charset=utf-8'
-        return Response(found.read_bytes(), media_type=ctype)
+        return static_response(found, request.headers)
 
     return Edge(api, km)

@@ -37,6 +37,8 @@ ROUTES = {
     'GET /api/kyc': (B, O), 'PUT /api/kyc': (B, O),
     'GET /api/kyc/documents': (B, O), 'POST /api/kyc/documents': (B, O), 'GET /api/kyc/documents/{id}': (B, O), 'DELETE /api/kyc/documents/{id}': (B, O),
     'GET /api/admin/kyc/{id}/documents': 'admin', 'GET /api/admin/kyc/documents/{id}': 'admin',
+    'GET /api/admin/2fa': 'admin', 'POST /api/admin/2fa/setup': 'admin', 'POST /api/admin/2fa/confirm': 'admin',      # signed in, second step or not
+    'POST /api/admin/2fa/verify': 'admin', 'POST /api/admin/2fa/recovery': 'admin',
     'GET /api/admin/stats': 'admin', 'GET /api/admin/ingestion': 'admin', 'GET /api/admin/feedback': 'admin', 'GET /api/admin/kyc': 'admin',
     'POST /api/admin/kyc/{id}/decision': 'admin', 'GET /api/admin/grievances': 'admin',
     'POST /api/admin/grievances/{id}/assign': 'admin', 'POST /api/admin/grievances/{id}/escalate': 'admin',
