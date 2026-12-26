@@ -145,7 +145,7 @@ export const api = {
     try { data = await res.json(); } catch { /* empty or non-JSON body */ }
     if (!res.ok) {
       const e = data?.error || {};
-      const err = new ApiError(res.status, e.code || 'error', serverError(e.message) || tf('Request failed ({status}).', { status: res.status }), e.details);
+      const err = new ApiError(res.status, e.code || 'error', await serverError(e.message) || tf('Request failed ({status}).', { status: res.status }), e.details);
       const signedOut = (res.status === 401 && ['invalid_token', 'unauthenticated'].includes(err.code))
         || (res.status === 403 && err.code === 'account_suspended');
       if (auth && token && signedOut && onUnauthorized) onUnauthorized(err);

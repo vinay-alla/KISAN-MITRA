@@ -1,8 +1,9 @@
 // @ts-check
 // The server refuses in English. A fixed sentence is looked up as it is; one with a value inside ("Price must be at least 1.") is matched
-// against these forms, so the sentence and the words in it can be shown in the reader's language. The dictionary (js/lang/) has each form.
+// against these forms, so the sentence and the words in it can be shown in the reader's language. The translations are in js/lang/errors/,
+// one file per language, fetched the first time the server refuses something: they are rare, and a first visit should not wait for them.
 // server/tests/test_error_language.py fails if the server can send a sentence that is neither translated nor listed there as internal.
-import { t, tf } from './i18n.js';
+import { currentLangCode, t } from './i18n.js';
 
 export const FORMS = [
   'This account is suspended. Reason: {reason}',
@@ -38,30 +39,40 @@ export const FORMS = [
   '{field} not found.',
 ];
 
+/** @type {Record<string, () => Promise<{ default: Record<string, string> }>>} */
+const FILES = {
+  hi: () => import('./lang/errors/hi.js'), mr: () => import('./lang/errors/mr.js'), bn: () => import('./lang/errors/bn.js'),
+  te: () => import('./lang/errors/te.js'), ta: () => import('./lang/errors/ta.js'),
+};
+
 const PATTERNS = FORMS.map((form) => {
   const names = [...form.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
   const source = form.split(/\{\w+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)');
   return { form, names, pattern: new RegExp(`^${source}$`, 's') };
 });
 
-/** A word the server put in a sentence: a crop, a field, a stage, or lower-case names such as "farmer, fpo_operator".
- * @param {string} value */
-function word(value) {
-  if (t(value) !== value) return t(value);
-  return value.split(', ').map((part) => {
+/** What the server said, in the reader's language; English when there is no translation, or it cannot be fetched.
+ * @param {string | undefined} message
+ * @returns {Promise<string>} */
+export async function serverError(message) {
+  const code = currentLangCode();
+  if (!message || code === 'en' || t(message) !== message) return t(message || '');
+  const text = new Map(Object.entries(await FILES[code]().then((file) => file.default, () => ({}))));
+  /** @param {string} s */
+  const say = (s) => text.get(s) || t(s);
+  /** A word the server put in a sentence: a crop, a field, a stage, or lower-case names such as "farmer, fpo_operator". @param {string} value */
+  const word = (value) => (say(value) !== value ? say(value) : value.split(', ').map((part) => {
     const title = part === 'fpo_operator' ? 'FPO Operator' : part.charAt(0).toUpperCase() + part.slice(1);
-    return t(title) === title ? part : t(title);
-  }).join(', ');
-}
+    return say(title) === title ? part : say(title);
+  }).join(', '));
 
-/** What the server said, in the reader's language; English when there is no translation.
- * @param {string | undefined} message */
-export function serverError(message) {
-  if (!message || t(message) !== message) return t(message || '');
+  if (say(message) !== message) return say(message);
   for (const { form, names, pattern } of PATTERNS) {
-    const found = t(form) !== form && pattern.exec(message);
+    const found = pattern.exec(message);
+    if (!found || say(form) === form) continue;
     // a reason is what an admin typed: never touched
-    if (found) return tf(form, Object.fromEntries(names.map((name, i) => [name, name === 'reason' ? found[i + 1] : word(found[i + 1])])));
+    const values = new Map(names.map((name, i) => [name, name === 'reason' ? found[i + 1] : word(found[i + 1])]));
+    return say(form).replace(/\{(\w+)\}/g, (whole, name) => values.get(name) ?? whole);
   }
   return message;
 }

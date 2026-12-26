@@ -3,7 +3,7 @@
 // (page navigation, live weather/geocoding) still prefer the network when it's available.
 // VERSION is worked out from the contents of the app's files (`npm run build:sw`), never typed by hand: a deploy that changes any
 // file changes this line, the browser sees a new worker, and the new worker starts with a new, complete cache.
-const VERSION = '55c08b55cfbf';
+const VERSION = '05f760e7e873';
 const CACHE = `kisan-mitra-${VERSION}`;
 
 // Relative URLs resolve against this file's location, so the app works both at a domain
@@ -86,11 +86,11 @@ const APP_SHELL = [
 // Kept only for the language a person uses: a phone on a slow line should not fetch the other four. The page says which it fetched, and
 // a new version takes along what the old one had.
 const ONE_LANGUAGE = [
-  './js/lang/hi.js', './js/lang/legal/hi.js',
-  './js/lang/mr.js', './js/lang/legal/mr.js',
-  './js/lang/bn.js', './js/lang/legal/bn.js',
-  './js/lang/te.js', './js/lang/legal/te.js',
-  './js/lang/ta.js', './js/lang/legal/ta.js',
+  './js/lang/hi.js', './js/lang/legal/hi.js', './js/lang/errors/hi.js',
+  './js/lang/mr.js', './js/lang/legal/mr.js', './js/lang/errors/mr.js',
+  './js/lang/bn.js', './js/lang/legal/bn.js', './js/lang/errors/bn.js',
+  './js/lang/te.js', './js/lang/legal/te.js', './js/lang/errors/te.js',
+  './js/lang/ta.js', './js/lang/legal/ta.js', './js/lang/errors/ta.js',
   './js/lang/legal/en.js',
 ];
 
