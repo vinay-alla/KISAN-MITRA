@@ -133,11 +133,11 @@ The naive baseline is the price on the same weekday a week before the day being 
 
 | Suite | Tests |
 |---|---:|
-| Front end (`node --test`) | 364 |
-| API (`unittest`) | 709 |
+| Front end (`node --test`) | 368 |
+| API (`unittest`) | 712 |
 | ML pipeline (`unittest`) | 36 |
 | Browser end-to-end (Playwright) | 128 |
-| **Total** | **1237** |
+| **Total** | **1244** |
 
 Interface languages: 6 (English, हिंदी, বাংলা, मराठी, తెలుగు, தமிழ்).
 
