@@ -41,7 +41,7 @@ How to run it: [README.md](README.md#-run-it). Commands: [CLAUDE.md](CLAUDE.md).
 | Price forecast | ⚠️ | Out of date. Overall error 10.33% against 10.06% for a 7-day average; better than every simple method only for soybean and wheat |
 | Assistant, photo grading, crop check, speak a lot | ⚠️ | Never run against Claude; accuracy not measured; crop notes not reviewed by an agronomist |
 | Weather and place names | ✅ | Open-Meteo and OpenStreetMap, no key |
-| Six languages | ⚠️ | Tests open every screen, press every button and question the assistant in every language, and fail on English. About 120 rarer server errors are still English. No native speaker has read the translations |
+| Six languages | ⚠️ | Tests open every screen, press every button and question the assistant in every language, and fail on English. Every server error a person can meet is translated; only errors for programmers calling the API are English (`server/tests/test_error_language.py`). No native speaker has read the translations |
 | Loading, empty and error states | ✅ | Checked on every screen by a test |
 | Offline shell and updates | ✅ | The cache is named after the files' contents, so a new version is always picked up |
 | Speed on slow 3G | ⚠️ | Main content after 10.7 s, was 26.2 s. Better, not fast ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)) |

@@ -216,7 +216,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # What an operator runs on a Linux server of their own, HTTPS included (for localhost Caddy makes its own certificate).
+      # GitHub's machines can have a proxy of their own on 127.0.0.2:443, so Caddy listens on 127.0.0.1 only here.
       - run: bash deploy/setup.sh localhost
+        env:
+          KM_HTTP_LISTEN: 127.0.0.1:80
+          KM_HTTPS_LISTEN: 127.0.0.1:443
       - run: |
           for i in $(seq 1 30); do curl -fsk https://localhost/readyz && break; sleep 2; done
           curl -fsk https://localhost/readyz | grep -q '"status": "ready"'

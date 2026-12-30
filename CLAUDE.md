@@ -48,7 +48,7 @@ Outside services (Claude in `ai.py`, MSG91 in `sms.py`, `mail.py`, Razorpay in `
 
 ## Rules the tests enforce
 
-- **Languages.** Every fixed sentence needs all six: the English text is the key, and `js/lang/{hi,mr,bn,te,ta}.js` hold the translations with matching placeholders (the notice and terms are in `js/lang/legal/`). Use `t()` / `tf()` in pages, and `messages.add({...})` with `msg(language, key)` for text the server writes.
+- **Languages.** Every fixed sentence needs all six: the English text is the key, and `js/lang/{hi,mr,bn,te,ta}.js` hold the translations with matching placeholders (the notice and terms are in `js/lang/legal/`). Use `t()` / `tf()` in pages, and `messages.add({...})` with `msg(language, key)` for text the server writes. A server error is looked up by its English sentence; its translations are in `js/lang/errors/`, and one with a value inside needs its form in `js/server-errors.js`.
 - **Escaping.** Templates are strings: pass any value through `esc()`. A test renders every page with hostile input.
 - **A new route** needs an entry in `tests/contract/routes.py` and a contract check. A new `/api/health` flag, or a new "switched off" 503 code, is listed in `test_api.py` / `test_fuzz.py`.
 - **A new column or table** is listed in `server/tests/test_schema.py`, and in `server/privacy.py` (export and erase) if it holds personal data.

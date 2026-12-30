@@ -5,6 +5,7 @@
 // working against localStorage. detect() decides which mode we're in at start-up.
 
 import { t, tf } from './i18n.js';
+import { serverError } from './server-errors.js';
 
 const TOKEN_KEY = 'kisanmitra:token';
 const BASE_KEY = 'kisanmitra:apiBase';   // optional: backend on another origin (needs KM_CORS_ORIGIN there)
@@ -144,7 +145,7 @@ export const api = {
     try { data = await res.json(); } catch { /* empty or non-JSON body */ }
     if (!res.ok) {
       const e = data?.error || {};
-      const err = new ApiError(res.status, e.code || 'error', t(e.message) || tf('Request failed ({status}).', { status: res.status }), e.details);
+      const err = new ApiError(res.status, e.code || 'error', await serverError(e.message) || tf('Request failed ({status}).', { status: res.status }), e.details);
       const signedOut = (res.status === 401 && ['invalid_token', 'unauthenticated'].includes(err.code))
         || (res.status === 403 && err.code === 'account_suspended');
       if (auth && token && signedOut && onUnauthorized) onUnauthorized(err);
