@@ -103,8 +103,9 @@ services:
     profiles: ["tls"]
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      # Every address of the machine, unless another program has the port on one of them: then e.g. KM_HTTPS_LISTEN=203.0.113.5:443
+      - "${KM_HTTP_LISTEN:-80}:80"
+      - "${KM_HTTPS_LISTEN:-443}:443"
     environment:
       DOMAIN: ${DOMAIN:-localhost}
     volumes:
